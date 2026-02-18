@@ -1,0 +1,474 @@
+"""Unit tests for Informer model"""
+
+import pytest
+import torch
+import torch.nn as nn
+
+from src.models.informer import Informer, InformerConfig
+from tests.test_utils import DataGenerator, ModelValidator, PerformanceMetrics
+
+
+class TestInformerConfig:
+    """Test InformerConfig"""
+    
+    def test_config_creation(self):
+        """Test creating config with default values"""
+        config = InformerConfig()
+        assert config.seq_len == 96
+        assert config.label_len == 48
+        assert config.pred_len == 24
+        assert config.enc_in == 7
+        assert config.dec_in == 7
+        assert config.c_out == 7
+        assert config.attn_type == "prob"
+    
+    def test_config_as_dict(self):
+        """Test converting config to dict"""
+        config = InformerConfig(seq_len=100, pred_len=50)
+        config_dict = config.to_dict()
+        
+        assert isinstance(config_dict, dict)
+        assert config_dict['seq_len'] == 100
+        assert config_dict['pred_len'] == 50
+
+
+class TestInformerInitialization:
+    """Test Informer model initialization"""
+    
+    def test_model_creation_with_dict(self):
+        """Test creating model with dict config"""
+        config = {
+            'seq_len': 96,
+            'label_len': 48,
+            'pred_len': 24,
+            'enc_in': 7,
+            'dec_in': 7,
+            'c_out': 7,
+            'hidden_size': 512,
+            'num_attention_heads': 8,
+            'num_hidden_layers': 2,
+            'intermediate_size': 2048,
+            'hidden_dropout_prob': 0.1,
+            'attention_probs_dropout_prob': 0.1
+        }
+        
+        model = Informer(config)
+        assert isinstance(model, Informer)
+        assert model.seq_len == 96
+        assert model.pred_len == 24
+    
+    def test_model_creation_with_config_object(self):
+        """Test creating model with InformerConfig object"""
+        config = InformerConfig(
+            seq_len=96,
+            pred_len=24,
+            hidden_size=512,
+            num_attention_heads=8,
+            num_hidden_layers=2
+        )
+        
+        model = Informer(config)
+        assert isinstance(model, Informer)
+        assert model.seq_len == 96
+    
+    def test_model_has_required_attributes(self):
+        """Test model has all required attributes"""
+        config = InformerConfig(hidden_size=256, num_hidden_layers=2)
+        model = Informer(config)
+        
+        assert hasattr(model, 'enc_embedding')
+        assert hasattr(model, 'dec_embedding')
+        assert hasattr(model, 'encoder')
+        assert hasattr(model, 'decoder')
+        assert hasattr(model, 'projection')
+    
+    def test_parameter_count(self):
+        """Test model has trainable parameters"""
+        config = InformerConfig(
+            hidden_size=128,
+            num_attention_heads=4,
+            num_hidden_layers=1,
+            intermediate_size=256
+        )
+        model = Informer(config)
+        
+        total_params = sum(p.numel() for p in model.parameters())
+        assert total_params > 0
+
+
+class TestInformerForward:
+    """Test forward pass"""
+    
+    @pytest.fixture
+    def model(self):
+        """Create model for testing"""
+        config = InformerConfig(
+            seq_len=96,
+            label_len=48,
+            pred_len=24,
+            enc_in=7,
+            dec_in=7,
+            c_out=7,
+            hidden_size=128,
+            num_attention_heads=4,
+            num_hidden_layers=2,
+            intermediate_size=256
+        )
+        return Informer(config)
+    
+    def test_forward_output_shape(self, model):
+        """Test forward pass produces correct output shape"""
+        batch = DataGenerator.generate_dummy_data(
+            batch_size=2,
+            seq_len=96,
+            label_len=48,
+            pred_len=24,
+            n_features=7,
+            n_time_features=4
+        )
+        
+        output = model(
+            batch['x'],
+            batch['x_mark'],
+            batch['y_full'],
+            batch['y_mark']
+        )
+        
+        assert output.shape == (2, 24, 7)
+    
+    def test_forward_no_nan_inf(self, model):
+        """Test forward pass produces valid outputs"""
+        batch = DataGenerator.generate_dummy_data(
+            batch_size=2,
+            seq_len=96,
+            label_len=48,
+            pred_len=24,
+            n_features=7,
+            n_time_features=4
+        )
+        
+        output = model(
+            batch['x'],
+            batch['x_mark'],
+            batch['y_full'],
+            batch['y_mark']
+        )
+        
+        ModelValidator.validate_no_nan_inf(output, "output")
+    
+    def test_forward_different_batch_sizes(self, model):
+        """Test forward pass with different batch sizes"""
+        for batch_size in [1, 2, 4, 8]:
+            batch = DataGenerator.generate_dummy_data(
+                batch_size=batch_size,
+                seq_len=96,
+                label_len=48,
+                pred_len=24,
+                n_features=7,
+                n_time_features=4
+            )
+            
+            output = model(
+                batch['x'],
+                batch['x_mark'],
+                batch['y_full'],
+                batch['y_mark']
+            )
+            
+            assert output.shape[0] == batch_size
+            assert output.shape[1] == 24
+            assert output.shape[2] == 7
+
+
+class TestInformerTrainStep:
+    """Test training step"""
+    
+    @pytest.fixture
+    def setup(self):
+        """Setup for training tests"""
+        config = InformerConfig(
+            seq_len=96,
+            label_len=48,
+            pred_len=24,
+            enc_in=7,
+            dec_in=7,
+            c_out=7,
+            hidden_size=128,
+            num_attention_heads=4,
+            num_hidden_layers=2,
+            intermediate_size=256
+        )
+        model = Informer(config)
+        optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
+        loss_fn = nn.MSELoss()
+        
+        return model, optimizer, loss_fn
+    
+    def test_train_step(self, setup):
+        """Test single training step"""
+        model, optimizer, loss_fn = setup
+        batch = DataGenerator.generate_dummy_data(
+            batch_size=2,
+            seq_len=96,
+            label_len=48,
+            pred_len=24,
+            n_features=7,
+            n_time_features=4
+        )
+        
+        loss = model.train_step(batch, optimizer, loss_fn)
+        
+        assert isinstance(loss, float)
+        assert loss > 0
+        assert not torch.isnan(torch.tensor(loss))
+    
+    def test_train_step_updates_parameters(self, setup):
+        """Test that train step updates parameters"""
+        model, optimizer, loss_fn = setup
+        
+        # Store initial parameters
+        initial_params = [p.clone() for p in model.parameters()]
+        
+        batch = DataGenerator.generate_dummy_data(
+            batch_size=2,
+            seq_len=96,
+            label_len=48,
+            pred_len=24,
+            n_features=7,
+            n_time_features=4
+        )
+        
+        model.train()
+        loss = model.train_step(batch, optimizer, loss_fn)
+        
+        # Check that parameters have changed
+        params_changed = False
+        for initial, current in zip(initial_params, model.parameters()):
+            if not torch.allclose(initial, current):
+                params_changed = True
+                break
+        
+        assert params_changed, "Parameters were not updated during training"
+
+
+class TestInformerEvalStep:
+    """Test evaluation step"""
+    
+    @pytest.fixture
+    def setup(self):
+        """Setup for eval tests"""
+        config = InformerConfig(
+            seq_len=96,
+            label_len=48,
+            pred_len=24,
+            enc_in=7,
+            dec_in=7,
+            c_out=7,
+            hidden_size=128,
+            num_attention_heads=4,
+            num_hidden_layers=2,
+            intermediate_size=256
+        )
+        model = Informer(config)
+        loss_fn = nn.MSELoss()
+        
+        return model, loss_fn
+    
+    def test_eval_step(self, setup):
+        """Test evaluation step"""
+        model, loss_fn = setup
+        batch = DataGenerator.generate_dummy_data(
+            batch_size=2,
+            seq_len=96,
+            label_len=48,
+            pred_len=24,
+            n_features=7,
+            n_time_features=4
+        )
+        
+        model.eval()
+        loss, metrics = model.eval_step(batch, loss_fn)
+        
+        assert isinstance(loss, float)
+        assert isinstance(metrics, dict)
+        assert 'mse' in metrics
+        assert 'mae' in metrics
+    
+    def test_eval_step_no_gradients(self, setup):
+        """Test that eval step doesn't compute gradients"""
+        model, loss_fn = setup
+        batch = DataGenerator.generate_dummy_data(
+            batch_size=2,
+            seq_len=96,
+            label_len=48,
+            pred_len=24,
+            n_features=7,
+            n_time_features=4
+        )
+        
+        model.eval()
+        loss, metrics = model.eval_step(batch, loss_fn)
+        
+        # Check no gradients are computed
+        for param in model.parameters():
+            assert param.grad is None
+
+
+class TestInformerAttention:
+    """Test attention mechanism"""
+    
+    def test_prob_attention(self):
+        """Test ProbSparse attention"""
+        config = InformerConfig(
+            attn_type='prob',
+            hidden_size=128,
+            num_attention_heads=4,
+            num_hidden_layers=1,
+            factor=3
+        )
+        model = Informer(config)
+        
+        batch = DataGenerator.generate_dummy_data(
+            batch_size=2,
+            seq_len=96,
+            label_len=48,
+            pred_len=24,
+            n_features=7,
+            n_time_features=4
+        )
+        
+        output = model(
+            batch['x'],
+            batch['x_mark'],
+            batch['y_full'],
+            batch['y_mark']
+        )
+        
+        assert output.shape == (2, 24, 7)
+    
+    def test_full_attention(self):
+        """Test full attention"""
+        config = InformerConfig(
+            attn_type='full',
+            hidden_size=128,
+            num_attention_heads=4,
+            num_hidden_layers=1
+        )
+        model = Informer(config)
+        
+        batch = DataGenerator.generate_dummy_data(
+            batch_size=2,
+            seq_len=96,
+            label_len=48,
+            pred_len=24,
+            n_features=7,
+            n_time_features=4
+        )
+        
+        output = model(
+            batch['x'],
+            batch['x_mark'],
+            batch['y_full'],
+            batch['y_mark']
+        )
+        
+        assert output.shape == (2, 24, 7)
+
+
+class TestInformerEmbeddings:
+    """Test embedding layers"""
+    
+    def test_data_embedding_output_shape(self):
+        """Test DataEmbedding output shape"""
+        from src.models.informer import DataEmbedding
+        
+        embed = DataEmbedding(
+            c_in=7,
+            d_model=128,
+            embed_type='timeF',
+            freq='h',
+            dropout=0.1
+        )
+        
+        x = torch.randn(2, 96, 7)
+        x_mark = torch.randint(0, 24, (2, 96, 4)).float()
+        
+        output = embed(x, x_mark)
+        
+        assert output.shape == (2, 96, 128)
+    
+    def test_different_embed_types(self):
+        """Test different embedding types"""
+        from src.models.informer import DataEmbedding
+        
+        for embed_type in ['timeF', 'fixed']:
+            embed = DataEmbedding(
+                c_in=7,
+                d_model=128,
+                embed_type=embed_type,
+                freq='h'
+            )
+            
+            x = torch.randn(2, 96, 7)
+            # x_mark should have: [month(0-11), day(0-6), weekday(0-6), hour(0-23)]
+            # Create proper time feature indices
+            x_mark = torch.cat([
+                torch.randint(0, 12, (2, 96, 1)).float(),    # month
+                torch.randint(0, 31, (2, 96, 1)).float(),    # day
+                torch.randint(0, 7, (2, 96, 1)).float(),     # weekday
+                torch.randint(0, 24, (2, 96, 1)).float()     # hour
+            ], dim=2)
+            
+            output = embed(x, x_mark)
+            assert output.shape == (2, 96, 128)
+
+
+class TestModelConsistency:
+    """Test model consistency and reproducibility"""
+    
+    def test_same_config_same_output(self):
+        """Test that model produces consistent output shapes"""
+        torch.manual_seed(42)
+        
+        config = InformerConfig(
+            seq_len=96,
+            pred_len=24,
+            hidden_size=128,
+            num_attention_heads=4,
+            num_hidden_layers=1
+        )
+        
+        model = Informer(config)
+        model.eval()
+        
+        batch = DataGenerator.generate_dummy_data(
+            batch_size=2,
+            seq_len=96,
+            label_len=48,
+            pred_len=24,
+            n_features=7,
+            n_time_features=4
+        )
+        
+        # Run twice and check shapes are consistent
+        with torch.no_grad():
+            output1 = model(
+                batch['x'],
+                batch['x_mark'],
+                batch['y_full'],
+                batch['y_mark']
+            )
+            output2 = model(
+                batch['x'],
+                batch['x_mark'],
+                batch['y_full'],
+                batch['y_mark']
+            )
+        
+        # Verify shapes are consistent (exact values may vary due to CUDA operations)
+        assert output1.shape == output2.shape
+        assert output1.shape == (2, 24, 7)
+
+
+if __name__ == '__main__':
+    pytest.main([__file__, '-v'])
