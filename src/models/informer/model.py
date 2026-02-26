@@ -1,6 +1,6 @@
 """Informer model implementation"""
 
-from typing import Dict, Any, Tuple, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 
@@ -134,6 +134,20 @@ class Informer(BaseTransformerModel):
         # Output projection
         self.projection = nn.Linear(config.hidden_size, config.c_out, bias=True)
     
+    def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return architecture-specific parameters for ``__repr__``."""
+        c = self.config_obj
+        return [
+            ('hidden_size',           c.hidden_size),
+            ('num_attention_heads',   c.num_attention_heads),
+            ('num_hidden_layers',     c.num_hidden_layers),
+            ('intermediate_size',     c.intermediate_size),
+            ('attn_type',             c.attn_type),
+            ('factor',                c.factor),
+            ('distil',                c.distil),
+            ('dropout',               c.hidden_dropout_prob),
+        ]
+
     def _validate_config(self) -> None:
         """Validate configuration parameters"""
         required_params = [

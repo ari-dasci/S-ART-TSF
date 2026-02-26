@@ -496,5 +496,66 @@ class TestFEDformerComparison:
         assert not np.isnan(wavelet_loss)
 
 
+# ---------------------------------------------------------------------------
+# Repr / Summary
+# ---------------------------------------------------------------------------
+
+class TestFEDformerRepr:
+    """Test __repr__ and summary() for FEDformer."""
+
+    @pytest.fixture()
+    def model(self):
+        """Create a FEDformer model instance for repr tests."""
+        cfg = FEDformerConfig(
+            seq_len=96, label_len=48, pred_len=24,
+            enc_in=7, dec_in=7, c_out=7,
+            hidden_size=512, num_attention_heads=8,
+            num_hidden_layers=2, intermediate_size=2048,
+            hidden_dropout_prob=0.05,
+            version='Fourier', modes=64, moving_avg=25,
+            activation='gelu',
+        )
+        return FEDformer(cfg)
+
+    def test_repr_contains_class_name(self, model):
+        """repr should start with the model class name."""
+        r = repr(model)
+        assert r.startswith('FEDformer(')
+
+    def test_repr_contains_task(self, model):
+        """repr should show input/output lengths and channels."""
+        r = repr(model)
+        assert '96 → 24' in r
+        assert '7 channels' in r
+
+    def test_repr_contains_architecture_params(self, model):
+        """repr should display FEDformer-specific architecture parameters."""
+        r = repr(model)
+        assert 'version=Fourier' in r
+        assert 'hidden_size=512' in r
+        assert 'num_hidden_layers=2' in r
+        assert 'modes=64' in r
+        assert 'moving_avg=25' in r
+        assert 'dropout=0.05' in r
+        assert 'activation=gelu' in r
+
+    def test_repr_contains_parameter_count(self, model):
+        """repr should include total and trainable parameter counts."""
+        r = repr(model)
+        assert 'Parameters:' in r
+        assert 'trainable' in r
+
+    def test_summary_contains_module_breakdown(self, model):
+        """summary() should contain per-module parameter breakdown."""
+        s = model.summary()
+        assert 'Module' in s
+        assert 'Total' in s
+        assert 'Trainable' in s
+
+    def test_str_equals_repr(self, model):
+        """print(model) uses __repr__ via __str__ fallback."""
+        assert str(model) == repr(model)
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

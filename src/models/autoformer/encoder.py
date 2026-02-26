@@ -20,6 +20,16 @@ class EncoderLayer(nn.Module):
         dropout=0.1, 
         activation="relu"
     ):
+        """Initialize Autoformer encoder layer.
+
+        Args:
+            attention: Attention module (e.g. :class:`AutoCorrelationLayer`).
+            d_model: Model dimensionality.
+            d_ff: Feed-forward hidden dimension (default: ``4 * d_model``).
+            moving_avg: Kernel size for series decomposition.
+            dropout: Dropout rate.
+            activation: Activation function name (``'relu'`` or ``'gelu'``).
+        """
         super(EncoderLayer, self).__init__()
         d_ff = d_ff or 4 * d_model
         self.attention = attention
@@ -60,6 +70,13 @@ class Encoder(nn.Module):
     Autoformer encoder
     """
     def __init__(self, attn_layers, conv_layers=None, norm_layer=None):
+        """Initialize Autoformer encoder.
+
+        Args:
+            attn_layers: List of :class:`EncoderLayer` instances.
+            conv_layers: Optional list of convolutional layers.
+            norm_layer: Optional normalization layer.
+        """
         super(Encoder, self).__init__()
         self.attn_layers = nn.ModuleList(attn_layers)
         self.conv_layers = nn.ModuleList(conv_layers) if conv_layers is not None else None

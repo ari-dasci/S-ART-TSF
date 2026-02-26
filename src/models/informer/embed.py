@@ -10,6 +10,12 @@ class PositionalEmbedding(nn.Module):
     """Standard positional encoding (sin/cos)"""
     
     def __init__(self, d_model: int, max_len: int = 5000):
+        """Initialize sinusoidal positional embedding.
+
+        Args:
+            d_model: Model dimensionality.
+            max_len: Maximum sequence length supported.
+        """
         super().__init__()
         
         pe = torch.zeros(max_len, d_model).float()
@@ -41,6 +47,12 @@ class TokenEmbedding(nn.Module):
     """Token embedding using conv1d"""
     
     def __init__(self, c_in: int, d_model: int):
+        """Initialize 1-D convolution token embedding.
+
+        Args:
+            c_in: Number of input channels.
+            d_model: Model dimensionality (output channels).
+        """
         super().__init__()
         
         padding = 1 if torch.__version__ >= '1.5.0' else 2
@@ -73,6 +85,12 @@ class FixedEmbedding(nn.Module):
     """Fixed positional embedding (non-trainable)"""
     
     def __init__(self, c_in: int, d_model: int):
+        """Initialize fixed (non-trainable) sinusoidal embedding.
+
+        Args:
+            c_in: Number of input categories.
+            d_model: Embedding dimensionality.
+        """
         super().__init__()
 
         w = torch.zeros(c_in, d_model).float()
@@ -104,6 +122,13 @@ class TemporalEmbedding(nn.Module):
     """Temporal/calendar embedding"""
     
     def __init__(self, d_model: int, embed_type: str = 'fixed', freq: str = 'h'):
+        """Initialize temporal embedding for calendar features.
+
+        Args:
+            d_model: Embedding dimensionality.
+            embed_type: ``'fixed'`` for non-trainable, otherwise trainable.
+            freq: Frequency granularity (``'h'``, ``'t'``, ``'d'``, etc.).
+        """
         super().__init__()
 
         minute_size = 4
@@ -147,6 +172,13 @@ class TimeFeatureEmbedding(nn.Module):
     """Time feature embedding using linear layer"""
     
     def __init__(self, d_model: int, embed_type: str = 'timeF', freq: str = 'h'):
+        """Initialize linear time-feature embedding.
+
+        Args:
+            d_model: Output embedding dimensionality.
+            embed_type: Embedding type identifier.
+            freq: Frequency granularity determining input dimension.
+        """
         super().__init__()
         
         freq_map = {'h': 4, 't': 5, 's': 6, 'm': 1, 'a': 1, 'w': 2, 'd': 3, 'b': 3}
@@ -176,6 +208,15 @@ class DataEmbedding(nn.Module):
         freq: str = 'h', 
         dropout: float = 0.1
     ):
+        """Initialize combined data embedding.
+
+        Args:
+            c_in: Number of input channels.
+            d_model: Model dimensionality.
+            embed_type: Type of temporal embedding (``'fixed'``, ``'timeF'``, etc.).
+            freq: Frequency granularity for temporal embedding.
+            dropout: Dropout rate.
+        """
         super().__init__()
 
         self.value_embedding = TokenEmbedding(c_in=c_in, d_model=d_model)

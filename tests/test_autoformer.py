@@ -543,5 +543,73 @@ class TestModelComponents:
         assert not torch.isnan(trend).any()
 
 
+# ---------------------------------------------------------------------------
+# Repr / Summary
+# ---------------------------------------------------------------------------
+
+class TestAutoformerRepr:
+    """Test __repr__ and summary() for Autoformer."""
+
+    @pytest.fixture()
+    def model(self):
+        """Create an Autoformer model instance for repr tests."""
+        cfg = AutoformerConfig(
+            seq_len=96, label_len=48, pred_len=24,
+            enc_in=7, dec_in=7, c_out=7,
+            d_model=512, n_heads=8, e_layers=2, d_layers=1,
+            d_ff=2048, moving_avg=25, factor=3, dropout=0.05,
+            activation='gelu',
+        )
+        return Autoformer(cfg)
+
+    def test_repr_contains_class_name(self, model):
+        """repr should start with the model class name."""
+        r = repr(model)
+        assert r.startswith('Autoformer(')
+
+    def test_repr_contains_task(self, model):
+        """repr should show input/output lengths and channels."""
+        r = repr(model)
+        assert '96 → 24' in r
+        assert '7 channels' in r
+
+    def test_repr_contains_architecture_params(self, model):
+        """repr should display Autoformer-specific architecture parameters."""
+        r = repr(model)
+        assert 'd_model=512' in r
+        assert 'n_heads=8' in r
+        assert 'e_layers=2' in r
+        assert 'd_layers=1' in r
+        assert 'd_ff=2048' in r
+        assert 'moving_avg=25' in r
+        assert 'factor=3' in r
+        assert 'dropout=0.05' in r
+        assert 'activation=gelu' in r
+
+    def test_repr_contains_parameter_count(self, model):
+        """repr should include total and trainable parameter counts."""
+        r = repr(model)
+        assert 'Parameters:' in r
+        assert 'trainable' in r
+
+    def test_repr_no_base_config_noise(self, model):
+        """BaseConfig defaults should not pollute the repr output."""
+        r = repr(model)
+        assert 'num_attention_heads' not in r
+        assert 'intermediate_size' not in r
+        assert 'hidden_dropout_prob' not in r
+
+    def test_summary_contains_module_breakdown(self, model):
+        """summary() should contain per-module parameter breakdown."""
+        s = model.summary()
+        assert 'Module' in s
+        assert 'Total' in s
+        assert 'Trainable' in s
+
+    def test_str_equals_repr(self, model):
+        """print(model) uses __repr__ via __str__ fallback."""
+        assert str(model) == repr(model)
+
+
 if __name__ == '__main__':
     pytest.main([__file__, '-v'])

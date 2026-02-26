@@ -659,5 +659,72 @@ class TestPyraformerExtended:
         assert out_train.shape == out_eval.shape
 
 
+# ---------------------------------------------------------------------------
+# Repr / Summary
+# ---------------------------------------------------------------------------
+
+class TestPyraformerRepr:
+    """Test __repr__ and summary() for Pyraformer."""
+
+    @pytest.fixture()
+    def model(self):
+        """Create a Pyraformer model instance for repr tests."""
+        cfg = PyraformerConfig(
+            enc_in=7, dec_in=7, c_out=7,
+            seq_len=96, pred_len=24,
+            d_model=512, d_inner=512, n_head=8, n_layer=4,
+            dropout=0.05, window_size=[4, 4], inner_size=3,
+            decoder_type='FC',
+        )
+        return Pyraformer(cfg)
+
+    def test_repr_contains_class_name(self, model):
+        """repr should start with the model class name."""
+        r = repr(model)
+        assert r.startswith('Pyraformer(')
+
+    def test_repr_contains_task(self, model):
+        """repr should show input/output lengths and channels."""
+        r = repr(model)
+        assert '96 → 24' in r
+        assert '7 channels' in r
+
+    def test_repr_contains_architecture_params(self, model):
+        """repr should display Pyraformer-specific architecture parameters."""
+        r = repr(model)
+        assert 'd_model=512' in r
+        assert 'n_head=8' in r
+        assert 'n_layer=4' in r
+        assert 'd_inner=512' in r
+        assert 'window_size=[4, 4]' in r
+        assert 'inner_size=3' in r
+        assert 'decoder_type=FC' in r
+        assert 'dropout=0.05' in r
+
+    def test_repr_contains_parameter_count(self, model):
+        """repr should include total and trainable parameter counts."""
+        r = repr(model)
+        assert 'Parameters:' in r
+        assert 'trainable' in r
+
+    def test_repr_no_base_config_noise(self, model):
+        """BaseConfig defaults should not pollute the repr output."""
+        r = repr(model)
+        assert 'num_attention_heads' not in r
+        assert 'intermediate_size' not in r
+        assert 'vocab_size' not in r
+
+    def test_summary_contains_module_breakdown(self, model):
+        """summary() should contain per-module parameter breakdown."""
+        s = model.summary()
+        assert 'Module' in s
+        assert 'Total' in s
+        assert 'Trainable' in s
+
+    def test_str_equals_repr(self, model):
+        """print(model) uses __repr__ via __str__ fallback."""
+        assert str(model) == repr(model)
+
+
 if __name__ == '__main__':
     pytest.main([__file__, '-v'])

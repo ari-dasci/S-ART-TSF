@@ -17,6 +17,16 @@ class DecoderLayer(nn.Module):
         dropout: float = 0.1,
         activation: str = "relu"
     ):
+        """Initialize decoder layer.
+
+        Args:
+            self_attention: Self-attention module.
+            cross_attention: Cross-attention module.
+            d_model: Model dimensionality.
+            d_ff: Feed-forward hidden dimension (default: ``4 * d_model``).
+            dropout: Dropout rate.
+            activation: Activation function name (``'relu'`` or ``'gelu'``).
+        """
         super().__init__()
         
         d_ff = d_ff or 4 * d_model
@@ -78,6 +88,12 @@ class Decoder(nn.Module):
     """Decoder with multiple layers"""
     
     def __init__(self, layers: list, norm_layer: nn.Module = None):
+        """Initialize decoder with multiple layers.
+
+        Args:
+            layers: List of :class:`DecoderLayer` instances.
+            norm_layer: Optional normalization layer.
+        """
         super().__init__()
         self.layers = nn.ModuleList(layers)
         self.norm = norm_layer

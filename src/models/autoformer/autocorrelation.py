@@ -1,9 +1,9 @@
 """AutoCorrelation mechanism for Autoformer"""
 
+from typing import Tuple, Optional
 import torch
 import torch.nn as nn
 import numpy as np
-from typing import Tuple, Optional
 
 
 class AutoCorrelation(nn.Module):
@@ -14,13 +14,22 @@ class AutoCorrelation(nn.Module):
     This is the core mechanism of Autoformer.
     """
     def __init__(
-        self, 
-        mask_flag=True, 
-        factor=3, 
-        scale=None, 
-        attention_dropout=0.1, 
+        self,
+        mask_flag=True,
+        factor=3,
+        scale=None,
+        attention_dropout=0.1,
         output_attention=False
     ):
+        """Initialize AutoCorrelation mechanism.
+
+        Args:
+            mask_flag: Whether to apply causal masking.
+            factor: Top-k selection factor for period-based dependencies.
+            scale: Attention scaling factor (``None`` = auto).
+            attention_dropout: Dropout rate for attention weights.
+            output_attention: Whether to return correlation values.
+        """
         super(AutoCorrelation, self).__init__()
         self.factor = factor
         self.scale = scale
@@ -152,13 +161,22 @@ class AutoCorrelationLayer(nn.Module):
     AutoCorrelation layer with multi-head support
     """
     def __init__(
-        self, 
-        correlation, 
-        d_model, 
-        n_heads, 
-        d_keys=None, 
+        self,
+        correlation,
+        d_model,
+        n_heads,
+        d_keys=None,
         d_values=None
     ):
+        """Initialize multi-head AutoCorrelation layer.
+
+        Args:
+            correlation: Inner :class:`AutoCorrelation` module.
+            d_model: Model dimensionality.
+            n_heads: Number of attention heads.
+            d_keys: Key dimension per head (default: ``d_model // n_heads``).
+            d_values: Value dimension per head (default: ``d_model // n_heads``).
+        """
         super(AutoCorrelationLayer, self).__init__()
 
         d_keys = d_keys or (d_model // n_heads)
@@ -172,10 +190,10 @@ class AutoCorrelationLayer(nn.Module):
         self.n_heads = n_heads
 
     def forward(
-        self, 
-        queries: torch.Tensor, 
-        keys: torch.Tensor, 
-        values: torch.Tensor, 
+        self,
+        queries: torch.Tensor,
+        keys: torch.Tensor,
+        values: torch.Tensor,
         attn_mask: Optional[torch.Tensor] = None
     ) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
         """

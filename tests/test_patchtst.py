@@ -574,5 +574,68 @@ class TestConfigValidation:
         assert output.shape == (2, 128, 7)
 
 
+# ---------------------------------------------------------------------------
+# Repr / Summary
+# ---------------------------------------------------------------------------
+
+class TestPatchTSTRepr:
+    """Test __repr__ and summary() for PatchTST."""
+
+    @pytest.fixture()
+    def model(self):
+        """Create a PatchTST model instance for repr tests."""
+        cfg = PatchTSTConfig(
+            enc_in=7, seq_len=96, pred_len=24,
+            d_model=128, n_heads=8, n_layers=3,
+            d_ff=256, dropout=0.2, patch_len=16, stride=8,
+        )
+        return PatchTST(cfg)
+
+    def test_repr_contains_class_name(self, model):
+        """repr should start with the model class name."""
+        r = repr(model)
+        assert r.startswith('PatchTST(')
+
+    def test_repr_contains_task(self, model):
+        """repr should show input/output lengths and channels."""
+        r = repr(model)
+        assert '96 → 24' in r
+        assert '7 channels' in r
+
+    def test_repr_contains_architecture_params(self, model):
+        """repr should display PatchTST-specific architecture parameters."""
+        r = repr(model)
+        assert 'd_model=128' in r
+        assert 'n_heads=8' in r
+        assert 'n_layers=3' in r
+        assert 'd_ff=256' in r
+        assert 'patch_len=16' in r
+        assert 'stride=8' in r
+        assert 'dropout=0.2' in r
+
+    def test_repr_contains_parameter_count(self, model):
+        """repr should include total and trainable parameter counts."""
+        r = repr(model)
+        assert 'Parameters:' in r
+        assert 'trainable' in r
+
+    def test_repr_no_base_config_noise(self, model):
+        """BaseConfig defaults should not pollute the repr output."""
+        r = repr(model)
+        assert 'num_attention_heads' not in r
+        assert 'hidden_dropout_prob' not in r
+
+    def test_summary_contains_module_breakdown(self, model):
+        """summary() should contain per-module parameter breakdown."""
+        s = model.summary()
+        assert 'Module' in s
+        assert 'Total' in s
+        assert 'Trainable' in s
+
+    def test_str_equals_repr(self, model):
+        """print(model) uses __repr__ via __str__ fallback."""
+        assert str(model) == repr(model)
+
+
 if __name__ == '__main__':
     pytest.main([__file__, '-v', '--tb=short'])

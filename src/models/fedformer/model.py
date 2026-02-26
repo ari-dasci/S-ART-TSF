@@ -8,7 +8,7 @@ attention mechanisms for efficient time series forecasting.
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from typing import Optional, Tuple, Dict, Any
+from typing import Any, Dict, List, Optional, Tuple
 
 from src.interfaces.base_model import BaseTransformerModel
 from src.models.fedformer.config import FEDformerConfig
@@ -87,6 +87,22 @@ class FEDformer(BaseTransformerModel):
         # Output projection from hidden_size to output channels
         self.projection = nn.Linear(config.hidden_size, config.c_out)
     
+    def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return architecture-specific parameters for ``__repr__``."""
+        c = self.config  # FEDformerConfig object
+        return [
+            ('version',             c.version),
+            ('hidden_size',         c.hidden_size),
+            ('num_hidden_layers',   c.num_hidden_layers),
+            ('d_layers',            c.d_layers),
+            ('num_attention_heads', c.num_attention_heads),
+            ('intermediate_size',   c.intermediate_size),
+            ('modes',               c.modes),
+            ('moving_avg',          c.moving_avg),
+            ('dropout',             c.hidden_dropout_prob),
+            ('activation',          c.activation),
+        ]
+
     def _validate_config(self) -> None:
         """Validate configuration parameters."""
         if not isinstance(self.config, FEDformerConfig):

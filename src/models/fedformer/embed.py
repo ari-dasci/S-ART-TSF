@@ -16,6 +16,12 @@ class PositionalEmbedding(nn.Module):
     """Learnable positional encoding."""
     
     def __init__(self, d_model: int, max_len: int = 5000):
+        """Initialize learnable positional embedding.
+
+        Args:
+            d_model: Model dimensionality.
+            max_len: Maximum sequence length supported.
+        """
         super(PositionalEmbedding, self).__init__()
         self.pe = nn.Parameter(torch.randn(1, max_len, d_model))
     
@@ -34,6 +40,12 @@ class TokenEmbedding(nn.Module):
     """Embedding layer for token/channel projection."""
     
     def __init__(self, c_in: int, d_model: int):
+        """Initialize 1-D convolution token embedding.
+
+        Args:
+            c_in: Number of input channels.
+            d_model: Model dimensionality (output channels).
+        """
         super(TokenEmbedding, self).__init__()
         self.tokenConv = nn.Conv1d(c_in, d_model, kernel_size=3, padding=1, padding_mode='circular')
     
@@ -50,6 +62,13 @@ class TimeFeatureEmbedding(nn.Module):
     """Embedding for time features (month, hour, day of week, etc.)."""
     
     def __init__(self, d_model: int, embed_type: str = 'timeF', freq: str = 'h'):
+        """Initialize linear time-feature embedding.
+
+        Args:
+            d_model: Output embedding dimensionality.
+            embed_type: Embedding type identifier.
+            freq: Frequency granularity determining input dimension.
+        """
         super(TimeFeatureEmbedding, self).__init__()
         
         frequency_map = {

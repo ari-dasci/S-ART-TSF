@@ -1,6 +1,6 @@
 """Autoformer model implementation"""
 
-from typing import Dict, Any, Tuple, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 
@@ -126,6 +126,21 @@ class Autoformer(BaseTransformerModel):
             projection=nn.Linear(config.d_model, config.c_out, bias=True)
         )
     
+    def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return architecture-specific parameters for ``__repr__``."""
+        c = self.config_obj
+        return [
+            ('d_model',     c.d_model),
+            ('n_heads',     c.n_heads),
+            ('e_layers',    c.e_layers),
+            ('d_layers',    c.d_layers),
+            ('d_ff',        c.d_ff),
+            ('moving_avg',  c.moving_avg),
+            ('factor',      c.factor),
+            ('dropout',     c.dropout),
+            ('activation',  c.activation),
+        ]
+
     def _validate_config(self) -> None:
         """Validate configuration parameters"""
         required_params = [

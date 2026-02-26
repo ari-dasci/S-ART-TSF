@@ -9,6 +9,12 @@ class moving_avg(nn.Module):
     Moving average block to highlight the trend of time series
     """
     def __init__(self, kernel_size, stride=1):
+        """Initialize moving average block.
+
+        Args:
+            kernel_size: Size of the averaging window.
+            stride: Stride for the average pooling (default: 1).
+        """
         super(moving_avg, self).__init__()
         self.kernel_size = kernel_size
         self.avg = nn.AvgPool1d(kernel_size=kernel_size, stride=stride, padding=0)
@@ -35,6 +41,11 @@ class series_decomp(nn.Module):
     Separates time series into trend and seasonal components
     """
     def __init__(self, kernel_size):
+        """Initialize series decomposition block.
+
+        Args:
+            kernel_size: Kernel size for the internal moving average.
+        """
         super(series_decomp, self).__init__()
         self.moving_avg = moving_avg(kernel_size, stride=1)
 
@@ -56,6 +67,11 @@ class my_Layernorm(nn.Module):
     Special designed layernorm for the seasonal part
     """
     def __init__(self, channels):
+        """Initialize seasonal layer normalization.
+
+        Args:
+            channels: Number of channels (last dimension).
+        """
         super(my_Layernorm, self).__init__()
         self.layernorm = nn.LayerNorm(channels)
 

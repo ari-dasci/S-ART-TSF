@@ -7,7 +7,7 @@ Reference: https://github.com/ant-research/Pyraformer (ICLR 2022)
 Paper: Pyraformer: Low-Complexity Pyramidal Attention for Long-Range Time Series Modeling and Forecasting
 """
 
-from typing import Optional
+from typing import Any, List, Optional, Tuple
 import torch
 import torch.nn as nn
 from src.interfaces.base_model import BaseTransformerModel
@@ -211,6 +211,20 @@ class Pyraformer(BaseTransformerModel):
         # Move mask to correct device during forward pass
         self.device_initialized = False
     
+    def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return architecture-specific parameters for ``__repr__``."""
+        c = self.config  # PyraformerConfig object
+        return [
+            ('d_model',       c.d_model),
+            ('n_head',        c.n_head),
+            ('n_layer',       c.n_layer),
+            ('d_inner',       c.d_inner),
+            ('window_size',   c.window_size),
+            ('inner_size',    c.inner_size),
+            ('decoder_type',  c.decoder_type),
+            ('dropout',       c.dropout),
+        ]
+
     def _validate_config(self) -> None:
         """Validate configuration specific to Pyraformer."""
         if not isinstance(self.config, PyraformerConfig):

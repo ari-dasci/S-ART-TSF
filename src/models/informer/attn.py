@@ -20,6 +20,15 @@ class FullAttention(nn.Module):
         attention_dropout: float = 0.1,
         output_attention: bool = False
     ):
+        """Initialize full scaled dot-product attention.
+
+        Args:
+            mask_flag: Whether to apply causal masking.
+            factor: Selection factor (unused in full attention).
+            scale: Attention scaling factor (``None`` = auto).
+            attention_dropout: Dropout rate for attention weights.
+            output_attention: Whether to return attention weights.
+        """
         super().__init__()
         self.scale = scale
         self.mask_flag = mask_flag
@@ -77,6 +86,15 @@ class ProbAttention(nn.Module):
         attention_dropout: float = 0.1,
         output_attention: bool = False
     ):
+        """Initialize ProbSparse attention.
+
+        Args:
+            mask_flag: Whether to apply causal masking.
+            factor: Sampling factor controlling sparsity.
+            scale: Attention scaling factor (``None`` = auto).
+            attention_dropout: Dropout rate for attention weights.
+            output_attention: Whether to return attention weights.
+        """
         super().__init__()
         self.factor = factor
         self.scale = scale
@@ -210,6 +228,16 @@ class AttentionLayer(nn.Module):
         d_values: int = None,
         mix: bool = False
     ):
+        """Initialize multi-head attention wrapper.
+
+        Args:
+            attention: Inner attention mechanism (e.g. :class:`ProbAttention`).
+            d_model: Model dimensionality.
+            n_heads: Number of attention heads.
+            d_keys: Key dimension per head (default: ``d_model // n_heads``).
+            d_values: Value dimension per head (default: ``d_model // n_heads``).
+            mix: Whether to transpose heads and length after attention.
+        """
         super().__init__()
 
         d_keys = d_keys or (d_model // n_heads)

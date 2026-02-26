@@ -9,6 +9,11 @@ class ConvLayer(nn.Module):
     """Convolutional downsampling layer"""
     
     def __init__(self, c_in: int):
+        """Initialize convolutional downsampling layer.
+
+        Args:
+            c_in: Number of input (and output) channels.
+        """
         super().__init__()
         
         padding = 1 if torch.__version__ >= '1.5.0' else 2
@@ -49,6 +54,15 @@ class EncoderLayer(nn.Module):
         dropout: float = 0.1,
         activation: str = "relu"
     ):
+        """Initialize encoder layer.
+
+        Args:
+            attention: Attention module.
+            d_model: Model dimensionality.
+            d_ff: Feed-forward hidden dimension (default: ``4 * d_model``).
+            dropout: Dropout rate.
+            activation: Activation function name (``'relu'`` or ``'gelu'``).
+        """
         super().__init__()
         
         d_ff = d_ff or 4 * d_model
@@ -99,6 +113,13 @@ class Encoder(nn.Module):
         conv_layers: list = None,
         norm_layer: nn.Module = None
     ):
+        """Initialize encoder with optional distillation.
+
+        Args:
+            attn_layers: List of :class:`EncoderLayer` instances.
+            conv_layers: Optional list of :class:`ConvLayer` instances for distillation.
+            norm_layer: Optional normalization layer.
+        """
         super().__init__()
         self.attn_layers = nn.ModuleList(attn_layers)
         self.conv_layers = (
@@ -143,6 +164,12 @@ class EncoderStack(nn.Module):
     """Stack of encoders for InformerStack"""
     
     def __init__(self, encoders: list, inp_lens: list):
+        """Initialize encoder stack for InformerStack.
+
+        Args:
+            encoders: List of :class:`Encoder` instances.
+            inp_lens: Input length indices for each encoder.
+        """
         super().__init__()
         self.encoders = nn.ModuleList(encoders)
         self.inp_lens = inp_lens

@@ -277,11 +277,18 @@ class Transpose(nn.Module):
     """Simple transpose module."""
     
     def __init__(self, *dims: int, contiguous: bool = False):
+        """Initialize transpose module.
+
+        Args:
+            *dims: Dimensions to transpose.
+            contiguous: Whether to make the result contiguous in memory.
+        """
         super(Transpose, self).__init__()
         self.dims = dims
         self.contiguous = contiguous
     
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Transpose the specified dimensions of ``x``."""
         if self.contiguous:
             return x.transpose(*self.dims).contiguous()
         else:

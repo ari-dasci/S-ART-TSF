@@ -8,7 +8,7 @@ Reference: https://github.com/yuqonie98/PatchTST (ICLR 2023)
 Paper: A Time Series is Worth 64 Words: Long-range Dependencies Discovery with Transformers
 """
 
-from typing import Optional, Tuple, Dict, Any
+from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 from src.interfaces.base_model import BaseTransformerModel
@@ -48,6 +48,19 @@ class PatchTST(BaseTransformerModel):
         super().__init__(config)
         self._build_model()
     
+    def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return architecture-specific parameters for ``__repr__``."""
+        c = self.config  # PatchTSTConfig object
+        return [
+            ('d_model',    c.d_model),
+            ('n_heads',    c.n_heads),
+            ('n_layers',   c.n_layers),
+            ('d_ff',       c.d_ff),
+            ('patch_len',  c.patch_len),
+            ('stride',     c.stride),
+            ('dropout',    c.dropout),
+        ]
+
     def _validate_config(self) -> None:
         """Validate configuration specific to PatchTST."""
         if not isinstance(self.config, PatchTSTConfig):
