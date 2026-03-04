@@ -209,3 +209,6 @@ __marimo__/
 
 # Local notes
 notas.txt
+
+# No Transformer models
+src/models/frets/
