@@ -8,6 +8,7 @@ from src.models.airformer import AirFormer, AirFormerConfig
 from src.models.card import CARD, CARDConfig
 from src.models.contiformer import ContiFormer, ContiFormerConfig
 from src.models.crossformer import Crossformer, CrossformerConfig
+from src.models.earthformer import Earthformer, EarthformerConfig
 
 __all__ = [
     "Informer", "InformerConfig",
@@ -18,4 +19,5 @@ __all__ = [
     "CARD", "CARDConfig",
     "ContiFormer", "ContiFormerConfig",
     "Crossformer", "CrossformerConfig",
+    "Earthformer", "EarthformerConfig",
 ]
