@@ -17,8 +17,9 @@ Biblioteca de modelos Transformer para forecasting de series temporales.
 | Crossformer | 63/63 | ✅ OK |
 | FreTS | 47/47 | ✅ OK |
 | Earthformer | 100/100 | ✅ OK |
+| ETSformer | 70/70 | ✅ OK |
 
-**Total: 580 tests pasados.**
+**Total: 650 tests pasados.**
 
 ## Formato de entrada/salida por modelo
 
@@ -50,6 +51,7 @@ Estos modelos solo necesitan la secuencia de entrada y producen directamente la 
 | **Crossformer** | `forward(x_enc)` | `{'x': [B, T, D], 'y': [B, pred_len, D]}` |
 | **FreTS** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
 | **Earthformer** | `forward(x)` | `{'x': ..., 'y': ...}` (ver notas) |
+| **ETSformer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 
 ## Peculiaridades y notas especiales por modelo
 
@@ -126,6 +128,16 @@ Estos modelos solo necesitan la secuencia de entrada y producen directamente la 
 - En modo 3D: parámetros clave `cuboid_size`, `cross_cuboid_size`, `downsample_scale_3d`, `input_height`, `input_width`.
 - En modo 1D: parámetros clave `window_size`, `downsample_scale_1d`.
 - Usa `InitialEncoder` (conv) → `Encoder` → `Decoder` → `FinalDecoder` (conv) con proyección temporal final.
+
+### ETSformer
+- Implementa **Exponential Smoothing Attention (ESA)** para capturar tendencia y **Frequency Attention (FA)** para estacionalidad.
+- Descompone la serie en componentes **level**, **growth** y **season** siguiendo el framework clásico ETS.
+- **No requiere decoder input ni time marks**: solo necesita `x` (encoder input).
+- **Restricción**: `e_layers` debe ser igual a `d_layers`.
+- Parámetro `K` controla cuántas frecuencias dominantes retiene el FourierLayer (por defecto 3).
+- Incluye **data augmentation** durante entrenamiento (jitter/scale/shift controlado por `std`).
+- La activación por defecto del feedforward es `sigmoid` (en lugar del habitual `relu`/`gelu`).
+- Dependencias: `einops`, `scipy` (para `next_fast_len` en FFT).
 
 ## Instalación
 
