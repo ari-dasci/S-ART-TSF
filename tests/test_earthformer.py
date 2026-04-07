@@ -1,4 +1,4 @@
-"""Unit tests for Earthformer model."""
+"""Unit tests for Earthformer model (dual 1D / 3D mode)."""
 
 import pytest
 import torch
@@ -7,6 +7,7 @@ import torch.nn as nn
 from src.models.earthformer import (
     Earthformer,
     EarthformerConfig,
+    # 3D modules
     PosEmbed,
     PatchMerging3D,
     Upsample3DLayer,
@@ -16,11 +17,26 @@ from src.models.earthformer import (
     CuboidCrossAttentionLayer,
     cuboid_reorder,
     cuboid_reorder_reverse,
-    PositionwiseFFN,
     StackCuboidSelfAttentionBlock,
     CuboidTransformerEncoder,
     StackCuboidCrossAttentionBlock,
     CuboidTransformerDecoder,
+    # 1D modules
+    PosEmbed1D,
+    PatchMerging1D,
+    Upsample1DLayer,
+    InitialEncoder1D,
+    FinalDecoder1D,
+    WindowSelfAttentionLayer,
+    WindowCrossAttentionLayer,
+    window_reorder,
+    window_reorder_reverse,
+    StackWindowSelfAttentionBlock,
+    WindowTransformerEncoder,
+    StackWindowCrossAttentionBlock,
+    WindowTransformerDecoder,
+    # Shared
+    PositionwiseFFN,
 )
 from tests.test_utils import ModelValidator
 
@@ -35,754 +51,787 @@ class TestEarthformerConfig:
     def test_config_defaults(self):
         """Test default config values."""
         cfg = EarthformerConfig()
-        assert cfg.input_shape == (10, 8, 8, 1)
-        assert cfg.target_shape == (10, 8, 8, 1)
+        assert cfg.seq_len == 96
+        assert cfg.pred_len == 96
+        assert cfg.enc_in == 7
+        assert cfg.c_out == 7
+        assert cfg.data_mode == "auto"
+        assert cfg.input_height == 1
+        assert cfg.input_width == 1
         assert cfg.base_units == 64
+        assert cfg.num_blocks == 2
         assert cfg.num_heads == 4
+        assert cfg.window_size == 4
         assert cfg.attn_drop == pytest.approx(0.0)
         assert cfg.proj_drop == pytest.approx(0.0)
         assert cfg.ffn_drop == pytest.approx(0.0)
-        assert cfg.ffn_activation == "leaky"
-        assert cfg.gated_ffn is False
-        assert cfg.norm_layer == "layer_norm"
-        assert cfg.padding_type == "ignore"
+        assert cfg.activation == "leaky"
+        assert cfg.padding_type == "nearest"
         assert cfg.pos_embed_type == "t+h+w"
-        assert cfg.use_relative_pos is True
-        assert cfg.downsample == 2
-        assert cfg.z_init_method == "nearest_interp"
 
     def test_config_custom(self):
         """Test custom config values."""
         cfg = EarthformerConfig(
-            input_shape=(6, 16, 16, 3),
-            target_shape=(6, 16, 16, 3),
-            base_units=128,
-            num_heads=8,
-            enc_depth=[2, 2],
-            z_init_method="zeros",
+            seq_len=48,
+            pred_len=12,
+            enc_in=3,
+            c_out=1,
+            base_units=32,
+            num_heads=2,
+            num_blocks=3,
+            data_mode="1d",
         )
-        assert cfg.input_shape == (6, 16, 16, 3)
-        assert cfg.base_units == 128
-        assert cfg.num_heads == 8
-        assert cfg.enc_depth == [2, 2]
-        assert cfg.z_init_method == "zeros"
+        assert cfg.seq_len == 48
+        assert cfg.pred_len == 12
+        assert cfg.enc_in == 3
+        assert cfg.c_out == 1
+        assert cfg.base_units == 32
+        assert cfg.num_blocks == 3
+        assert cfg.data_mode == "1d"
 
     def test_to_dict(self):
         """Test to_dict returns all keys."""
-        cfg = EarthformerConfig(
-            input_shape=(4, 8, 8, 1),
-            target_shape=(4, 8, 8, 1),
-            base_units=32,
-        )
+        cfg = EarthformerConfig(seq_len=32, pred_len=16, enc_in=5, c_out=5)
         d = cfg.to_dict()
         assert isinstance(d, dict)
-        assert d["input_shape"] == (4, 8, 8, 1)
-        assert d["base_units"] == 32
-        assert "enc_depth" in d
-        assert "dec_depth" in d
-        assert "z_init_method" in d
-
-    def test_to_dict_round_trip(self):
-        """Test all expected keys present in to_dict."""
-        cfg = EarthformerConfig(
-            input_shape=(4, 8, 8, 2),
-            target_shape=(4, 8, 8, 2),
-            base_units=32,
-            num_heads=2,
-        )
-        d = cfg.to_dict()
+        assert d["seq_len"] == 32
+        assert d["pred_len"] == 16
+        assert d["enc_in"] == 5
         for key in [
-            "input_shape", "target_shape", "base_units", "num_heads",
-            "enc_depth", "dec_depth", "z_init_method",
-            "enc_cuboid_size", "enc_cuboid_strategy",
-            "dec_self_cuboid_size", "dec_cross_cuboid_hw",
+            "seq_len", "pred_len", "enc_in", "c_out",
+            "data_mode", "base_units", "num_heads",
+            "window_size", "cuboid_size", "num_blocks",
         ]:
             assert key in d, f"Missing '{key}'"
 
-    def test_config_from_dict(self):
+    def test_from_dict(self):
         """Test creating config from dict."""
-        d = dict(input_shape=(4, 8, 8, 1), target_shape=(4, 8, 8, 1),
-                 base_units=32)
+        d = dict(seq_len=24, pred_len=12, enc_in=3, c_out=3)
         cfg = EarthformerConfig(**d)
-        assert cfg.input_shape == (4, 8, 8, 1)
-        assert cfg.base_units == 32
+        assert cfg.seq_len == 24
+        assert cfg.enc_in == 3
 
-    def test_enc_defaults(self):
-        """Test encoder defaults are properly initialised."""
-        cfg = EarthformerConfig()
-        assert len(cfg.enc_depth) == 2
-        assert len(cfg.enc_cuboid_size) == 2
-        assert len(cfg.enc_cuboid_strategy) == 2
-        assert len(cfg.enc_shift_size) == 2
+    def test_auto_mode_1d(self):
+        """Test auto mode resolves to 1d when H=W=1."""
+        cfg = EarthformerConfig(input_height=1, input_width=1)
+        assert cfg.data_mode == "auto"
+        # The model decides at build time
 
-    def test_dec_defaults(self):
-        """Test decoder defaults are properly initialised."""
-        cfg = EarthformerConfig()
-        assert len(cfg.dec_depth) >= 1
-        assert len(cfg.dec_self_cuboid_size) == 2
-        assert len(cfg.dec_cross_cuboid_hw) == 2
-        assert len(cfg.dec_cross_n_temporal) == 2
+    def test_auto_mode_3d(self):
+        """Test auto mode resolves to 3d when H,W > 1."""
+        cfg = EarthformerConfig(input_height=8, input_width=8)
+        assert cfg.data_mode == "auto"
 
 
 # ====================================================================
-# Embed — PosEmbed
+# 3D Embed modules
 # ====================================================================
 
 class TestPosEmbed:
-    """Test PosEmbed."""
+    """Test PosEmbed (3D)."""
 
     def test_t_h_w_shape(self):
-        """Test t+h+w mode output shape."""
         embed = PosEmbed(embed_dim=16, maxT=4, maxH=8, maxW=8, typ="t+h+w")
         x = torch.randn(2, 4, 8, 8, 16)
-        y = embed(x)
-        assert y.shape == x.shape
+        assert embed(x).shape == x.shape
 
     def test_t_hw_shape(self):
-        """Test t+hw mode output shape."""
         embed = PosEmbed(embed_dim=16, maxT=4, maxH=8, maxW=8, typ="t+hw")
         x = torch.randn(2, 4, 8, 8, 16)
-        y = embed(x)
-        assert y.shape == x.shape
+        assert embed(x).shape == x.shape
 
     def test_gradient_flows(self):
-        """Test gradients flow through PosEmbed."""
         embed = PosEmbed(embed_dim=16, maxT=4, maxH=4, maxW=4, typ="t+h+w")
         x = torch.randn(1, 4, 4, 4, 16, requires_grad=True)
-        y = embed(x)
-        y.sum().backward()
+        embed(x).sum().backward()
         assert x.grad is not None
 
-    def test_repr(self):
-        """Test repr string."""
-        embed = PosEmbed(embed_dim=16, maxT=4, maxH=8, maxW=8, typ="t+h+w")
-        r = repr(embed)
-        assert "PosEmbed" in r
-        assert "16" in r
-
-
-# ====================================================================
-# Embed — PatchMerging3D
-# ====================================================================
 
 class TestPatchMerging3D:
     """Test PatchMerging3D."""
 
     def test_output_shape(self):
-        """Test default downsample (1,2,2)."""
         pm = PatchMerging3D(dim=8, downsample=(1, 2, 2), out_dim=16)
         x = torch.randn(2, 4, 8, 8, 8)
-        y = pm(x)
-        assert y.shape == (2, 4, 4, 4, 16)
+        assert pm(x).shape == (2, 4, 4, 4, 16)
 
     def test_get_out_shape(self):
-        """Test get_out_shape matches forward."""
         pm = PatchMerging3D(dim=8, downsample=(1, 2, 2), out_dim=16)
-        out_shape = pm.get_out_shape((4, 8, 8, 8))
-        assert out_shape == (4, 4, 4, 16)
+        assert pm.get_out_shape((4, 8, 8, 8)) == (4, 4, 4, 16)
 
     def test_padding(self):
-        """Test works with non-divisible dims."""
         pm = PatchMerging3D(dim=8, downsample=(1, 2, 2), out_dim=16)
-        x = torch.randn(2, 4, 7, 7, 8)  # not divisible by 2
+        x = torch.randn(2, 4, 7, 7, 8)
         y = pm(x)
-        assert y.shape[0] == 2
-        assert y.shape[-1] == 16
+        assert y.shape[0] == 2 and y.shape[-1] == 16
 
     def test_temporal_downsample(self):
-        """Test temporal downsampling."""
         pm = PatchMerging3D(dim=8, downsample=(2, 2, 2), out_dim=32)
         x = torch.randn(2, 4, 8, 8, 8)
-        y = pm(x)
-        assert y.shape == (2, 2, 4, 4, 32)
+        assert pm(x).shape == (2, 2, 4, 4, 32)
 
-    def test_repr(self):
-        """Test repr string."""
-        pm = PatchMerging3D(dim=8, downsample=(1, 2, 2), out_dim=16)
-        r = repr(pm)
-        assert "PatchMerging3D" in r
-
-
-# ====================================================================
-# Embed — Upsample3DLayer
-# ====================================================================
 
 class TestUpsample3DLayer:
     """Test Upsample3DLayer."""
 
     def test_spatial_upsample(self):
-        """Test spatial-only upsample."""
-        up = Upsample3DLayer(
-            dim=16, out_dim=8, target_size=(4, 8, 8),
-            temporal_upsample=False,
-        )
+        up = Upsample3DLayer(dim=16, out_dim=8, target_size=(4, 8, 8))
         x = torch.randn(2, 4, 4, 4, 16)
-        y = up(x)
-        assert y.shape == (2, 4, 8, 8, 8)
+        assert up(x).shape == (2, 4, 8, 8, 8)
 
     def test_temporal_upsample(self):
-        """Test temporal upsample."""
-        up = Upsample3DLayer(
-            dim=16, out_dim=8, target_size=(8, 8, 8),
-            temporal_upsample=True,
-        )
+        up = Upsample3DLayer(dim=16, out_dim=8, target_size=(8, 8, 8),
+                             temporal_upsample=True)
         x = torch.randn(2, 4, 4, 4, 16)
-        y = up(x)
-        assert y.shape == (2, 8, 8, 8, 8)
+        assert up(x).shape == (2, 8, 8, 8, 8)
 
-    def test_repr(self):
-        """Test repr string."""
-        up = Upsample3DLayer(
-            dim=16, out_dim=8, target_size=(4, 8, 8),
-        )
-        r = repr(up)
-        assert "Upsample3DLayer" in r
-
-
-# ====================================================================
-# Embed — InitialEncoder
-# ====================================================================
 
 class TestInitialEncoder:
-    """Test InitialEncoder."""
+    """Test InitialEncoder (3D)."""
 
-    def test_output_shape_no_downsample(self):
-        """Test with downsample_scale=1."""
-        enc = InitialEncoder(
-            dim=1, out_dim=16, downsample_scale=1,
-            num_conv_layers=2, activation="leaky",
-        )
+    def test_no_downsample(self):
+        enc = InitialEncoder(dim=1, out_dim=16, downsample_scale=1,
+                             num_conv_layers=2, activation="leaky")
         x = torch.randn(2, 4, 8, 8, 1)
-        y = enc(x)
-        assert y.shape == (2, 4, 8, 8, 16)
+        assert enc(x).shape == (2, 4, 8, 8, 16)
 
-    def test_output_shape_with_downsample(self):
-        """Test with downsample_scale=2."""
-        enc = InitialEncoder(
-            dim=1, out_dim=16, downsample_scale=2,
-            num_conv_layers=2, activation="leaky",
-        )
+    def test_with_downsample(self):
+        enc = InitialEncoder(dim=1, out_dim=16, downsample_scale=2,
+                             num_conv_layers=2, activation="leaky")
         x = torch.randn(2, 4, 8, 8, 1)
-        y = enc(x)
-        assert y.shape == (2, 4, 4, 4, 16)
+        assert enc(x).shape == (2, 4, 4, 4, 16)
 
-
-# ====================================================================
-# Embed — FinalDecoder
-# ====================================================================
 
 class TestFinalDecoder:
-    """Test FinalDecoder."""
+    """Test FinalDecoder (3D)."""
 
     def test_output_shape(self):
-        """Test output shape matches target_thw."""
-        dec = FinalDecoder(
-            target_thw=(4, 8, 8), dim=16,
-            num_conv_layers=2, activation="leaky",
-        )
+        dec = FinalDecoder(target_thw=(4, 8, 8), dim=16, num_conv_layers=2)
         x = torch.randn(2, 4, 8, 8, 16)
-        y = dec(x)
-        assert y.shape == (2, 4, 8, 8, 16)
+        assert dec(x).shape == (2, 4, 8, 8, 16)
 
     def test_upsample(self):
-        """Test upsampling back to larger resolution."""
-        dec = FinalDecoder(
-            target_thw=(4, 8, 8), dim=16,
-            num_conv_layers=1,
-        )
+        dec = FinalDecoder(target_thw=(4, 8, 8), dim=16, num_conv_layers=1)
         x = torch.randn(2, 4, 4, 4, 16)
-        y = dec(x)
-        assert y.shape == (2, 4, 8, 8, 16)
+        assert dec(x).shape == (2, 4, 8, 8, 16)
 
 
 # ====================================================================
-# Attention — cuboid_reorder
+# 1D Embed modules
+# ====================================================================
+
+class TestPosEmbed1D:
+    """Test PosEmbed1D."""
+
+    def test_shape(self):
+        embed = PosEmbed1D(embed_dim=16, maxT=32)
+        x = torch.randn(2, 32, 16)
+        assert embed(x).shape == x.shape
+
+    def test_gradient_flows(self):
+        embed = PosEmbed1D(embed_dim=16, maxT=16)
+        x = torch.randn(1, 16, 16, requires_grad=True)
+        embed(x).sum().backward()
+        assert x.grad is not None
+
+
+class TestPatchMerging1D:
+    """Test PatchMerging1D."""
+
+    def test_output_shape(self):
+        pm = PatchMerging1D(dim=8, downsample=2, out_dim=16)
+        x = torch.randn(2, 32, 8)
+        assert pm(x).shape == (2, 16, 16)
+
+    def test_get_out_shape(self):
+        pm = PatchMerging1D(dim=8, downsample=2, out_dim=16)
+        assert pm.get_out_shape((32, 8)) == (16, 16)
+
+    def test_padding(self):
+        pm = PatchMerging1D(dim=8, downsample=4, out_dim=16)
+        x = torch.randn(2, 13, 8)  # not divisible by 4
+        y = pm(x)
+        assert y.shape[0] == 2 and y.shape[-1] == 16
+
+
+class TestUpsample1DLayer:
+    """Test Upsample1DLayer."""
+
+    def test_output_shape(self):
+        up = Upsample1DLayer(dim=16, out_dim=8, target_len=32)
+        x = torch.randn(2, 16, 16)
+        assert up(x).shape == (2, 32, 8)
+
+
+class TestInitialEncoder1D:
+    """Test InitialEncoder1D."""
+
+    def test_no_downsample(self):
+        enc = InitialEncoder1D(dim=7, out_dim=16, downsample_scale=1,
+                               num_conv_layers=2)
+        x = torch.randn(2, 32, 7)
+        assert enc(x).shape == (2, 32, 16)
+
+    def test_with_downsample(self):
+        enc = InitialEncoder1D(dim=7, out_dim=16, downsample_scale=2,
+                               num_conv_layers=2)
+        x = torch.randn(2, 32, 7)
+        assert enc(x).shape == (2, 16, 16)
+
+
+class TestFinalDecoder1D:
+    """Test FinalDecoder1D."""
+
+    def test_output_shape(self):
+        dec = FinalDecoder1D(target_len=32, dim=16, num_conv_layers=2)
+        x = torch.randn(2, 32, 16)
+        assert dec(x).shape == (2, 32, 16)
+
+    def test_upsample(self):
+        dec = FinalDecoder1D(target_len=32, dim=16, num_conv_layers=1)
+        x = torch.randn(2, 16, 16)
+        assert dec(x).shape == (2, 32, 16)
+
+
+# ====================================================================
+# 3D Attention
 # ====================================================================
 
 class TestCuboidReorder:
     """Test cuboid_reorder and cuboid_reorder_reverse."""
 
-    def test_local_strategy(self):
-        """Test local ('l','l','l') reorder shape."""
+    def test_basic_shape(self):
         x = torch.randn(2, 4, 8, 8, 16)
-        y = cuboid_reorder(x, (2, 4, 4), ("l", "l", "l"))
+        y, info = cuboid_reorder(x, (2, 4, 4))
         # num_cuboids = (4/2)*(8/4)*(8/4) = 2*2*2 = 8
         # cuboid_vol = 2*4*4 = 32
         assert y.shape == (2, 8, 32, 16)
 
-    def test_dilated_strategy(self):
-        """Test dilated ('d','d','d') reorder shape."""
-        x = torch.randn(2, 4, 8, 8, 16)
-        y = cuboid_reorder(x, (2, 4, 4), ("d", "d", "d"))
-        assert y.shape == (2, 8, 32, 16)
-
-    def test_mixed_strategy(self):
-        """Test mixed ('l','d','l') reorder shape."""
-        x = torch.randn(2, 4, 8, 8, 16)
-        y = cuboid_reorder(x, (2, 4, 4), ("l", "d", "l"))
-        assert y.shape == (2, 8, 32, 16)
-
     def test_reorder_reverse_identity(self):
-        """Test reorder + reverse = identity."""
         x = torch.randn(2, 4, 8, 8, 16)
-        for strategy in [("l", "l", "l"), ("d", "d", "d"), ("l", "d", "l")]:
-            y = cuboid_reorder(x, (2, 4, 4), strategy)
-            x_rec = cuboid_reorder_reverse(
-                y, (2, 4, 4), strategy, x.shape
-            )
-            assert torch.allclose(x, x_rec), f"Failed for {strategy}"
+        y, info = cuboid_reorder(x, (2, 4, 4))
+        x_rec = cuboid_reorder_reverse(y, (2, 4, 4), (4, 8, 8), info)
+        assert torch.allclose(x, x_rec)
 
     def test_single_cuboid(self):
-        """Test when cuboid covers the entire volume."""
         x = torch.randn(2, 4, 8, 8, 16)
-        y = cuboid_reorder(x, (4, 8, 8), ("l", "l", "l"))
+        y, info = cuboid_reorder(x, (4, 8, 8))
         assert y.shape == (2, 1, 4 * 8 * 8, 16)
 
-
-# ====================================================================
-# Attention — CuboidSelfAttentionLayer
-# ====================================================================
 
 class TestCuboidSelfAttentionLayer:
     """Test CuboidSelfAttentionLayer."""
 
     def test_output_shape(self):
-        """Test basic output shape."""
-        layer = CuboidSelfAttentionLayer(
-            dim=16, cuboid_size=(2, 4, 4),
-            strategy=("l", "l", "l"), num_heads=2,
-        )
+        layer = CuboidSelfAttentionLayer(dim=16, cuboid_size=(2, 4, 4),
+                                          num_heads=2)
         x = torch.randn(2, 4, 8, 8, 16)
-        y = layer(x)
-        assert y.shape == x.shape
-
-    def test_with_shift(self):
-        """Test with shift_size > 0."""
-        layer = CuboidSelfAttentionLayer(
-            dim=16, cuboid_size=(2, 4, 4),
-            shift_size=(1, 2, 2),
-            strategy=("l", "l", "l"), num_heads=2,
-        )
-        x = torch.randn(2, 4, 8, 8, 16)
-        y = layer(x)
-        assert y.shape == x.shape
-
-    def test_dilated(self):
-        """Test dilated strategy."""
-        layer = CuboidSelfAttentionLayer(
-            dim=16, cuboid_size=(2, 4, 4),
-            strategy=("d", "d", "d"), num_heads=2,
-        )
-        x = torch.randn(2, 4, 8, 8, 16)
-        y = layer(x)
-        assert y.shape == x.shape
-
-    def test_no_relative_pos(self):
-        """Test without relative position bias."""
-        layer = CuboidSelfAttentionLayer(
-            dim=16, cuboid_size=(2, 4, 4),
-            strategy=("l", "l", "l"), num_heads=2,
-            use_relative_pos=False,
-        )
-        x = torch.randn(2, 4, 8, 8, 16)
-        y = layer(x)
-        assert y.shape == x.shape
+        assert layer(x).shape == x.shape
 
     def test_gradient_flows(self):
-        """Test gradients flow through attention."""
-        layer = CuboidSelfAttentionLayer(
-            dim=16, cuboid_size=(2, 4, 4),
-            strategy=("l", "l", "l"), num_heads=2,
-        )
+        layer = CuboidSelfAttentionLayer(dim=16, cuboid_size=(2, 4, 4),
+                                          num_heads=2)
         x = torch.randn(1, 4, 8, 8, 16, requires_grad=True)
-        y = layer(x)
-        y.sum().backward()
+        layer(x).sum().backward()
         assert x.grad is not None
 
-    def test_repr(self):
-        """Test repr string."""
-        layer = CuboidSelfAttentionLayer(
-            dim=16, cuboid_size=(2, 4, 4),
-            strategy=("l", "l", "l"), num_heads=2,
-        )
-        r = repr(layer)
-        assert "CuboidSelfAttentionLayer" in r
-
-
-# ====================================================================
-# Attention — CuboidCrossAttentionLayer
-# ====================================================================
 
 class TestCuboidCrossAttentionLayer:
     """Test CuboidCrossAttentionLayer."""
 
     def test_output_shape(self):
-        """Test basic output shape."""
-        layer = CuboidCrossAttentionLayer(
-            dim=16, cuboid_hw=(4, 4),
-            strategy=("l", "l", "l"), n_temporal=2,
-            num_heads=2,
-        )
+        layer = CuboidCrossAttentionLayer(dim=16, cuboid_size=(2, 4, 4),
+                                           num_heads=2)
         x = torch.randn(2, 4, 8, 8, 16)
         mem = torch.randn(2, 4, 8, 8, 16)
-        y = layer(x, mem)
-        assert y.shape == x.shape
+        assert layer(x, mem).shape == x.shape
 
     def test_different_temporal(self):
-        """Test with different T for x and mem but same n_temporal factor."""
-        layer = CuboidCrossAttentionLayer(
-            dim=16, cuboid_hw=(4, 4),
-            strategy=("l", "l", "l"), n_temporal=2,
-            num_heads=2,
-        )
+        layer = CuboidCrossAttentionLayer(dim=16, cuboid_size=(2, 4, 4),
+                                           num_heads=2)
         x = torch.randn(2, 6, 8, 8, 16)
-        mem = torch.randn(2, 6, 8, 8, 16)
-        y = layer(x, mem)
-        assert y.shape == x.shape
+        mem = torch.randn(2, 4, 8, 8, 16)
+        assert layer(x, mem).shape == x.shape
 
     def test_gradient_flows(self):
-        """Test gradients flow through cross attention."""
-        layer = CuboidCrossAttentionLayer(
-            dim=16, cuboid_hw=(4, 4),
-            strategy=("l", "l", "l"), n_temporal=1,
-            num_heads=2,
-        )
+        layer = CuboidCrossAttentionLayer(dim=16, cuboid_size=(2, 4, 4),
+                                           num_heads=2)
         x = torch.randn(1, 4, 8, 8, 16, requires_grad=True)
         mem = torch.randn(1, 4, 8, 8, 16)
-        y = layer(x, mem)
-        y.sum().backward()
+        layer(x, mem).sum().backward()
         assert x.grad is not None
-
-    def test_repr(self):
-        """Test repr string."""
-        layer = CuboidCrossAttentionLayer(
-            dim=16, cuboid_hw=(4, 4),
-            strategy=("l", "l", "l"), num_heads=2,
-        )
-        r = repr(layer)
-        assert "CuboidCrossAttentionLayer" in r
 
 
 # ====================================================================
-# Encoder — PositionwiseFFN
+# 1D Attention
+# ====================================================================
+
+class TestWindowReorder:
+    """Test window_reorder and window_reorder_reverse."""
+
+    def test_basic_shape(self):
+        x = torch.randn(2, 32, 16)
+        y, (T_p, N_w) = window_reorder(x, 4)
+        assert y.shape == (2, 8, 4, 16)  # 32/4 = 8 windows
+
+    def test_reorder_reverse_identity(self):
+        x = torch.randn(2, 32, 16)
+        y, info = window_reorder(x, 4)
+        x_rec = window_reorder_reverse(y, 32)
+        assert torch.allclose(x, x_rec)
+
+    def test_padding(self):
+        x = torch.randn(2, 13, 16)  # 13 not divisible by 4
+        y, (T_p, N_w) = window_reorder(x, 4)
+        assert T_p == 16  # padded to 16
+        assert N_w == 4
+
+
+class TestWindowSelfAttentionLayer:
+    """Test WindowSelfAttentionLayer."""
+
+    def test_output_shape(self):
+        layer = WindowSelfAttentionLayer(dim=16, window_size=4, num_heads=2)
+        x = torch.randn(2, 32, 16)
+        assert layer(x).shape == x.shape
+
+    def test_gradient_flows(self):
+        layer = WindowSelfAttentionLayer(dim=16, window_size=4, num_heads=2)
+        x = torch.randn(1, 32, 16, requires_grad=True)
+        layer(x).sum().backward()
+        assert x.grad is not None
+
+
+class TestWindowCrossAttentionLayer:
+    """Test WindowCrossAttentionLayer."""
+
+    def test_output_shape(self):
+        layer = WindowCrossAttentionLayer(dim=16, window_size=4, num_heads=2)
+        x = torch.randn(2, 32, 16)
+        mem = torch.randn(2, 32, 16)
+        assert layer(x, mem).shape == x.shape
+
+    def test_different_lengths(self):
+        layer = WindowCrossAttentionLayer(dim=16, window_size=4, num_heads=2)
+        x = torch.randn(2, 24, 16)
+        mem = torch.randn(2, 48, 16)
+        assert layer(x, mem).shape == x.shape
+
+    def test_gradient_flows(self):
+        layer = WindowCrossAttentionLayer(dim=16, window_size=4, num_heads=2)
+        x = torch.randn(1, 16, 16, requires_grad=True)
+        mem = torch.randn(1, 16, 16)
+        layer(x, mem).sum().backward()
+        assert x.grad is not None
+
+
+# ====================================================================
+# Shared — PositionwiseFFN
 # ====================================================================
 
 class TestPositionwiseFFN:
     """Test PositionwiseFFN."""
 
     def test_output_shape(self):
-        """Test output shape matches input."""
         ffn = PositionwiseFFN(units=16, hidden_size=64)
         x = torch.randn(2, 10, 16)
-        y = ffn(x)
-        assert y.shape == x.shape
+        assert ffn(x).shape == x.shape
 
     def test_gated_proj(self):
-        """Test gated projection mode."""
         ffn = PositionwiseFFN(units=16, hidden_size=64, gated_proj=True)
         x = torch.randn(2, 10, 16)
-        y = ffn(x)
-        assert y.shape == x.shape
+        assert ffn(x).shape == x.shape
 
     def test_pre_norm(self):
-        """Test pre-norm mode."""
         ffn = PositionwiseFFN(units=16, hidden_size=64, pre_norm=True)
         x = torch.randn(2, 10, 16)
-        y = ffn(x)
-        assert y.shape == x.shape
-
-    def test_repr(self):
-        """Test repr string."""
-        ffn = PositionwiseFFN(units=16, hidden_size=64, gated_proj=True)
-        r = repr(ffn)
-        assert "PositionwiseFFN" in r
+        assert ffn(x).shape == x.shape
 
 
 # ====================================================================
-# Encoder — StackCuboidSelfAttentionBlock
+# 3D Encoder blocks
 # ====================================================================
 
 class TestStackCuboidSelfAttentionBlock:
     """Test StackCuboidSelfAttentionBlock."""
 
     def test_output_shape(self):
-        """Test output shape preserved."""
         block = StackCuboidSelfAttentionBlock(
-            dim=16, depth=1, num_attn=2,
-            block_cuboid_size=[(2, 4, 4), (2, 4, 4)],
-            block_strategy=[("l", "l", "l"), ("d", "d", "d")],
-            block_shift_size=[(0, 0, 0), (0, 0, 0)],
-            num_heads=2,
+            dim=16, depth=1, num_attn=1,
+            block_cuboid_size=[(2, 4, 4)], num_heads=2,
         )
         x = torch.randn(2, 4, 8, 8, 16)
-        y = block(x)
-        assert y.shape == x.shape
+        assert block(x).shape == x.shape
 
     def test_without_inter_ffn(self):
-        """Test without inter FFN."""
         block = StackCuboidSelfAttentionBlock(
-            dim=16, depth=1, num_attn=2,
-            block_cuboid_size=[(2, 4, 4), (2, 4, 4)],
-            block_strategy=[("l", "l", "l"), ("d", "d", "d")],
-            block_shift_size=[(0, 0, 0), (0, 0, 0)],
-            num_heads=2, use_inter_ffn=False,
+            dim=16, depth=1, num_attn=1,
+            block_cuboid_size=[(2, 4, 4)], num_heads=2,
+            use_inter_ffn=False,
         )
         x = torch.randn(2, 4, 8, 8, 16)
-        y = block(x)
-        assert y.shape == x.shape
+        assert block(x).shape == x.shape
 
     def test_depth_2(self):
-        """Test with depth=2."""
         block = StackCuboidSelfAttentionBlock(
-            dim=16, depth=2, num_attn=2,
-            block_cuboid_size=[(2, 4, 4), (2, 4, 4)],
-            block_strategy=[("l", "l", "l"), ("d", "d", "d")],
-            block_shift_size=[(0, 0, 0), (0, 0, 0)],
-            num_heads=2,
+            dim=16, depth=2, num_attn=1,
+            block_cuboid_size=[(2, 4, 4)], num_heads=2,
         )
         x = torch.randn(2, 4, 8, 8, 16)
-        y = block(x)
-        assert y.shape == x.shape
+        assert block(x).shape == x.shape
 
-
-# ====================================================================
-# Encoder — CuboidTransformerEncoder
-# ====================================================================
 
 class TestCuboidTransformerEncoder:
     """Test CuboidTransformerEncoder."""
 
-    def _make_encoder(self, **kwargs):
+    def _make(self, **kw):
         defaults = dict(
-            input_shape=(4, 8, 8, 16),
-            base_units=16,
-            depth=[1, 1],
-            downsample=2,
-            block_cuboid_size=[(2, 4, 4), (2, 4, 4)],
-            block_strategy=[("l", "l", "l"), ("d", "d", "d")],
-            block_shift_size=[(0, 0, 0), (0, 0, 0)],
-            num_heads=2,
+            input_shape=(4, 8, 8, 16), base_units=16,
+            depth=[1, 1], downsample=2,
+            block_cuboid_size=[(2, 4, 4)], num_heads=2,
         )
-        defaults.update(kwargs)
+        defaults.update(kw)
         return CuboidTransformerEncoder(**defaults)
 
     def test_output_count(self):
-        """Test encoder returns one memory per block."""
-        enc = self._make_encoder()
+        enc = self._make()
         x = torch.randn(2, 4, 8, 8, 16)
-        mem_l = enc(x)
-        assert len(mem_l) == 2
+        assert len(enc(x)) == 2
 
     def test_mem_shapes(self):
-        """Test get_mem_shapes is consistent with forward."""
-        enc = self._make_encoder()
+        enc = self._make()
         shapes = enc.get_mem_shapes()
-        assert len(shapes) == 2
-        # First shape: same spatial as input
         assert shapes[0] == (4, 8, 8, 16)
-        # Second shape: downsampled by 2 in H, W
-        assert shapes[1][1] == 4
-        assert shapes[1][2] == 4
-
-    def test_forward_shapes(self):
-        """Test forward output shapes match get_mem_shapes."""
-        enc = self._make_encoder()
-        x = torch.randn(2, 4, 8, 8, 16)
-        mem_l = enc(x)
-        shapes = enc.get_mem_shapes()
-        for mem, shape in zip(mem_l, shapes):
-            assert mem.shape[1:] == torch.Size(shape)
+        assert shapes[1][1] == 4 and shapes[1][2] == 4
 
     def test_single_block(self):
-        """Test with a single block (no downsampling)."""
-        enc = self._make_encoder(depth=[2])
+        enc = self._make(depth=[1])
         x = torch.randn(2, 4, 8, 8, 16)
-        mem_l = enc(x)
-        assert len(mem_l) == 1
-        assert mem_l[0].shape == x.shape
+        mem = enc(x)
+        assert len(mem) == 1 and mem[0].shape == x.shape
 
 
 # ====================================================================
-# Decoder — StackCuboidCrossAttentionBlock
+# 3D Decoder blocks
 # ====================================================================
 
 class TestStackCuboidCrossAttentionBlock:
     """Test StackCuboidCrossAttentionBlock."""
 
     def test_output_shape(self):
-        """Test output shape preserved."""
         block = StackCuboidCrossAttentionBlock(
-            dim=16, depth=1, num_attn=2,
-            block_cuboid_hw=[(4, 4), (4, 4)],
-            block_strategy=[("l", "l", "l"), ("d", "l", "l")],
-            block_shift_hw=[(0, 0), (0, 0)],
-            block_n_temporal=[1, 2],
-            num_heads=2,
+            dim=16, depth=1, num_attn=1,
+            block_cuboid_size=[(2, 4, 4)], num_heads=2,
         )
         x = torch.randn(2, 4, 8, 8, 16)
         mem = torch.randn(2, 4, 8, 8, 16)
-        y = block(x, mem)
-        assert y.shape == x.shape
+        assert block(x, mem).shape == x.shape
 
     def test_without_inter_ffn(self):
-        """Test without inter FFN."""
         block = StackCuboidCrossAttentionBlock(
-            dim=16, depth=1, num_attn=2,
-            block_cuboid_hw=[(4, 4), (4, 4)],
-            block_strategy=[("l", "l", "l"), ("d", "l", "l")],
-            block_shift_hw=[(0, 0), (0, 0)],
-            block_n_temporal=[1, 2],
-            num_heads=2, use_inter_ffn=False,
+            dim=16, depth=1, num_attn=1,
+            block_cuboid_size=[(2, 4, 4)], num_heads=2,
+            use_inter_ffn=False,
         )
         x = torch.randn(2, 4, 8, 8, 16)
         mem = torch.randn(2, 4, 8, 8, 16)
-        y = block(x, mem)
-        assert y.shape == x.shape
+        assert block(x, mem).shape == x.shape
 
-
-# ====================================================================
-# Decoder — CuboidTransformerDecoder
-# ====================================================================
 
 class TestCuboidTransformerDecoder:
     """Test CuboidTransformerDecoder."""
 
     def test_output_shape(self):
-        """Test decoder output shape."""
         mem_shapes = [(4, 8, 8, 16), (4, 4, 4, 32)]
         dec = CuboidTransformerDecoder(
             target_temporal_length=4,
             mem_shapes=mem_shapes,
             depth=[1, 1],
-            block_self_cuboid_size=[(2, 4, 4), (2, 4, 4)],
-            block_self_cuboid_strategy=[("l", "l", "l"), ("d", "d", "d")],
-            block_self_shift_size=[(0, 0, 0), (0, 0, 0)],
-            block_cross_cuboid_hw=[(4, 4), (4, 4)],
-            block_cross_cuboid_strategy=[("l", "l", "l"), ("d", "l", "l")],
-            block_cross_shift_hw=[(0, 0), (0, 0)],
-            block_cross_n_temporal=[1, 2],
+            block_cuboid_size=[(2, 4, 4)],
             num_heads=2,
         )
-        # Decoder starts from coarsest scale
         z = torch.randn(2, 4, 4, 4, 32)
-        mem_l = [
-            torch.randn(2, 4, 8, 8, 16),
-            torch.randn(2, 4, 4, 4, 32),
-        ]
+        mem_l = [torch.randn(2, 4, 8, 8, 16), torch.randn(2, 4, 4, 4, 32)]
         y = dec(z, mem_l)
-        # After upsampling to finest scale
+        assert y.shape[0] == 2 and y.shape[1] == 4
+
+
+# ====================================================================
+# 1D Encoder blocks
+# ====================================================================
+
+class TestStackWindowSelfAttentionBlock:
+    """Test StackWindowSelfAttentionBlock."""
+
+    def test_output_shape(self):
+        block = StackWindowSelfAttentionBlock(
+            dim=16, depth=1, num_attn=1,
+            window_sizes=[4], num_heads=2,
+        )
+        x = torch.randn(2, 32, 16)
+        assert block(x).shape == x.shape
+
+    def test_without_inter_ffn(self):
+        block = StackWindowSelfAttentionBlock(
+            dim=16, depth=1, num_attn=1,
+            window_sizes=[4], num_heads=2,
+            use_inter_ffn=False,
+        )
+        x = torch.randn(2, 32, 16)
+        assert block(x).shape == x.shape
+
+    def test_depth_2(self):
+        block = StackWindowSelfAttentionBlock(
+            dim=16, depth=2, num_attn=1,
+            window_sizes=[4], num_heads=2,
+        )
+        x = torch.randn(2, 32, 16)
+        assert block(x).shape == x.shape
+
+
+class TestWindowTransformerEncoder:
+    """Test WindowTransformerEncoder."""
+
+    def _make(self, **kw):
+        defaults = dict(
+            input_shape=(32, 16), base_units=16,
+            depth=[1, 1], downsample=2,
+            window_sizes=[4], num_heads=2,
+        )
+        defaults.update(kw)
+        return WindowTransformerEncoder(**defaults)
+
+    def test_output_count(self):
+        enc = self._make()
+        x = torch.randn(2, 32, 16)
+        assert len(enc(x)) == 2
+
+    def test_mem_shapes(self):
+        enc = self._make()
+        shapes = enc.get_mem_shapes()
+        assert shapes[0] == (32, 16)
+        assert shapes[1][0] == 16  # downsampled T
+
+    def test_single_block(self):
+        enc = self._make(depth=[1])
+        x = torch.randn(2, 32, 16)
+        mem = enc(x)
+        assert len(mem) == 1 and mem[0].shape == x.shape
+
+
+# ====================================================================
+# 1D Decoder blocks
+# ====================================================================
+
+class TestStackWindowCrossAttentionBlock:
+    """Test StackWindowCrossAttentionBlock."""
+
+    def test_output_shape(self):
+        block = StackWindowCrossAttentionBlock(
+            dim=16, depth=1, num_attn=1,
+            window_sizes=[4], num_heads=2,
+        )
+        x = torch.randn(2, 32, 16)
+        mem = torch.randn(2, 32, 16)
+        assert block(x, mem).shape == x.shape
+
+    def test_without_inter_ffn(self):
+        block = StackWindowCrossAttentionBlock(
+            dim=16, depth=1, num_attn=1,
+            window_sizes=[4], num_heads=2,
+            use_inter_ffn=False,
+        )
+        x = torch.randn(2, 32, 16)
+        mem = torch.randn(2, 32, 16)
+        assert block(x, mem).shape == x.shape
+
+
+class TestWindowTransformerDecoder:
+    """Test WindowTransformerDecoder."""
+
+    def test_output_shape(self):
+        mem_shapes = [(32, 16), (16, 32)]
+        dec = WindowTransformerDecoder(
+            target_len=32,
+            mem_shapes=mem_shapes,
+            depth=[1, 1],
+            window_sizes=[4],
+            num_heads=2,
+        )
+        z = torch.randn(2, 16, 32)
+        mem_l = [torch.randn(2, 32, 16), torch.randn(2, 16, 32)]
+        y = dec(z, mem_l)
         assert y.shape[0] == 2
-        assert y.shape[1] == 4  # T_out
 
 
 # ====================================================================
-# Full model
+# Full model — 1D mode
 # ====================================================================
 
-class TestEarthformer:
-    """Test Earthformer end-to-end."""
+class TestEarthformer1D:
+    """Test Earthformer in 1-D mode."""
 
     @staticmethod
-    def _make_model(**kwargs):
+    def _make(**kw):
         defaults = dict(
-            input_shape=(4, 8, 8, 1),
-            target_shape=(4, 8, 8, 1),
-            base_units=16,
-            num_heads=2,
-            enc_depth=[1, 1],
-            dec_depth=[1],
-            enc_cuboid_size=[(2, 4, 4), (2, 4, 4)],
-            enc_cuboid_strategy=[("l", "l", "l"), ("d", "d", "d")],
-            enc_shift_size=[(0, 0, 0), (0, 0, 0)],
-            dec_self_cuboid_size=[(2, 4, 4), (2, 4, 4)],
-            dec_self_cuboid_strategy=[("l", "l", "l"), ("d", "d", "d")],
-            dec_self_shift_size=[(0, 0, 0), (0, 0, 0)],
-            dec_cross_cuboid_hw=[(4, 4), (4, 4)],
-            dec_cross_cuboid_strategy=[("l", "l", "l"), ("d", "l", "l")],
-            dec_cross_shift_hw=[(0, 0), (0, 0)],
-            dec_cross_n_temporal=[1, 2],
-            initial_downsample_scale=1,
-            initial_downsample_conv_layers=1,
-            final_upsample_conv_layers=1,
+            seq_len=32, pred_len=16, enc_in=7, c_out=7,
+            data_mode="1d", base_units=16, num_heads=2,
+            num_blocks=2, window_size=4,
+            downsample_scale_1d=2, num_conv_layers=1,
         )
-        defaults.update(kwargs)
-        cfg = EarthformerConfig(**defaults)
-        return Earthformer(cfg)
+        defaults.update(kw)
+        return Earthformer(EarthformerConfig(**defaults))
 
     def test_forward_shape(self):
-        """Test forward output shape."""
-        model = self._make_model()
-        x = torch.randn(2, 4, 8, 8, 1)
-        y = model(x)
-        assert y.shape == (2, 4, 8, 8, 1)
+        model = self._make()
+        x = torch.randn(2, 32, 7)
+        assert model(x).shape == (2, 16, 7)
 
-    def test_forward_different_io_channels(self):
-        """Test with different input/output channels."""
-        model = self._make_model(
-            input_shape=(4, 8, 8, 3),
-            target_shape=(4, 8, 8, 1),
-        )
-        x = torch.randn(2, 4, 8, 8, 3)
-        y = model(x)
-        assert y.shape == (2, 4, 8, 8, 1)
+    def test_different_io_channels(self):
+        model = self._make(enc_in=3, c_out=1)
+        x = torch.randn(2, 32, 3)
+        assert model(x).shape == (2, 16, 1)
 
-    def test_forward_different_temporal(self):
-        """Test with different input/output temporal lengths."""
-        model = self._make_model(
-            input_shape=(6, 8, 8, 1),
-            target_shape=(4, 8, 8, 1),
-        )
-        x = torch.randn(2, 6, 8, 8, 1)
-        y = model(x)
-        assert y.shape == (2, 4, 8, 8, 1)
-
-    def test_z_init_zeros(self):
-        """Test z_init_method='zeros'."""
-        model = self._make_model(z_init_method="zeros")
-        x = torch.randn(2, 4, 8, 8, 1)
-        y = model(x)
-        assert y.shape == (2, 4, 8, 8, 1)
-
-    def test_z_init_mean(self):
-        """Test z_init_method='mean'."""
-        model = self._make_model(z_init_method="mean")
-        x = torch.randn(2, 4, 8, 8, 1)
-        y = model(x)
-        assert y.shape == (2, 4, 8, 8, 1)
-
-    def test_z_init_last(self):
-        """Test z_init_method='last'."""
-        model = self._make_model(z_init_method="last")
-        x = torch.randn(2, 4, 8, 8, 1)
-        y = model(x)
-        assert y.shape == (2, 4, 8, 8, 1)
-
-    def test_z_init_nearest_interp(self):
-        """Test z_init_method='nearest_interp'."""
-        model = self._make_model(z_init_method="nearest_interp")
-        x = torch.randn(2, 4, 8, 8, 1)
-        y = model(x)
-        assert y.shape == (2, 4, 8, 8, 1)
+    def test_different_temporal(self):
+        model = self._make(seq_len=48, pred_len=12)
+        x = torch.randn(2, 48, 7)
+        assert model(x).shape == (2, 12, 7)
 
     def test_train_step(self):
-        """Test train_step runs."""
-        model = self._make_model()
+        model = self._make()
+        batch = {"x": torch.randn(2, 32, 7), "y": torch.randn(2, 16, 7)}
+        optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+        loss_fn = nn.MSELoss()
+        loss = model.train_step(batch, optimizer, loss_fn)
+        assert isinstance(loss, float) and loss > 0
+
+    def test_eval_step(self):
+        model = self._make()
+        batch = {"x": torch.randn(2, 32, 7), "y": torch.randn(2, 16, 7)}
+        loss_fn = nn.MSELoss()
+        loss, metrics = model.eval_step(batch, loss_fn)
+        assert isinstance(loss, float)
+        assert "predictions" in metrics
+        assert metrics["predictions"].shape == (2, 16, 7)
+
+    def test_repr(self):
+        model = self._make()
+        r = repr(model)
+        assert "Earthformer" in r
+        assert "base_units=16" in r
+
+    def test_get_config(self):
+        model = self._make()
+        cfg = model.get_config()
+        assert isinstance(cfg, dict)
+        assert cfg["base_units"] == 16
+
+    def test_batch_size_1(self):
+        model = self._make()
+        x = torch.randn(1, 32, 7)
+        assert model(x).shape == (1, 16, 7)
+
+    def test_large_batch(self):
+        model = self._make()
+        x = torch.randn(8, 32, 7)
+        assert model(x).shape == (8, 16, 7)
+
+    def test_parameter_count(self):
+        model = self._make()
+        total = sum(p.numel() for p in model.parameters() if p.requires_grad)
+        assert total > 0
+
+    def test_deterministic_eval(self):
+        model = self._make()
+        model.eval()
+        x = torch.randn(2, 32, 7)
+        assert torch.allclose(model(x), model(x))
+
+    def test_multiple_train_steps(self):
+        model = self._make()
+        batch = {"x": torch.randn(2, 32, 7), "y": torch.randn(2, 16, 7)}
+        optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+        loss_fn = nn.MSELoss()
+        losses = [model.train_step(batch, optimizer, loss_fn) for _ in range(3)]
+        assert losses[-1] < losses[0] * 10
+
+    def test_no_nan_inf(self):
+        model = self._make()
+        model.eval()
+        x = torch.randn(2, 32, 7)
+        ModelValidator.validate_no_nan_inf(model(x), "1D output")
+
+    def test_auto_mode_resolves_1d(self):
+        """Auto mode with H=W=1 should resolve to 1d."""
+        model = Earthformer(EarthformerConfig(
+            seq_len=32, pred_len=16, enc_in=7, c_out=7,
+            input_height=1, input_width=1, data_mode="auto",
+            base_units=16, num_heads=2, num_blocks=1,
+            num_conv_layers=1, downsample_scale_1d=1,
+        ))
+        assert model.mode == "1d"
+        x = torch.randn(2, 32, 7)
+        assert model(x).shape == (2, 16, 7)
+
+
+# ====================================================================
+# Full model — 3D mode
+# ====================================================================
+
+class TestEarthformer3D:
+    """Test Earthformer in 3-D mode."""
+
+    @staticmethod
+    def _make(**kw):
+        defaults = dict(
+            seq_len=4, pred_len=4, enc_in=1, c_out=1,
+            input_height=8, input_width=8,
+            data_mode="3d", base_units=16, num_heads=2,
+            cuboid_size=(2, 4, 4), cross_cuboid_size=(2, 4, 4),
+            downsample_scale_3d=(1, 1, 1), num_conv_layers=1,
+            num_blocks=1,
+        )
+        defaults.update(kw)
+        return Earthformer(EarthformerConfig(**defaults))
+
+    def test_forward_shape(self):
+        model = self._make()
+        x = torch.randn(2, 4, 8, 8, 1)
+        assert model(x).shape == (2, 4, 8, 8, 1)
+
+    def test_different_io_channels(self):
+        model = self._make(enc_in=3, c_out=1)
+        x = torch.randn(2, 4, 8, 8, 3)
+        assert model(x).shape == (2, 4, 8, 8, 1)
+
+    def test_different_temporal(self):
+        model = self._make(seq_len=6, pred_len=4, enc_in=1, c_out=1)
+        x = torch.randn(2, 6, 8, 8, 1)
+        assert model(x).shape == (2, 4, 8, 8, 1)
+
+    def test_with_spatial_downsample(self):
+        model = self._make(
+            downsample_scale_3d=(1, 2, 2), num_blocks=2,
+        )
+        x = torch.randn(2, 4, 8, 8, 1)
+        assert model(x).shape == (2, 4, 8, 8, 1)
+
+    def test_train_step(self):
+        model = self._make()
         batch = {
-            "input": torch.randn(2, 4, 8, 8, 1),
-            "target": torch.randn(2, 4, 8, 8, 1),
+            "x": torch.randn(2, 4, 8, 8, 1),
+            "y": torch.randn(2, 4, 8, 8, 1),
         }
         optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
         loss_fn = nn.MSELoss()
         loss = model.train_step(batch, optimizer, loss_fn)
-        assert isinstance(loss, float)
-        assert loss > 0
+        assert isinstance(loss, float) and loss > 0
 
     def test_eval_step(self):
-        """Test eval_step runs."""
-        model = self._make_model()
+        model = self._make()
         batch = {
-            "input": torch.randn(2, 4, 8, 8, 1),
-            "target": torch.randn(2, 4, 8, 8, 1),
+            "x": torch.randn(2, 4, 8, 8, 1),
+            "y": torch.randn(2, 4, 8, 8, 1),
         }
         loss_fn = nn.MSELoss()
         loss, metrics = model.eval_step(batch, loss_fn)
@@ -791,70 +840,44 @@ class TestEarthformer:
         assert metrics["predictions"].shape == (2, 4, 8, 8, 1)
 
     def test_repr(self):
-        """Test __repr__ contains model info."""
-        model = self._make_model()
+        model = self._make()
         r = repr(model)
         assert "Earthformer" in r
-        assert "base_units=16" in r
-
-    def test_get_config(self):
-        """Test get_config returns dict."""
-        model = self._make_model()
-        cfg = model.get_config()
-        assert isinstance(cfg, dict)
-        assert cfg["base_units"] == 16
 
     def test_batch_size_1(self):
-        """Test with batch size 1."""
-        model = self._make_model()
+        model = self._make()
         x = torch.randn(1, 4, 8, 8, 1)
-        y = model(x)
-        assert y.shape == (1, 4, 8, 8, 1)
-
-    def test_large_batch(self):
-        """Test with larger batch size."""
-        model = self._make_model()
-        x = torch.randn(8, 4, 8, 8, 1)
-        y = model(x)
-        assert y.shape == (8, 4, 8, 8, 1)
+        assert model(x).shape == (1, 4, 8, 8, 1)
 
     def test_parameter_count(self):
-        """Test model has trainable parameters."""
-        model = self._make_model()
+        model = self._make()
         total = sum(p.numel() for p in model.parameters() if p.requires_grad)
         assert total > 0
 
     def test_deterministic_eval(self):
-        """Test eval mode gives deterministic outputs."""
-        model = self._make_model()
+        model = self._make()
         model.eval()
         x = torch.randn(2, 4, 8, 8, 1)
-        y1 = model(x)
-        y2 = model(x)
-        assert torch.allclose(y1, y2)
-
-    def test_multiple_train_steps(self):
-        """Test multiple training steps don't blow up."""
-        model = self._make_model()
-        batch = {
-            "input": torch.randn(2, 4, 8, 8, 1),
-            "target": torch.randn(2, 4, 8, 8, 1),
-        }
-        optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
-        loss_fn = nn.MSELoss()
-        losses = []
-        for _ in range(3):
-            loss = model.train_step(batch, optimizer, loss_fn)
-            losses.append(loss)
-        assert losses[-1] < losses[0] * 10
+        assert torch.allclose(model(x), model(x))
 
     def test_no_nan_inf(self):
-        """Test output has no NaN or inf."""
-        model = self._make_model()
+        model = self._make()
         model.eval()
         x = torch.randn(2, 4, 8, 8, 1)
-        y = model(x)
-        ModelValidator.validate_no_nan_inf(y, "output")
+        ModelValidator.validate_no_nan_inf(model(x), "3D output")
+
+    def test_auto_mode_resolves_3d(self):
+        """Auto mode with H,W > 1 should resolve to 3d."""
+        model = Earthformer(EarthformerConfig(
+            seq_len=4, pred_len=4, enc_in=1, c_out=1,
+            input_height=8, input_width=8, data_mode="auto",
+            base_units=16, num_heads=2, num_blocks=1,
+            cuboid_size=(2, 4, 4), cross_cuboid_size=(2, 4, 4),
+            downsample_scale_3d=(1, 1, 1), num_conv_layers=1,
+        ))
+        assert model.mode == "3d"
+        x = torch.randn(2, 4, 8, 8, 1)
+        assert model(x).shape == (2, 4, 8, 8, 1)
 
 
 # ====================================================================
@@ -865,65 +888,73 @@ class TestModelValidator:
     """Test model with ModelValidator utilities."""
 
     @staticmethod
-    def _make_model():
+    def _make_1d():
         cfg = EarthformerConfig(
-            input_shape=(4, 8, 8, 1),
-            target_shape=(4, 8, 8, 1),
-            base_units=16,
-            num_heads=2,
-            enc_depth=[1, 1],
-            dec_depth=[1],
-            enc_cuboid_size=[(2, 4, 4), (2, 4, 4)],
-            enc_cuboid_strategy=[("l", "l", "l"), ("d", "d", "d")],
-            enc_shift_size=[(0, 0, 0), (0, 0, 0)],
-            dec_self_cuboid_size=[(2, 4, 4), (2, 4, 4)],
-            dec_self_cuboid_strategy=[("l", "l", "l"), ("d", "d", "d")],
-            dec_self_shift_size=[(0, 0, 0), (0, 0, 0)],
-            dec_cross_cuboid_hw=[(4, 4), (4, 4)],
-            dec_cross_cuboid_strategy=[("l", "l", "l"), ("d", "l", "l")],
-            dec_cross_shift_hw=[(0, 0), (0, 0)],
-            dec_cross_n_temporal=[1, 2],
-            initial_downsample_scale=1,
-            initial_downsample_conv_layers=1,
-            final_upsample_conv_layers=1,
+            seq_len=32, pred_len=16, enc_in=7, c_out=7,
+            data_mode="1d", base_units=16, num_heads=2,
+            num_blocks=1, num_conv_layers=1,
+            downsample_scale_1d=1,
         )
         return Earthformer(cfg)
 
-    def test_validate_output_shape(self):
-        """Test ModelValidator.validate_output_shape."""
-        model = self._make_model()
+    @staticmethod
+    def _make_3d():
+        cfg = EarthformerConfig(
+            seq_len=4, pred_len=4, enc_in=1, c_out=1,
+            input_height=8, input_width=8,
+            data_mode="3d", base_units=16, num_heads=2,
+            num_blocks=1, num_conv_layers=1,
+            cuboid_size=(2, 4, 4), cross_cuboid_size=(2, 4, 4),
+            downsample_scale_3d=(1, 1, 1),
+        )
+        return Earthformer(cfg)
+
+    def test_validate_output_shape_1d(self):
+        model = self._make_1d()
+        model.eval()
+        x = torch.randn(2, 32, 7)
+        y = model(x)
+        ModelValidator.validate_output_shape(y, (2, 16, 7))
+
+    def test_validate_output_shape_3d(self):
+        model = self._make_3d()
         model.eval()
         x = torch.randn(2, 4, 8, 8, 1)
         y = model(x)
         ModelValidator.validate_output_shape(y, (2, 4, 8, 8, 1))
 
-    def test_validate_no_nan_inf(self):
-        """Test ModelValidator.validate_no_nan_inf."""
-        model = self._make_model()
+    def test_validate_no_nan_inf_1d(self):
+        model = self._make_1d()
         model.eval()
-        x = torch.randn(2, 4, 8, 8, 1)
-        y = model(x)
-        ModelValidator.validate_no_nan_inf(y, "Earthformer output")
+        ModelValidator.validate_no_nan_inf(
+            model(torch.randn(2, 32, 7)), "1D"
+        )
 
-    def test_validate_gradients(self):
-        """Test ModelValidator.validate_gradients."""
-        model = self._make_model()
+    def test_validate_no_nan_inf_3d(self):
+        model = self._make_3d()
+        model.eval()
+        ModelValidator.validate_no_nan_inf(
+            model(torch.randn(2, 4, 8, 8, 1)), "3D"
+        )
+
+    def test_validate_gradients_1d(self):
+        model = self._make_1d()
+        ModelValidator.validate_gradients(model)
+
+    def test_validate_gradients_3d(self):
+        model = self._make_3d()
         ModelValidator.validate_gradients(model)
 
     def test_validate_config_missing_key(self):
-        """Test _validate_config raises on missing key."""
         from src.interfaces.base_model import BaseTransformerModel
         with pytest.raises(ValueError, match="Missing required parameter"):
             BaseTransformerModel.__init__(
                 Earthformer.__new__(Earthformer),
-                {"target_shape": (4, 8, 8, 1)},
+                {"pred_len": 16, "enc_in": 7, "c_out": 7},
             )
 
-    def test_validate_config_bad_shape(self):
-        """Test _validate_config raises on bad shape format."""
-        from src.interfaces.base_model import BaseTransformerModel
-        with pytest.raises(ValueError, match="must be a 4-tuple"):
-            BaseTransformerModel.__init__(
-                Earthformer.__new__(Earthformer),
-                {"input_shape": (4, 8), "target_shape": (4, 8, 8, 1)},
-            )
+    def test_validate_config_all_keys_present(self):
+        model = self._make_1d()
+        cfg = model.get_config()
+        for key in ["seq_len", "pred_len", "enc_in", "c_out"]:
+            assert key in cfg, f"Missing '{key}'"

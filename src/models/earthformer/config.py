@@ -9,7 +9,7 @@ Paper: "Earthformer: Exploring Space-Time Transformers for Earth System
         Forecasting" — NeurIPS 2022
 """
 
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Tuple, Union
 
 from src.config.base_config import BaseConfig
 
@@ -18,279 +18,139 @@ class EarthformerConfig(BaseConfig):
     """
     Configuration class for Earthformer.
 
-    Earthformer introduces **Cuboid Attention** for spatiotemporal
-    forecasting.  The input and target tensors have the 5-D shape
-    ``(T, H, W, C)`` (excluding batch).  The architecture consists of:
+    Earthformer supports two operating modes:
 
-    - **InitialEncoder** – optional Conv2D + PatchMerge downsampling to
-      project from ``C_in`` to ``base_units``.
-    - **CuboidTransformerEncoder** – hierarchical encoder with
-      *StackCuboidSelfAttention* blocks and PatchMerging3D downsampling.
-    - **CuboidTransformerDecoder** – decoder with *StackCuboidSelfAttention*
-      and *StackCuboidCrossAttention* blocks and Upsample3D layers.
-    - **FinalDecoder** – optional Upsample + Conv2D to reconstruct spatial
-      resolution and map back to ``C_out``.
+    - **3D mode** (``data_mode="3d"``): spatiotemporal data
+      ``(B, T, H, W, C)`` with cuboid attention.
+    - **1D mode** (``data_mode="1d"``): standard time series
+      ``(B, T, C)`` with window attention.
+
+    When ``data_mode="auto"`` (default), the mode is chosen based
+    on ``input_height`` and ``input_width``: if both are 1 the model
+    uses 1D mode, otherwise 3D.
 
     Args:
-        input_shape: Shape of the input ``(T_in, H, W, C_in)``.
-        target_shape: Shape of the target ``(T_out, H, W, C_out)``.
+        seq_len: Input sequence length.
+        pred_len: Prediction horizon length.
+        enc_in: Number of input channels / variables.
+        c_out: Number of output channels / variables.
+        data_mode: ``"auto"``, ``"1d"``, or ``"3d"``.
+        input_height: Spatial height (only for 3D mode, default 1).
+        input_width: Spatial width (only for 3D mode, default 1).
         base_units: Base channel dimension inside the transformer.
-        block_units: Per-block channel dimensions.  ``None`` = auto-compute.
-        scale_alpha: Channel scaling factor across blocks.
+        num_blocks: Number of encoder/decoder blocks.
         num_heads: Number of attention heads.
+        window_size: Window size for 1D window attention.
+        window_sizes: Window size patterns for 1D encoder/decoder.
+        cuboid_size: Cuboid size ``(T, H, W)`` for 3D self-attention.
+        cross_cuboid_size: Cuboid size for 3D cross-attention.
+        qkv_bias: Use bias in QKV projections.
         attn_drop: Attention dropout probability.
         proj_drop: Projection dropout probability.
         ffn_drop: FFN dropout probability.
-        ffn_activation: Activation in the FFN (``'leaky'``, ``'gelu'``, …).
-        gated_ffn: Whether to use gated FFN.
-        norm_layer: Normalization type (``'layer_norm'``).
-        padding_type: Padding strategy (``'ignore'``, ``'zeros'``,
-            ``'nearest'``).
-        pos_embed_type: Positional embedding type (``'t+h+w'`` or
-            ``'t+hw'``).
-        use_relative_pos: Use relative position bias in attention.
-        self_attn_use_final_proj: Apply output projection in self-attention.
-        downsample: Spatial downsampling factor between encoder blocks.
-        downsample_type: ``'patch_merge'``.
-        upsample_type: ``'upsample'``.
-        upsample_kernel_size: Conv kernel size in the upsample layer.
-        enc_depth: List of depths per encoder block.
-        enc_cuboid_size: Cuboid sizes for encoder self-attention.
-        enc_cuboid_strategy: Decomposition strategies ``('l'|'d', …)``.
-        enc_shift_size: Shift sizes for shifted window attention.
-        enc_use_inter_ffn: Use intermediate FFNs in encoder.
-        dec_depth: List of depths per decoder block.
-        dec_cross_start: Block index where cross-attention begins.
-        dec_self_cuboid_size: Cuboid sizes for decoder self-attention.
-        dec_self_cuboid_strategy: Strategies for decoder self-attention.
-        dec_self_shift_size: Shift sizes for decoder self-attention.
-        dec_cross_cuboid_hw: ``(H, W)`` cuboid sizes for cross-attention.
-        dec_cross_cuboid_strategy: Strategies for cross-attention.
-        dec_cross_shift_hw: Shift sizes for cross-attention.
-        dec_cross_n_temporal: Temporal dilation for cross-attention.
-        dec_use_inter_ffn: Use intermediate FFNs in decoder.
-        dec_use_first_self_attn: Whether the top decoder block starts
-            with self-attention.
-        dec_hierarchical_pos_embed: Add pos embedding after each upsample.
-        z_init_method: How the initial decoder input is generated.
-        initial_downsample_type: ``'conv'`` or ``'stack_conv'``.
-        initial_downsample_activation: Activation for the initial encoder.
-        initial_downsample_scale: Spatial downsampling factor.
-        initial_downsample_conv_layers: Number of Conv2D layers.
-        final_upsample_conv_layers: Number of Conv2D layers in final
-            decoder.
-        max_temporal_relative: Maximum temporal offset for relative
-            position bias in cross-attention.
+        activation: Activation in the FFN.
+        padding_type: Padding strategy.
+        pos_embed_type: Positional embedding type.
+        downsample_scale_1d: Temporal downsampling factor for 1D mode.
+        downsample_scale_3d: Spatiotemporal downsample for 3D mode.
+        num_conv_layers: Number of conv layers in initial/final blocks.
     """
 
     def __init__(
         self,
-        # ------ shapes ------
-        input_shape: Tuple[int, int, int, int] = (10, 8, 8, 1),
-        target_shape: Tuple[int, int, int, int] = (10, 8, 8, 1),
+        # ------ forecasting ------
+        seq_len: int = 96,
+        pred_len: int = 96,
+        enc_in: int = 7,
+        c_out: int = 7,
+        # ------ mode ------
+        data_mode: str = "auto",
+        input_height: int = 1,
+        input_width: int = 1,
         # ------ core transformer ------
         base_units: int = 64,
-        block_units: Optional[List[int]] = None,
-        scale_alpha: float = 1.0,
+        num_blocks: int = 2,
         num_heads: int = 4,
+        # ------ 1D attention ------
+        window_size: int = 4,
+        window_sizes: Union[List[List[int]], None] = None,
+        # ------ 3D attention ------
+        cuboid_size: Tuple[int, int, int] = (4, 4, 4),
+        cross_cuboid_size: Tuple[int, int, int] = (4, 4, 4),
+        # ------ projections / dropout ------
+        qkv_bias: bool = True,
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
         ffn_drop: float = 0.0,
-        ffn_activation: str = "leaky",
-        gated_ffn: bool = False,
-        norm_layer: str = "layer_norm",
-        padding_type: str = "ignore",
+        activation: str = "leaky",
+        # ------ padding / embedding ------
+        padding_type: str = "nearest",
         pos_embed_type: str = "t+h+w",
-        use_relative_pos: bool = True,
-        self_attn_use_final_proj: bool = True,
         # ------ downsample / upsample ------
-        downsample: int = 2,
-        downsample_type: str = "patch_merge",
-        upsample_type: str = "upsample",
-        upsample_kernel_size: int = 3,
-        # ------ encoder ------
-        enc_depth: List[int] | None = None,
-        enc_cuboid_size: List[Tuple[int, int, int]] | None = None,
-        enc_cuboid_strategy: (
-            List[Tuple[str, str, str]] | None
-        ) = None,
-        enc_shift_size: List[Tuple[int, int, int]] | None = None,
-        enc_use_inter_ffn: bool = True,
-        # ------ decoder ------
-        dec_depth: List[int] | None = None,
-        dec_cross_start: int = 0,
-        dec_self_cuboid_size: (
-            List[Tuple[int, int, int]] | None
-        ) = None,
-        dec_self_cuboid_strategy: (
-            List[Tuple[str, str, str]] | None
-        ) = None,
-        dec_self_shift_size: (
-            List[Tuple[int, int, int]] | None
-        ) = None,
-        dec_cross_cuboid_hw: (
-            List[Tuple[int, int]] | None
-        ) = None,
-        dec_cross_cuboid_strategy: (
-            List[Tuple[str, str, str]] | None
-        ) = None,
-        dec_cross_shift_hw: (
-            List[Tuple[int, int]] | None
-        ) = None,
-        dec_cross_n_temporal: List[int] | None = None,
-        dec_use_inter_ffn: bool = True,
-        dec_use_first_self_attn: bool = False,
-        dec_hierarchical_pos_embed: bool = False,
-        # ------ z init ------
-        z_init_method: str = "nearest_interp",
-        # ------ initial downsample / final upsample ------
-        initial_downsample_type: str = "conv",
-        initial_downsample_activation: str = "leaky",
-        initial_downsample_scale: int = 1,
-        initial_downsample_conv_layers: int = 2,
-        final_upsample_conv_layers: int = 2,
-        # ------ misc ------
-        max_temporal_relative: int = 50,
+        downsample_scale_1d: int = 2,
+        downsample_scale_3d: Union[int, Tuple[int, int, int]] = (1, 1, 1),
+        num_conv_layers: int = 2,
         **kwargs,
     ):
-        super().__init__(**kwargs)
+        # Filter out any BaseConfig-incompatible keys from kwargs
+        super().__init__()
 
-        self.input_shape = tuple(input_shape)
-        self.target_shape = tuple(target_shape)
+        self.seq_len = seq_len
+        self.pred_len = pred_len
+        self.enc_in = enc_in
+        self.c_out = c_out
+        self.data_mode = data_mode
+        self.input_height = input_height
+        self.input_width = input_width
         self.base_units = base_units
-        self.block_units = block_units
-        self.scale_alpha = scale_alpha
+        self.num_blocks = num_blocks
         self.num_heads = num_heads
+        self.window_size = window_size
+        self.window_sizes = (
+            window_sizes
+            if window_sizes is not None
+            else [[window_size, window_size]]
+        )
+        self.cuboid_size = tuple(cuboid_size)
+        self.cross_cuboid_size = tuple(cross_cuboid_size)
+        self.qkv_bias = qkv_bias
         self.attn_drop = attn_drop
         self.proj_drop = proj_drop
         self.ffn_drop = ffn_drop
-        self.ffn_activation = ffn_activation
-        self.gated_ffn = gated_ffn
-        self.norm_layer = norm_layer
+        self.activation = activation
         self.padding_type = padding_type
         self.pos_embed_type = pos_embed_type
-        self.use_relative_pos = use_relative_pos
-        self.self_attn_use_final_proj = self_attn_use_final_proj
-        self.downsample = downsample
-        self.downsample_type = downsample_type
-        self.upsample_type = upsample_type
-        self.upsample_kernel_size = upsample_kernel_size
-
-        # Encoder defaults
-        self.enc_depth = enc_depth if enc_depth is not None else [4, 4]
-        self.enc_cuboid_size = (
-            enc_cuboid_size
-            if enc_cuboid_size is not None
-            else [(4, 4, 4), (4, 4, 4)]
-        )
-        self.enc_cuboid_strategy = (
-            enc_cuboid_strategy
-            if enc_cuboid_strategy is not None
-            else [("l", "l", "l"), ("d", "d", "d")]
-        )
-        self.enc_shift_size = (
-            enc_shift_size
-            if enc_shift_size is not None
-            else [(0, 0, 0), (0, 0, 0)]
-        )
-        self.enc_use_inter_ffn = enc_use_inter_ffn
-
-        # Decoder defaults
-        self.dec_depth = dec_depth if dec_depth is not None else [4]
-        self.dec_cross_start = dec_cross_start
-        self.dec_self_cuboid_size = (
-            dec_self_cuboid_size
-            if dec_self_cuboid_size is not None
-            else [(4, 4, 4), (4, 4, 4)]
-        )
-        self.dec_self_cuboid_strategy = (
-            dec_self_cuboid_strategy
-            if dec_self_cuboid_strategy is not None
-            else [("l", "l", "l"), ("d", "d", "d")]
-        )
-        self.dec_self_shift_size = (
-            dec_self_shift_size
-            if dec_self_shift_size is not None
-            else [(1, 1, 1), (0, 0, 0)]
-        )
-        self.dec_cross_cuboid_hw = (
-            dec_cross_cuboid_hw
-            if dec_cross_cuboid_hw is not None
-            else [(4, 4), (4, 4)]
-        )
-        self.dec_cross_cuboid_strategy = (
-            dec_cross_cuboid_strategy
-            if dec_cross_cuboid_strategy is not None
-            else [("l", "l", "l"), ("d", "l", "l")]
-        )
-        self.dec_cross_shift_hw = (
-            dec_cross_shift_hw
-            if dec_cross_shift_hw is not None
-            else [(0, 0), (0, 0)]
-        )
-        self.dec_cross_n_temporal = (
-            dec_cross_n_temporal
-            if dec_cross_n_temporal is not None
-            else [1, 2]
-        )
-        self.dec_use_inter_ffn = dec_use_inter_ffn
-        self.dec_use_first_self_attn = dec_use_first_self_attn
-        self.dec_hierarchical_pos_embed = dec_hierarchical_pos_embed
-        self.z_init_method = z_init_method
-        self.initial_downsample_type = initial_downsample_type
-        self.initial_downsample_activation = initial_downsample_activation
-        self.initial_downsample_scale = initial_downsample_scale
-        self.initial_downsample_conv_layers = initial_downsample_conv_layers
-        self.final_upsample_conv_layers = final_upsample_conv_layers
-        self.max_temporal_relative = max_temporal_relative
+        self.downsample_scale_1d = downsample_scale_1d
+        self.downsample_scale_3d = downsample_scale_3d
+        self.num_conv_layers = num_conv_layers
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert configuration to a dictionary."""
         d = super().to_dict()
         d.update({
-            "input_shape": self.input_shape,
-            "target_shape": self.target_shape,
+            "seq_len": self.seq_len,
+            "pred_len": self.pred_len,
+            "enc_in": self.enc_in,
+            "c_out": self.c_out,
+            "data_mode": self.data_mode,
+            "input_height": self.input_height,
+            "input_width": self.input_width,
             "base_units": self.base_units,
-            "block_units": self.block_units,
-            "scale_alpha": self.scale_alpha,
+            "num_blocks": self.num_blocks,
             "num_heads": self.num_heads,
+            "window_size": self.window_size,
+            "window_sizes": self.window_sizes,
+            "cuboid_size": self.cuboid_size,
+            "cross_cuboid_size": self.cross_cuboid_size,
+            "qkv_bias": self.qkv_bias,
             "attn_drop": self.attn_drop,
             "proj_drop": self.proj_drop,
             "ffn_drop": self.ffn_drop,
-            "ffn_activation": self.ffn_activation,
-            "gated_ffn": self.gated_ffn,
-            "norm_layer": self.norm_layer,
+            "activation": self.activation,
             "padding_type": self.padding_type,
             "pos_embed_type": self.pos_embed_type,
-            "use_relative_pos": self.use_relative_pos,
-            "self_attn_use_final_proj": self.self_attn_use_final_proj,
-            "downsample": self.downsample,
-            "downsample_type": self.downsample_type,
-            "upsample_type": self.upsample_type,
-            "upsample_kernel_size": self.upsample_kernel_size,
-            "enc_depth": self.enc_depth,
-            "enc_cuboid_size": self.enc_cuboid_size,
-            "enc_cuboid_strategy": self.enc_cuboid_strategy,
-            "enc_shift_size": self.enc_shift_size,
-            "enc_use_inter_ffn": self.enc_use_inter_ffn,
-            "dec_depth": self.dec_depth,
-            "dec_cross_start": self.dec_cross_start,
-            "dec_self_cuboid_size": self.dec_self_cuboid_size,
-            "dec_self_cuboid_strategy": self.dec_self_cuboid_strategy,
-            "dec_self_shift_size": self.dec_self_shift_size,
-            "dec_cross_cuboid_hw": self.dec_cross_cuboid_hw,
-            "dec_cross_cuboid_strategy": self.dec_cross_cuboid_strategy,
-            "dec_cross_shift_hw": self.dec_cross_shift_hw,
-            "dec_cross_n_temporal": self.dec_cross_n_temporal,
-            "dec_use_inter_ffn": self.dec_use_inter_ffn,
-            "dec_use_first_self_attn": self.dec_use_first_self_attn,
-            "dec_hierarchical_pos_embed": self.dec_hierarchical_pos_embed,
-            "z_init_method": self.z_init_method,
-            "initial_downsample_type": self.initial_downsample_type,
-            "initial_downsample_activation": self.initial_downsample_activation,
-            "initial_downsample_scale": self.initial_downsample_scale,
-            "initial_downsample_conv_layers": self.initial_downsample_conv_layers,
-            "final_upsample_conv_layers": self.final_upsample_conv_layers,
-            "max_temporal_relative": self.max_temporal_relative,
+            "downsample_scale_1d": self.downsample_scale_1d,
+            "downsample_scale_3d": self.downsample_scale_3d,
+            "num_conv_layers": self.num_conv_layers,
         })
         return d

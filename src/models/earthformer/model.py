@@ -2,27 +2,26 @@
 Earthformer model implementation.
 
 **Earthformer** is a space-time Transformer with **Cuboid Attention**
-designed for Earth system forecasting.  It processes 5-D
-spatiotemporal tensors ``(B, T, H, W, C)`` through a hierarchical
-encoder-decoder architecture:
+designed for Earth system forecasting.  This implementation supports
+two operating modes:
 
-1. **InitialEncoder** – optional Conv2D + PatchMerge to project from
-   raw input channels to ``base_units``.
-2. **CuboidTransformerEncoder** – multi-scale encoder with
-   StackCuboidSelfAttention blocks and PatchMerging3D downsampling.
-3. **Decoder initialisation** – generate the initial decoder input
-   from the encoder's final memory (``z_init_method``).
-4. **CuboidTransformerDecoder** – hierarchical decoder with
-   self-attention, cross-attention, and upsampling.
-5. **FinalDecoder** – Upsample + Conv2D back to the original spatial
-   resolution.
-6. **Final projection** – linear layer to map to ``C_out``.
+- **3D mode** (``data_mode="3d"``): processes 5-D spatiotemporal tensors
+  ``(B, T, H, W, C)`` through cuboid attention.
+- **1D mode** (``data_mode="1d"``): processes standard 3-D time series
+  ``(B, T, C)`` through window attention — a natural temporal-only
+  adaptation of the cuboid paradigm.
 
-Adaptation notes
-----------------
-The original implementation (Amazon Science) uses ``einops`` for tensor
-reshaping.  This version replaces all ``einops`` calls with native
-PyTorch ``reshape`` / ``permute`` / ``expand`` operations.
+When ``data_mode="auto"`` (default) the mode is selected based on the
+spatial dimensions: if ``input_height == input_width == 1`` the model
+uses **1D** mode, otherwise **3D**.
+
+Architecture overview (both modes)::
+
+    x  →  InitialEncoder  →  (+pos_embed)  →  Encoder  →  mem_l
+                                                             │
+    dec_init  (+pos_embed)  →  Decoder  ←────────────────────┘
+                                  │
+    y  ←  final_proj  ←  FinalDecoder  ←──┘
 
 Based on: https://github.com/amazon-science/earth-forecasting-transformer
 Paper: "Earthformer: Exploring Space-Time Transformers for Earth System
@@ -39,29 +38,39 @@ import torch.nn.functional as F
 
 from src.interfaces.base_model import BaseTransformerModel
 from src.models.earthformer.config import EarthformerConfig
+
+# 3D modules
 from src.models.earthformer.embed import (
     InitialEncoder,
     FinalDecoder,
     PosEmbed,
+    InitialEncoder1D,
+    FinalDecoder1D,
+    PosEmbed1D,
 )
-from src.models.earthformer.encoder import CuboidTransformerEncoder
-from src.models.earthformer.decoder import CuboidTransformerDecoder
+from src.models.earthformer.encoder import (
+    CuboidTransformerEncoder,
+    WindowTransformerEncoder,
+)
+from src.models.earthformer.decoder import (
+    CuboidTransformerDecoder,
+    WindowTransformerDecoder,
+)
 
 
 class Earthformer(BaseTransformerModel):
     """
     Earthformer: Cuboid Transformer for Earth System Forecasting.
 
-    Architecture overview::
+    Supports two data modes:
 
-        x  →  InitialEncoder  →  (+enc_pos_embed)  →  Encoder  →  mem_l
-                                                                     │
-        initial_z (+dec_pos_embed) → z_proj  →  Decoder  ←──────────┘
-                                                   │
-        y  ←  dec_final_proj  ←  FinalDecoder  ←───┘
+    - **3D** (spatiotemporal): input ``(B, T_in, H, W, C_in)`` →
+      output ``(B, T_out, H, W, C_out)``.
+    - **1D** (tabular time series): input ``(B, T_in, C_in)`` →
+      output ``(B, T_out, C_out)``.
 
-    The model operates on 5-D spatiotemporal tensors with layout
-    ``(B, T, H, W, C)`` throughout the pipeline.
+    The mode is controlled by ``config.data_mode`` (``"auto"``,
+    ``"1d"``, or ``"3d"``).
 
     Args:
         config: Dictionary or :class:`EarthformerConfig` with model
@@ -69,11 +78,6 @@ class Earthformer(BaseTransformerModel):
     """
 
     def __init__(self, config: Dict[str, Any]):
-        """Initialize Earthformer model.
-
-        Args:
-            config: Configuration dictionary or :class:`EarthformerConfig`.
-        """
         if isinstance(config, dict):
             config_obj = EarthformerConfig(**config)
         else:
@@ -81,218 +85,383 @@ class Earthformer(BaseTransformerModel):
         super().__init__(config_obj.to_dict())
         self.config_obj = config_obj
 
-        T_in, H_in, W_in, C_in = config_obj.input_shape
-        T_out, H_out, W_out, C_out = config_obj.target_shape
-        base_units = config_obj.base_units
+        # Resolve data mode
+        mode = config_obj.data_mode
+        if mode == "auto":
+            if config_obj.input_height <= 1 and config_obj.input_width <= 1:
+                mode = "1d"
+            else:
+                mode = "3d"
+        assert mode in ("1d", "3d"), f"Invalid data_mode: {mode}"
+        self.mode = mode
 
-        # ==============================================================
-        # Initial Encoder  (Conv2D + PatchMerge → base_units)
-        # ==============================================================
-        self.initial_encoder = InitialEncoder(
-            dim=C_in,
+        if mode == "1d":
+            self._build_1d(config_obj)
+        else:
+            self._build_3d(config_obj)
+
+    # ==================================================================
+    # 1D construction
+    # ==================================================================
+
+    def _build_1d(self, c: EarthformerConfig) -> None:
+        """Build the 1-D (tabular time series) architecture."""
+        seq_len = c.seq_len
+        pred_len = c.pred_len
+        enc_in = c.enc_in
+        c_out = c.c_out
+        base_units = c.base_units
+        num_blocks = c.num_blocks
+        ds = c.downsample_scale_1d
+
+        # Initial encoder: Conv1d + PatchMerge1D
+        self.initial_encoder = InitialEncoder1D(
+            dim=enc_in,
             out_dim=base_units,
-            downsample_scale=config_obj.initial_downsample_scale,
-            num_conv_layers=config_obj.initial_downsample_conv_layers,
-            activation=config_obj.initial_downsample_activation,
-            padding_type=config_obj.padding_type,
+            downsample_scale=ds,
+            num_conv_layers=c.num_conv_layers,
+            activation=c.activation,
+            padding_type=c.padding_type,
         )
 
-        # Compute the spatial shape after the initial encoder
-        # PatchMerging3D with downsample=(1, scale, scale)
-        ds = config_obj.initial_downsample_scale
-        H_enc = H_in // ds if ds > 1 else H_in
-        W_enc = W_in // ds if ds > 1 else W_in
-        T_enc = T_in  # temporal dimension unchanged in initial encoder
+        # Compute temporal length after initial encoder
+        from src.models.earthformer.embed import PatchMerging1D
+        _pm = PatchMerging1D(dim=base_units, out_dim=base_units, downsample=ds)
+        T_enc = _pm.get_out_shape((seq_len, base_units))[0]
+        enc_input_shape = (T_enc, base_units)
+
+        # Encoder positional embedding
+        self.enc_pos_embed = PosEmbed1D(
+            embed_dim=base_units, maxT=T_enc,
+        )
+
+        # Window Transformer Encoder
+        depth_list = [1] * num_blocks
+        window_sizes = [ws for ws in c.window_sizes[0]]
+
+        self.encoder = WindowTransformerEncoder(
+            input_shape=enc_input_shape,
+            base_units=base_units,
+            depth=depth_list,
+            downsample=ds,
+            window_sizes=window_sizes,
+            num_heads=c.num_heads,
+            qkv_bias=c.qkv_bias,
+            attn_drop=c.attn_drop,
+            proj_drop=c.proj_drop,
+            ffn_drop=c.ffn_drop,
+            ffn_activation=c.activation,
+            padding_type=c.padding_type,
+        )
+
+        # Encoder memory shapes
+        self.mem_shapes = self.encoder.get_mem_shapes()
+
+        # Decoder initialisation: learnable parameter
+        coarse_T, coarse_C = self.mem_shapes[-1]
+        self.dec_init = nn.Parameter(
+            torch.randn(1, coarse_T, coarse_C) * 0.02
+        )
+        self.z_proj = nn.Linear(coarse_C, coarse_C)
+
+        # Decoder positional embedding
+        self.dec_pos_embed = PosEmbed1D(
+            embed_dim=coarse_C, maxT=coarse_T,
+        )
+
+        # Window Transformer Decoder
+        dec_depth = [1] * num_blocks
+        if len(dec_depth) < len(self.mem_shapes):
+            dec_depth = dec_depth + [dec_depth[-1]] * (
+                len(self.mem_shapes) - len(dec_depth)
+            )
+        self.decoder = WindowTransformerDecoder(
+            target_len=T_enc,
+            mem_shapes=self.mem_shapes,
+            depth=dec_depth,
+            window_sizes=window_sizes,
+            num_heads=c.num_heads,
+            qkv_bias=c.qkv_bias,
+            attn_drop=c.attn_drop,
+            proj_drop=c.proj_drop,
+            ffn_drop=c.ffn_drop,
+            ffn_activation=c.activation,
+        )
+
+        # Final decoder: Upsample1D + Conv1D
+        finest_C = self.mem_shapes[0][-1]
+        self.final_decoder = FinalDecoder1D(
+            target_len=T_enc,
+            dim=finest_C,
+            num_conv_layers=c.num_conv_layers,
+            activation=c.activation,
+        )
+
+        # Temporal projection: T_enc → pred_len
+        self.temporal_proj = nn.Linear(T_enc, pred_len)
+
+        # Channel projection → c_out
+        self.dec_final_proj = nn.Linear(finest_C, c_out)
+
+    # ==================================================================
+    # 3D construction
+    # ==================================================================
+
+    def _build_3d(self, c: EarthformerConfig) -> None:
+        """Build the 3-D (spatiotemporal) architecture."""
+        seq_len = c.seq_len
+        pred_len = c.pred_len
+        enc_in = c.enc_in
+        c_out = c.c_out
+        H = c.input_height
+        W = c.input_width
+        base_units = c.base_units
+        num_blocks = c.num_blocks
+        ds = c.downsample_scale_3d
+
+        if isinstance(ds, int):
+            ds = (1, ds, ds)
+        ds = tuple(ds)
+
+        # Initial encoder: Conv2D + PatchMerge3D
+        self.initial_encoder = InitialEncoder(
+            dim=enc_in,
+            out_dim=base_units,
+            downsample_scale=ds[1] if ds[1] == ds[2] else ds[1:],
+            num_conv_layers=c.num_conv_layers,
+            activation=c.activation,
+            padding_type=c.padding_type,
+        )
+
+        # Compute spatial shape after initial encoder
+        ds_s = ds[1]  # spatial downsample factor
+        H_enc = H // ds_s if ds_s > 1 else H
+        W_enc = W // ds_s if ds_s > 1 else W
+        T_enc = seq_len
         enc_input_shape = (T_enc, H_enc, W_enc, base_units)
 
-        # ==============================================================
         # Encoder positional embedding
-        # ==============================================================
         self.enc_pos_embed = PosEmbed(
             embed_dim=base_units,
             maxT=T_enc,
             maxH=H_enc,
             maxW=W_enc,
-            typ=config_obj.pos_embed_type,
+            typ=c.pos_embed_type,
         )
 
-        # ==============================================================
         # Cuboid Transformer Encoder
-        # ==============================================================
+        depth_list = [1] * num_blocks
+        cuboid_size = [tuple(c.cuboid_size)]
+
         self.encoder = CuboidTransformerEncoder(
             input_shape=enc_input_shape,
             base_units=base_units,
-            block_units=config_obj.block_units,
-            scale_alpha=config_obj.scale_alpha,
-            depth=config_obj.enc_depth,
-            downsample=config_obj.downsample,
-            downsample_type=config_obj.downsample_type,
-            block_cuboid_size=config_obj.enc_cuboid_size,
-            block_strategy=config_obj.enc_cuboid_strategy,
-            block_shift_size=config_obj.enc_shift_size,
-            num_heads=config_obj.num_heads,
-            attn_drop=config_obj.attn_drop,
-            proj_drop=config_obj.proj_drop,
-            ffn_drop=config_obj.ffn_drop,
-            ffn_activation=config_obj.ffn_activation,
-            gated_ffn=config_obj.gated_ffn,
-            norm_layer=config_obj.norm_layer,
-            use_inter_ffn=config_obj.enc_use_inter_ffn,
-            padding_type=config_obj.padding_type,
-            use_relative_pos=config_obj.use_relative_pos,
-            self_attn_use_final_proj=config_obj.self_attn_use_final_proj,
+            depth=depth_list,
+            downsample=ds_s,
+            block_cuboid_size=cuboid_size,
+            num_heads=c.num_heads,
+            qkv_bias=c.qkv_bias,
+            attn_drop=c.attn_drop,
+            proj_drop=c.proj_drop,
+            ffn_drop=c.ffn_drop,
+            ffn_activation=c.activation,
+            padding_type=c.padding_type,
         )
 
-        # Encoder memory shapes (fine → coarse)
+        # Encoder memory shapes
         self.mem_shapes = self.encoder.get_mem_shapes()
 
-        # ==============================================================
-        # Decoder initialisation (z_init)
-        # ==============================================================
-        self.z_init_method = config_obj.z_init_method
+        # Decoder initialisation: learnable parameter
         coarse_shape = self.mem_shapes[-1]  # (T_c, H_c, W_c, C_c)
-
-        # Derive temporal length of decoder at coarsest scale
-        self.T_out = T_out
-
-        # z_proj: project initial decoder input to coarsest channel dim
+        self.dec_init = nn.Parameter(
+            torch.randn(1, *coarse_shape) * 0.02
+        )
         self.z_proj = nn.Linear(coarse_shape[-1], coarse_shape[-1])
 
-        # Decoder positional embedding at coarsest resolution
+        # Decoder positional embedding
         self.dec_pos_embed = PosEmbed(
             embed_dim=coarse_shape[-1],
-            maxT=T_out,
+            maxT=coarse_shape[0],
             maxH=coarse_shape[1],
             maxW=coarse_shape[2],
-            typ=config_obj.pos_embed_type,
+            typ=c.pos_embed_type,
         )
 
-        # ==============================================================
         # Cuboid Transformer Decoder
-        # ==============================================================
-        # Decoder depth list must match number of encoder scales
-        dec_depth = config_obj.dec_depth
-        num_enc_scales = len(self.mem_shapes)
-        if len(dec_depth) < num_enc_scales:
-            # Pad with the last depth value
-            dec_depth = list(dec_depth) + [dec_depth[-1]] * (
-                num_enc_scales - len(dec_depth)
+        dec_depth = [1] * num_blocks
+        if len(dec_depth) < len(self.mem_shapes):
+            dec_depth = dec_depth + [dec_depth[-1]] * (
+                len(self.mem_shapes) - len(dec_depth)
             )
+        cross_cuboid_size = [tuple(c.cross_cuboid_size)]
 
         self.decoder = CuboidTransformerDecoder(
-            target_temporal_length=T_out,
+            target_temporal_length=T_enc,
             mem_shapes=self.mem_shapes,
-            cross_start=config_obj.dec_cross_start,
             depth=dec_depth,
-            upsample_type=config_obj.upsample_type,
-            upsample_kernel_size=config_obj.upsample_kernel_size,
-            block_self_cuboid_size=config_obj.dec_self_cuboid_size,
-            block_self_cuboid_strategy=config_obj.dec_self_cuboid_strategy,
-            block_self_shift_size=config_obj.dec_self_shift_size,
-            block_cross_cuboid_hw=config_obj.dec_cross_cuboid_hw,
-            block_cross_cuboid_strategy=config_obj.dec_cross_cuboid_strategy,
-            block_cross_shift_hw=config_obj.dec_cross_shift_hw,
-            block_cross_n_temporal=config_obj.dec_cross_n_temporal,
-            num_heads=config_obj.num_heads,
-            attn_drop=config_obj.attn_drop,
-            proj_drop=config_obj.proj_drop,
-            ffn_drop=config_obj.ffn_drop,
-            ffn_activation=config_obj.ffn_activation,
-            gated_ffn=config_obj.gated_ffn,
-            norm_layer=config_obj.norm_layer,
-            use_inter_ffn=config_obj.dec_use_inter_ffn,
-            max_temporal_relative=config_obj.max_temporal_relative,
-            padding_type=config_obj.padding_type,
-            hierarchical_pos_embed=config_obj.dec_hierarchical_pos_embed,
-            pos_embed_type=config_obj.pos_embed_type,
-            use_relative_pos=config_obj.use_relative_pos,
-            self_attn_use_final_proj=config_obj.self_attn_use_final_proj,
-            use_first_self_attn=config_obj.dec_use_first_self_attn,
+            block_cuboid_size=cross_cuboid_size,
+            num_heads=c.num_heads,
+            qkv_bias=c.qkv_bias,
+            attn_drop=c.attn_drop,
+            proj_drop=c.proj_drop,
+            ffn_drop=c.ffn_drop,
+            ffn_activation=c.activation,
+            padding_type=c.padding_type,
         )
 
-        # ==============================================================
-        # Final Decoder (Upsample + Conv2D → original resolution)
-        # ==============================================================
-        finest_C = self.mem_shapes[0][-1]  # channel dim at finest scale
-        target_thw = (T_out, H_enc, W_enc)
+        # Final decoder: Upsample3D + Conv2D (back to original H, W)
+        finest_C = self.mem_shapes[0][-1]
+        target_thw = (T_enc, H, W)
 
         self.final_decoder = FinalDecoder(
             target_thw=target_thw,
             dim=finest_C,
-            num_conv_layers=config_obj.final_upsample_conv_layers,
-            activation=config_obj.ffn_activation,
+            num_conv_layers=c.num_conv_layers,
+            activation=c.activation,
         )
 
-        # Final linear projection → C_out
-        self.dec_final_proj = nn.Linear(finest_C, C_out)
+        # Temporal projection: seq_len → pred_len
+        self.temporal_proj = nn.Linear(seq_len, pred_len)
 
-    # ------------------------------------------------------------------
-    # z initialisation
-    # ------------------------------------------------------------------
+        # Channel projection → c_out
+        self.dec_final_proj = nn.Linear(finest_C, c_out)
 
-    def _get_initial_z(
-        self, final_mem: torch.Tensor, T_out: int
-    ) -> torch.Tensor:
-        """Generate the initial decoder input from encoder memory.
+        # Save spatial dims for forward
+        self._H = H
+        self._W = W
+        self._W_enc = W_enc
+
+    # ==================================================================
+    # Forward
+    # ==================================================================
+
+    def forward(self, input_ids: torch.Tensor, **kwargs) -> torch.Tensor:
+        """Forward pass.
 
         Args:
-            final_mem: Coarsest encoder memory
-                ``(B, T_c, H_c, W_c, C_c)``.
-            T_out: Target temporal length.
+            input_ids: Input tensor.
+                - **1D mode**: ``(B, T_in, C_in)``
+                - **3D mode**: ``(B, T_in, H, W, C_in)``
 
         Returns:
-            ``(B, T_out, H_c, W_c, C_c)``
+            Predictions.
+                - **1D mode**: ``(B, T_out, C_out)``
+                - **3D mode**: ``(B, T_out, H, W, C_out)``
         """
-        B, T_c, H_c, W_c, C_c = final_mem.shape
+        if self.mode == "1d":
+            return self._forecast_1d(input_ids)
+        return self._forecast_3d(input_ids)
 
-        if self.z_init_method == "zeros":
-            return torch.zeros(
-                B, T_out, H_c, W_c, C_c,
-                device=final_mem.device, dtype=final_mem.dtype,
-            )
-        if self.z_init_method == "mean":
-            # Average over the temporal dimension
-            mean_val = final_mem.mean(dim=1, keepdim=True)  # (B,1,H,W,C)
-            return mean_val.expand(B, T_out, H_c, W_c, C_c)
-        if self.z_init_method == "last":
-            # Repeat the last frame
-            last_frame = final_mem[:, -1:, :, :, :]  # (B,1,H,W,C)
-            return last_frame.expand(B, T_out, H_c, W_c, C_c)
-        if self.z_init_method == "nearest_interp":
-            # Nearest-neighbour interpolation along T
-            # (B, C, T, H, W) for F.interpolate
-            x = final_mem.permute(0, 4, 1, 2, 3)
-            x = F.interpolate(
-                x, size=(T_out, H_c, W_c), mode="nearest"
-            )
-            return x.permute(0, 2, 3, 4, 1)  # back to BTHWC
-        raise ValueError(
-            f"Unknown z_init_method '{self.z_init_method}'. "
-            f"Expected one of: 'zeros', 'mean', 'last', 'nearest_interp'."
-        )
+    def _forecast_1d(self, x: torch.Tensor) -> torch.Tensor:
+        """1-D forecasting pipeline.
 
-    # ------------------------------------------------------------------
+        Args:
+            x: ``(B, T_in, C_in)``
+
+        Returns:
+            ``(B, T_out, C_out)``
+        """
+        B = x.shape[0]
+
+        # 1. Initial encoder
+        x = self.initial_encoder(x)  # (B, T_enc, base_units)
+
+        # 2. Positional embedding
+        x = self.enc_pos_embed(x)
+
+        # 3. Encode
+        mem_l = self.encoder(x)
+
+        # 4. Decoder init (learnable, expand to batch)
+        z = self.dec_init.expand(B, -1, -1)  # (B, T_coarse, C_coarse)
+
+        # 5. Decoder pos embed + project
+        z = self.dec_pos_embed(z)
+        z = self.z_proj(z)
+
+        # 6. Decode
+        dec_out = self.decoder(z, mem_l)
+
+        # 7. Final decoder
+        dec_out = self.final_decoder(dec_out)  # (B, T_enc, C)
+
+        # 8. Channel projection
+        dec_out = self.dec_final_proj(dec_out)  # (B, T_enc, c_out)
+
+        # 9. Temporal projection: (B, c_out, T_enc) → (B, c_out, pred_len)
+        out = self.temporal_proj(dec_out.transpose(1, 2)).transpose(1, 2)
+
+        return out
+
+    def _forecast_3d(self, x: torch.Tensor) -> torch.Tensor:
+        """3-D forecasting pipeline.
+
+        Args:
+            x: ``(B, T_in, H, W, C_in)``
+
+        Returns:
+            ``(B, T_out, H, W, C_out)``
+        """
+        B, T_in, H, W, C_in = x.shape
+
+        # 1. Initial encoder
+        x = self.initial_encoder(x)  # (B, T, H', W', base_units)
+
+        # 2. Positional embedding
+        x = self.enc_pos_embed(x)
+
+        # 3. Encode
+        mem_l = self.encoder(x)
+
+        # 4. Decoder init (learnable, expand to batch)
+        z = self.dec_init.expand(B, -1, -1, -1, -1)
+
+        # 5. Decoder pos embed + project
+        z = self.dec_pos_embed(z)
+        z = self.z_proj(z)
+
+        # 6. Decode
+        dec_out = self.decoder(z, mem_l)
+
+        # 7. Final decoder
+        dec_out = self.final_decoder(dec_out)  # (B, T, H', W', C)
+
+        # 8. Channel projection
+        dec_out = self.dec_final_proj(dec_out)  # (B, T, H', W', c_out)
+
+        # 9. Temporal projection:
+        # (B, T_in, H, W, c_out) → (B, c_out*H*W, T_in) → temporal_proj
+        # → (B, c_out*H*W, pred_len) → reshape
+        Hp, Wp = dec_out.shape[2], dec_out.shape[3]
+        c_out = dec_out.shape[4]
+        # Flatten spatial + channel, project temporal
+        flat = dec_out.permute(0, 2, 3, 4, 1).reshape(B, Hp * Wp * c_out, T_in)
+        flat = self.temporal_proj(flat)  # (B, Hp*Wp*c_out, pred_len)
+        out = flat.reshape(B, Hp, Wp, c_out, -1).permute(0, 4, 1, 2, 3)
+
+        return out
+
+    # ==================================================================
     # BaseTransformerModel interface
-    # ------------------------------------------------------------------
+    # ==================================================================
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
         """Return architecture-specific parameters for ``__repr__``."""
         c = self.config_obj
         return [
-            ("input_shape", c.input_shape),
-            ("target_shape", c.target_shape),
+            ("mode", self.mode),
+            ("seq_len", c.seq_len),
+            ("pred_len", c.pred_len),
+            ("enc_in", c.enc_in),
+            ("c_out", c.c_out),
             ("base_units", c.base_units),
             ("num_heads", c.num_heads),
-            ("enc_depth", c.enc_depth),
-            ("dec_depth", c.dec_depth),
-            ("downsample", c.downsample),
-            ("z_init_method", c.z_init_method),
-            ("pos_embed_type", c.pos_embed_type),
+            ("num_blocks", c.num_blocks),
         ]
 
     def _validate_config(self) -> None:
         """Validate that required Earthformer configuration keys exist."""
-        required = ["input_shape", "target_shape"]
+        required = ["seq_len", "pred_len", "enc_in", "c_out"]
         for key in required:
             if key not in self.config:
                 raise ValueError(
@@ -300,68 +469,9 @@ class Earthformer(BaseTransformerModel):
                     f"configuration."
                 )
 
-        # Validate shapes are 4-tuples
-        for key in required:
-            shape = self.config[key]
-            if not isinstance(shape, (tuple, list)) or len(shape) != 4:
-                raise ValueError(
-                    f"'{key}' must be a 4-tuple (T, H, W, C), got {shape}."
-                )
-
-        # Spatial dims must match
-        in_shape = self.config["input_shape"]
-        tgt_shape = self.config["target_shape"]
-        if in_shape[1] != tgt_shape[1] or in_shape[2] != tgt_shape[2]:
-            raise ValueError(
-                f"Input spatial dims {in_shape[1:3]} must match "
-                f"target spatial dims {tgt_shape[1:3]}."
-            )
-
-    # ------------------------------------------------------------------
-    # Forward
-    # ------------------------------------------------------------------
-
-    def forward(self, input_ids: torch.Tensor, **kwargs) -> torch.Tensor:
-        """Forward pass.
-
-        Args:
-            input_ids: Input spatiotemporal tensor
-                ``(B, T_in, H, W, C_in)``.
-            **kwargs: Additional keyword arguments (unused).
-
-        Returns:
-            Predictions ``(B, T_out, H, W, C_out)``.
-        """
-        # 1. Initial encoder: project to base_units + optional downsample
-        x = self.initial_encoder(input_ids)  # (B, T, H', W', base_units)
-
-        # 2. Add encoder positional embeddings
-        x = self.enc_pos_embed(x)
-
-        # 3. Encode → list of multi-scale memories
-        mem_l = self.encoder(x)  # [fine, …, coarse]
-
-        # 4. Generate initial decoder input from coarsest memory
-        initial_z = self._get_initial_z(mem_l[-1], self.T_out)
-
-        # 5. Add decoder positional embeddings + project
-        initial_z = self.dec_pos_embed(initial_z)
-        initial_z = self.z_proj(initial_z)
-
-        # 6. Decode (coarse → fine)
-        dec_out = self.decoder(initial_z, mem_l)
-
-        # 7. Final decoder (upsample back to encoder spatial resolution)
-        dec_out = self.final_decoder(dec_out)
-
-        # 8. Final linear projection → C_out
-        out = self.dec_final_proj(dec_out)
-
-        return out
-
-    # ------------------------------------------------------------------
+    # ==================================================================
     # Training / evaluation
-    # ------------------------------------------------------------------
+    # ==================================================================
 
     def train_step(
         self,
@@ -373,7 +483,7 @@ class Earthformer(BaseTransformerModel):
         """Perform a single training step.
 
         Args:
-            batch: Dictionary with keys ``input`` and ``target``.
+            batch: Dictionary with keys ``x`` and ``y``.
             optimizer: Optimizer instance.
             loss_fn: Loss function.
             device: Device string.
@@ -382,8 +492,8 @@ class Earthformer(BaseTransformerModel):
             Scalar loss value.
         """
         self.train()
-        x = batch["input"].to(device)
-        y = batch["target"].to(device)
+        x = batch["x"].to(device)
+        y = batch["y"].to(device)
 
         optimizer.zero_grad()
         pred = self.forward(x)
@@ -401,7 +511,7 @@ class Earthformer(BaseTransformerModel):
         """Perform a single evaluation step.
 
         Args:
-            batch: Dictionary with keys ``input`` and ``target``.
+            batch: Dictionary with keys ``x`` and ``y``.
             loss_fn: Loss function.
             device: Device string.
 
@@ -410,8 +520,8 @@ class Earthformer(BaseTransformerModel):
         """
         self.eval()
         with torch.no_grad():
-            x = batch["input"].to(device)
-            y = batch["target"].to(device)
+            x = batch["x"].to(device)
+            y = batch["y"].to(device)
             pred = self.forward(x)
             loss = loss_fn(pred, y)
         return loss.item(), {"predictions": pred}

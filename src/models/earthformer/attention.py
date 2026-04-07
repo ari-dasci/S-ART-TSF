@@ -1,18 +1,22 @@
 """
-Earthformer cuboid attention.
+Cuboid attention mechanisms for Earthformer.
 
-Implements the core cuboid-attention primitives:
+Provides both **3D** (spatiotemporal) and **1D** (temporal-only) variants:
 
-- ``cuboid_reorder`` / ``cuboid_reorder_reverse`` – partition a 5-D
-  tensor into non-overlapping cuboids using *local* (``'l'``) or
-  *dilated* (``'d'``) strategies along each of the T, H, W axes.
-- ``masked_softmax`` – softmax with an optional boolean mask.
-- ``compute_cuboid_self_attention_mask`` – shift-window self-attention
-  mask.
-- ``compute_cuboid_cross_attention_mask`` – cross-attention mask with
-  temporal decomposition.
-- ``CuboidSelfAttentionLayer`` – one layer of cuboid self-attention.
-- ``CuboidCrossAttentionLayer`` – one layer of cuboid cross-attention.
+3D modules:
+- ``cuboid_reorder`` / ``cuboid_reorder_reverse`` – partition a 5-D tensor
+  into non-overlapping cuboids and restore.
+- ``CuboidSelfAttentionLayer`` – multi-head self-attention inside each cuboid.
+- ``CuboidCrossAttentionLayer`` – multi-head cross-attention between
+  encoder memory cuboids and decoder query cuboids.
+
+1D modules:
+- ``window_reorder`` / ``window_reorder_reverse`` – partition a 3-D tensor
+  into temporal windows and restore.
+- ``WindowSelfAttentionLayer`` – multi-head self-attention inside each
+  temporal window.
+- ``WindowCrossAttentionLayer`` – multi-head cross-attention between
+  encoder and decoder temporal windows.
 """
 
 from __future__ import annotations
@@ -23,141 +27,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .embed import (
-    _generalize_padding,
-    get_norm_layer,
-)
-
 
 # ====================================================================
-# Cuboid reorder helpers
-# ====================================================================
-
-def _update_cuboid_size_shift_size(
-    data_shape: Tuple[int, int, int],
-    cuboid_size: Tuple[int, int, int],
-    shift_size: Tuple[int, int, int],
-) -> Tuple[Tuple[int, int, int], Tuple[int, int, int]]:
-    """Clamp cuboid / shift sizes so they don't exceed *data_shape*.
-
-    Args:
-        data_shape: ``(T, H, W)``
-        cuboid_size: ``(Bt, Bh, Bw)``
-        shift_size: ``(St, Sh, Sw)``
-
-    Returns:
-        (new_cuboid_size, new_shift_size)
-    """
-    new_cs = list(cuboid_size)
-    new_ss = list(shift_size)
-    for i in range(3):
-        if new_cs[i] >= data_shape[i]:
-            new_cs[i] = data_shape[i]
-            new_ss[i] = 0
-    return tuple(new_cs), tuple(new_ss)  # type: ignore[return-value]
-
-
-def cuboid_reorder(
-    data: torch.Tensor,
-    cuboid_size: Tuple[int, int, int],
-    strategy: Tuple[str, str, str],
-) -> torch.Tensor:
-    """Partition ``(B, T, H, W, C)`` into non-overlapping cuboids.
-
-    For each axis, the strategy can be:
-
-    - ``'l'`` (*local*) – group contiguous slices.
-    - ``'d'`` (*dilated*) – interleave slices with stride ``cuboid_size``.
-
-    Args:
-        data: ``(B, T, H, W, C)``
-        cuboid_size: ``(Bt, Bh, Bw)``
-        strategy: ``('l'|'d', 'l'|'d', 'l'|'d')``
-
-    Returns:
-        ``(B, num_cuboids, cuboid_volume, C)``
-
-    Dimension key:
-        * ``num_cuboids = (T/Bt) * (H/Bh) * (W/Bw)``
-        * ``cuboid_volume = Bt * Bh * Bw``
-    """
-    B, T, H, W, C = data.shape
-    Bt, Bh, Bw = cuboid_size
-    nT, nH, nW = T // Bt, H // Bh, W // Bw
-
-    # Reshape: (B, nT, Bt, nH, Bh, nW, Bw, C)
-    x = data.reshape(B, nT, Bt, nH, Bh, nW, Bw, C)
-
-    # Build permutation depending on strategy
-    # Axes: 0=B, 1=nT, 2=Bt, 3=nH, 4=Bh, 5=nW, 6=Bw, 7=C
-    #
-    # The output order should be:
-    #   cuboid_index dims ... , inner_element dims ..., C
-    #
-    # local  => cuboid_index = n* , inner_element = B*
-    # dilated => cuboid_index = B* , inner_element = n*
-    #
-    # For T: local  -> (nT, Bt)  =>  nT first, Bt inner
-    #         dilated -> (Bt, nT)  =>  Bt first, nT inner
-
-    outer_t = (1, 2) if strategy[0] == "l" else (2, 1)  # (cuboid_idx, inner)
-    outer_h = (3, 4) if strategy[1] == "l" else (4, 3)
-    outer_w = (5, 6) if strategy[2] == "l" else (6, 5)
-
-    perm = (0,) + (outer_t[0], outer_h[0], outer_w[0],
-                    outer_t[1], outer_h[1], outer_w[1]) + (7,)
-    x = x.permute(*perm).contiguous()
-    return x.reshape(B, nT * nH * nW, Bt * Bh * Bw, C)
-
-
-def cuboid_reorder_reverse(
-    data: torch.Tensor,
-    cuboid_size: Tuple[int, int, int],
-    strategy: Tuple[str, str, str],
-    orig_data_shape: Tuple[int, int, int, int, int],
-) -> torch.Tensor:
-    """Reverse :func:`cuboid_reorder`.
-
-    Args:
-        data: ``(B, num_cuboids, cuboid_volume, C)``
-        cuboid_size: ``(Bt, Bh, Bw)``
-        strategy: ``('l'|'d', 'l'|'d', 'l'|'d')``
-        orig_data_shape: ``(B, T, H, W, C)``
-
-    Returns:
-        ``(B, T, H, W, C)``
-    """
-    B, T, H, W, C = orig_data_shape
-    Bt, Bh, Bw = cuboid_size
-    nT, nH, nW = T // Bt, H // Bh, W // Bw
-
-    # Reverse permutation
-    outer_t = (1, 2) if strategy[0] == "l" else (2, 1)
-    outer_h = (3, 4) if strategy[1] == "l" else (4, 3)
-    outer_w = (5, 6) if strategy[2] == "l" else (6, 5)
-
-    fwd_perm = (0,) + (outer_t[0], outer_h[0], outer_w[0],
-                        outer_t[1], outer_h[1], outer_w[1]) + (7,)
-    # Compute inverse perm
-    inv_perm = [0] * 8
-    for i, p in enumerate(fwd_perm):
-        inv_perm[p] = i
-
-    # Determine shape after forward permute
-    # After reshape: (B, nT, Bt, nH, Bh, nW, Bw, C)
-    # After fwd perm it becomes something like (B, ?, ?, ?, ?, ?, ?, C)
-    # We reshape data back to the permuted shape, then inv perm
-    # The permuted shape axes have sizes determined by fwd_perm mapping
-    sizes = [B, nT, Bt, nH, Bh, nW, Bw, C]
-    perm_sizes = [sizes[fwd_perm[i]] for i in range(8)]
-
-    x = data.reshape(*perm_sizes)
-    x = x.permute(*inv_perm).contiguous()
-    return x.reshape(B, T, H, W, C)
-
-
-# ====================================================================
-# Masked softmax
+# Shared helpers
 # ====================================================================
 
 def masked_softmax(
@@ -166,259 +38,198 @@ def masked_softmax(
 ) -> torch.Tensor:
     """Softmax with optional boolean mask.
 
-    Where *mask* is ``True`` the corresponding attention logit is set to
-    ``-1e18`` before the softmax.
-
     Args:
-        att: ``(…, S)``  attention logits.
-        mask: ``(…, S)`` boolean mask or ``None``.
+        att: Attention logits ``(..., S)``.
+        mask: Boolean mask; ``True`` positions are **ignored**.
 
     Returns:
-        Normalised attention weights, same shape as *att*.
+        Normalised attention weights with same shape as *att*.
     """
     if mask is not None:
-        att = att.masked_fill(mask, -1e18)
+        att = att.masked_fill(mask, float("-inf"))
     return F.softmax(att, dim=-1)
 
 
 # ====================================================================
-# Self-attention mask (shifted window)
+# 3D helpers – cuboid reorder
 # ====================================================================
 
-def compute_cuboid_self_attention_mask(
-    data_shape: Tuple[int, int, int],
+def cuboid_reorder(
+    x: torch.Tensor,
     cuboid_size: Tuple[int, int, int],
-    shift_size: Tuple[int, int, int],
-    strategy: Tuple[str, str, str],
-    device: torch.device,
-) -> Optional[torch.Tensor]:
-    """Compute the self-attention mask for shifted-window cuboid attention.
+) -> Tuple[torch.Tensor, Tuple[int, int, int, int, int, int]]:
+    """Partition ``(B, T, H, W, C)`` into non-overlapping cuboids.
 
-    When *shift_size* is all zeros, returns ``None`` (no masking needed).
-
-    Args:
-        data_shape: ``(T, H, W)``
-        cuboid_size: ``(Bt, Bh, Bw)``
-        shift_size: ``(St, Sh, Sw)``
-        strategy: ``('l'|'d', …)``
-        device: Torch device.
-
-    Returns:
-        Boolean mask ``(1, num_cuboids, cuboid_vol, cuboid_vol)`` or
-        ``None``.
-    """
-    if all(s == 0 for s in shift_size):
-        return None
-
-    T, H, W = data_shape
-    Bt, Bh, Bw = cuboid_size
-
-    # Create an index volume
-    img_mask = torch.zeros((1, T, H, W, 1), device=device)
-    cnt = 0
-    for t_slice in (
-        slice(0, -shift_size[0]) if shift_size[0] > 0 else slice(0, T),
-        slice(-shift_size[0], None) if shift_size[0] > 0 else slice(0, 0),
-    ):
-        for h_slice in (
-            slice(0, -shift_size[1]) if shift_size[1] > 0 else slice(0, H),
-            slice(-shift_size[1], None) if shift_size[1] > 0 else slice(0, 0),
-        ):
-            for w_slice in (
-                slice(0, -shift_size[2]) if shift_size[2] > 0 else slice(0, W),
-                slice(-shift_size[2], None) if shift_size[2] > 0 else slice(0, 0),
-            ):
-                if t_slice.stop == 0 or h_slice.stop == 0 or w_slice.stop == 0:
-                    continue
-                img_mask[:, t_slice, h_slice, w_slice, :] = cnt
-                cnt += 1
-
-    # Reorder using the same cuboid partitioning
-    mask_cuboids = cuboid_reorder(img_mask, cuboid_size, strategy)
-    # mask_cuboids: (1, num_cuboids, vol, 1)
-    mask_cuboids = mask_cuboids.squeeze(-1)  # (1, num_cuboids, vol)
-    # Pairwise comparison
-    attn_mask = mask_cuboids.unsqueeze(-1) - mask_cuboids.unsqueeze(-2)
-    attn_mask = attn_mask != 0  # True where masked
-    return attn_mask  # (1, num_cuboids, vol, vol)
-
-
-# ====================================================================
-# Cross-attention mask
-# ====================================================================
-
-def compute_cuboid_cross_attention_mask(
-    mem_shape: Tuple[int, int, int],
-    x_shape: Tuple[int, int, int],
-    cuboid_hw: Tuple[int, int],
-    shift_hw: Tuple[int, int],
-    strategy: Tuple[str, str, str],
-    n_temporal: int,
-    device: torch.device,
-) -> Optional[torch.Tensor]:
-    """Compute cross-attention mask for cuboid cross-attention.
-
-    Returns ``None`` when no masking is needed.
+    Each cuboid has shape ``cuboid_size = (n_t, n_h, n_w)``.  Temporal,
+    height, and width dimensions are padded (nearest-replicate) when
+    not evenly divisible.
 
     Args:
-        mem_shape: ``(T_mem, H, W)``
-        x_shape: ``(T_x, H, W)``
-        cuboid_hw: ``(Bh, Bw)``
-        shift_hw: ``(Sh, Sw)``
-        strategy: ``('l'|'d', 'l'|'d', 'l'|'d')`` for the cross attention.
-        n_temporal: Temporal grouping factor.
-        device: Torch device.
+        x: Input tensor ``(B, T, H, W, C)``.
+        cuboid_size: ``(n_t, n_h, n_w)`` cuboid dimensions.
 
     Returns:
-        Boolean mask or ``None``.
+        Tuple of:
+        - Reordered tensor ``(B, N, V, C)`` where
+          ``N = Nt * Nh * Nw`` is the number of cuboids and
+          ``V = n_t * n_h * n_w`` is the cuboid volume.
+        - ``(T_p, H_p, W_p, Nt, Nh, Nw)`` padding / grid info for
+          reverse.
     """
-    if all(s == 0 for s in shift_hw):
-        return None
+    B, T, H, W, C = x.shape
+    n_t, n_h, n_w = cuboid_size
 
-    T_mem, H, W = mem_shape
-    T_x, _, _ = x_shape
-    Bh, Bw = cuboid_hw
+    # Pad if necessary
+    pad_t = (n_t - T % n_t) % n_t
+    pad_h = (n_h - H % n_h) % n_h
+    pad_w = (n_w - W % n_w) % n_w
+    if pad_t or pad_h or pad_w:
+        if pad_t > 0:
+            x = torch.cat([x, x[:, -1:].expand(-1, pad_t, -1, -1, -1)], dim=1)
+        if pad_h > 0:
+            x = torch.cat([x, x[:, :, -1:].expand(-1, -1, pad_h, -1, -1)], dim=2)
+        if pad_w > 0:
+            x = torch.cat([x, x[:, :, :, -1:].expand(-1, -1, -1, pad_w, -1)], dim=3)
 
-    # Build spatial mask for the shift
-    img_mask = torch.zeros((1, 1, H, W, 1), device=device)
-    cnt = 0
-    for h_slice in (
-        slice(0, -shift_hw[0]) if shift_hw[0] > 0 else slice(0, H),
-        slice(-shift_hw[0], None) if shift_hw[0] > 0 else slice(0, 0),
-    ):
-        for w_slice in (
-            slice(0, -shift_hw[1]) if shift_hw[1] > 0 else slice(0, W),
-            slice(-shift_hw[1], None) if shift_hw[1] > 0 else slice(0, 0),
-        ):
-            if h_slice.stop == 0 or w_slice.stop == 0:
-                continue
-            img_mask[:, :, h_slice, w_slice, :] = cnt
-            cnt += 1
+    T_p = T + pad_t
+    H_p = H + pad_h
+    W_p = W + pad_w
+    Nt, Nh, Nw = T_p // n_t, H_p // n_h, W_p // n_w
+    N = Nt * Nh * Nw
+    V = n_t * n_h * n_w
 
-    # Expand to mem and x temporal dimensions
-    mem_mask = img_mask.expand(1, T_mem, -1, -1, -1)
-    x_mask = img_mask.expand(1, T_x, -1, -1, -1)
-
-    # Cuboid reorder with n_temporal as Bt
-    mem_cuboid_size = (n_temporal, Bh, Bw)
-    x_cuboid_size = (n_temporal, Bh, Bw)
-
-    # Adjust sizes
-    mem_cuboid_size, _ = _update_cuboid_size_shift_size(
-        (T_mem, H, W), mem_cuboid_size, (0, 0, 0)
+    x = (
+        x.reshape(B, Nt, n_t, Nh, n_h, Nw, n_w, C)
+        .permute(0, 1, 3, 5, 2, 4, 6, 7)
+        .reshape(B, N, V, C)
     )
-    x_cuboid_size, _ = _update_cuboid_size_shift_size(
-        (T_x, H, W), x_cuboid_size, (0, 0, 0)
+    return x, (T_p, H_p, W_p, Nt, Nh, Nw)
+
+
+def cuboid_reorder_reverse(
+    x: torch.Tensor,
+    cuboid_size: Tuple[int, int, int],
+    orig_size: Tuple[int, int, int],
+    info: Tuple[int, int, int, int, int, int],
+) -> torch.Tensor:
+    """Reverse :func:`cuboid_reorder`.
+
+    Args:
+        x: ``(B, N, V, C)`` reordered tensor.
+        cuboid_size: ``(n_t, n_h, n_w)``.
+        orig_size: ``(T, H, W)`` original (unpadded) sizes.
+        info: ``(T_p, H_p, W_p, Nt, Nh, Nw)`` from :func:`cuboid_reorder`.
+
+    Returns:
+        Restored tensor ``(B, T, H, W, C)``.
+    """
+    B = x.shape[0]
+    C = x.shape[-1]
+    n_t, n_h, n_w = cuboid_size
+    T_p, H_p, W_p, Nt, Nh, Nw = info
+    T, H, W = orig_size
+
+    x = (
+        x.reshape(B, Nt, Nh, Nw, n_t, n_h, n_w, C)
+        .permute(0, 1, 4, 2, 5, 3, 6, 7)
+        .reshape(B, T_p, H_p, W_p, C)
     )
-
-    # Reorder
-    mem_reordered = cuboid_reorder(mem_mask, mem_cuboid_size, strategy)
-    x_reordered = cuboid_reorder(x_mask, x_cuboid_size, strategy)
-
-    # (1, num_cuboids, vol_mem, 1) vs (1, num_cuboids, 1, vol_x)
-    mem_r = mem_reordered.squeeze(-1)
-    x_r = x_reordered.squeeze(-1)
-    attn_mask = x_r.unsqueeze(-1) - mem_r.unsqueeze(-2)
-    attn_mask = attn_mask != 0
-    return attn_mask
+    return x[:, :T, :H, :W, :]
 
 
 # ====================================================================
-# CuboidSelfAttentionLayer
+# 1D helpers – window reorder
+# ====================================================================
+
+def window_reorder(
+    x: torch.Tensor,
+    window_size: int,
+) -> Tuple[torch.Tensor, Tuple[int, int]]:
+    """Partition ``(B, T, C)`` into non-overlapping temporal windows.
+
+    Args:
+        x: Input tensor ``(B, T, C)``.
+        window_size: Number of time steps per window.
+
+    Returns:
+        Tuple of:
+        - Reordered tensor ``(B, N_w, W, C)`` where ``N_w`` is the
+          number of windows and ``W = window_size``.
+        - ``(T_p, N_w)`` padding / grid info for reverse.
+    """
+    B, T, C = x.shape
+
+    pad_t = (window_size - T % window_size) % window_size
+    if pad_t > 0:
+        x = torch.cat([x, x[:, -1:].expand(-1, pad_t, -1)], dim=1)
+    T_p = T + pad_t
+    N_w = T_p // window_size
+
+    # (B, N_w, window_size, C)
+    x = x.reshape(B, N_w, window_size, C)
+    return x, (T_p, N_w)
+
+
+def window_reorder_reverse(
+    x: torch.Tensor,
+    orig_T: int,
+) -> torch.Tensor:
+    """Reverse :func:`window_reorder`.
+
+    Args:
+        x: ``(B, N_w, W, C)`` windowed tensor.
+        orig_T: Original (unpadded) temporal length.
+
+    Returns:
+        Restored tensor ``(B, T, C)``.
+    """
+    B, N_w, W, C = x.shape
+    x = x.reshape(B, N_w * W, C)
+    return x[:, :orig_T, :]
+
+
+# ====================================================================
+# 3D attention layers
 # ====================================================================
 
 class CuboidSelfAttentionLayer(nn.Module):
-    """One layer of cuboid self-attention.
+    """Multi-head self-attention inside each cuboid.
 
-    Applies multi-head self-attention within non-overlapping cuboid
-    partitions of a 5-D spatiotemporal tensor.  Supports local /
-    dilated decomposition strategies, shifted-window masking, and
-    optional relative position bias.
+    Partitions the input into cuboids of size ``cuboid_size``, applies
+    multi-head attention **independently** in each cuboid, and
+    reassembles the output.
 
     Args:
-        dim: Channel dimension.
-        cuboid_size: ``(Bt, Bh, Bw)`` cuboid shape.
-        shift_size: ``(St, Sh, Sw)`` shift for shifted-window attention.
-        strategy: ``('l'|'d', 'l'|'d', 'l'|'d')``.
-        padding_type: Padding strategy.
+        dim: Input/output channel dimension.
         num_heads: Number of attention heads.
-        attn_drop: Attention dropout probability.
-        proj_drop: Output projection dropout probability.
-        use_final_proj: Whether to apply a final linear projection.
-        use_relative_pos: Whether to add learnable relative position bias.
-        qkv_bias: Whether QKV projections have bias.
-        qk_scale: Custom scale factor for attention (default:
-            ``head_dim ** -0.5``).
+        cuboid_size: ``(n_t, n_h, n_w)`` cuboid dimensions.
+        qkv_bias: Whether QKV projections use bias.
+        attn_drop: Dropout on attention weights.
+        proj_drop: Dropout on output projection.
     """
 
     def __init__(
         self,
         dim: int,
-        cuboid_size: Tuple[int, int, int] = (2, 7, 7),
-        shift_size: Tuple[int, int, int] = (0, 0, 0),
-        strategy: Tuple[str, str, str] = ("l", "l", "l"),
-        padding_type: str = "ignore",
         num_heads: int = 4,
+        cuboid_size: Tuple[int, int, int] = (2, 7, 7),
+        qkv_bias: bool = False,
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
-        use_final_proj: bool = True,
-        use_relative_pos: bool = True,
-        qkv_bias: bool = False,
-        qk_scale: Optional[float] = None,
     ):
         super().__init__()
-        assert dim % num_heads == 0
-        self.num_heads = num_heads
         self.dim = dim
+        self.num_heads = num_heads
         self.cuboid_size = cuboid_size
-        self.shift_size = shift_size
-        self.strategy = strategy
-        self.padding_type = padding_type
-        self.use_final_proj = use_final_proj
-        self.use_relative_pos = use_relative_pos
+        self.head_dim = dim // num_heads
+        self.scale = self.head_dim ** -0.5
 
-        head_dim = dim // num_heads
-        self.scale = qk_scale or head_dim ** -0.5
-
-        # Relative position bias
-        if use_relative_pos:
-            Bt, Bh, Bw = cuboid_size
-            self.relative_position_bias_table = nn.Parameter(
-                torch.zeros(
-                    (2 * Bt - 1) * (2 * Bh - 1) * (2 * Bw - 1), num_heads
-                )
-            )
-            nn.init.trunc_normal_(self.relative_position_bias_table, std=0.02)
-
-            coords_t = torch.arange(Bt)
-            coords_h = torch.arange(Bh)
-            coords_w = torch.arange(Bw)
-            coords = torch.stack(
-                torch.meshgrid(coords_t, coords_h, coords_w, indexing="ij")
-            )  # (3, Bt, Bh, Bw)
-            coords_flat = coords.flatten(1)  # (3, Bt*Bh*Bw)
-            relative_coords = (
-                coords_flat[:, :, None] - coords_flat[:, None, :]
-            )  # (3, V, V) where V = Bt*Bh*Bw
-            relative_coords[0] += Bt - 1
-            relative_coords[1] += Bh - 1
-            relative_coords[2] += Bw - 1
-            relative_coords[0] *= (2 * Bh - 1) * (2 * Bw - 1)
-            relative_coords[1] *= 2 * Bw - 1
-            relative_position_index = relative_coords.sum(0)  # (V, V)
-            self.register_buffer(
-                "relative_position_index", relative_position_index
-            )
-
-        self.qkv = nn.Linear(dim, dim * 3, bias=qkv_bias)
+        self.qkv = nn.Linear(dim, 3 * dim, bias=qkv_bias)
         self.attn_drop = nn.Dropout(attn_drop)
-        if use_final_proj:
-            self.proj = nn.Linear(dim, dim)
-            self.proj_drop_layer = nn.Dropout(proj_drop)
+        self.proj = nn.Linear(dim, dim)
+        self.proj_drop = nn.Dropout(proj_drop)
+        self.norm = nn.LayerNorm(dim)
 
-        self.norm = get_norm_layer("layer_norm", in_channels=dim)
-
-    # ------------------------------------------------------------------
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Apply cuboid self-attention.
 
@@ -427,376 +238,373 @@ class CuboidSelfAttentionLayer(nn.Module):
 
         Returns:
             ``(B, T, H, W, C)``
-
-        Dimension key (inside attention):
-            * ``num_cuboids = nT × nH × nW``
-            * ``V = Bt × Bh × Bw``  (cuboid volume)
-            * ``H_a``               (attention heads)
-            * ``D = C / H_a``       (head dimension)
         """
         B, T, H, W, C = x.shape
-        assert C == self.dim
-
-        # Adjust cuboid / shift sizes for the current input resolution
-        cuboid_size, shift_size = _update_cuboid_size_shift_size(
-            (T, H, W), self.cuboid_size, self.shift_size
-        )
-        Bt, Bh, Bw = cuboid_size
-
-        # Pre-norm
-        residual = x
+        shortcut = x
         x = self.norm(x)
 
-        # Pad so that T, H, W are divisible by Bt, Bh, Bw
-        pad_t = (Bt - T % Bt) % Bt
-        pad_h = (Bh - H % Bh) % Bh
-        pad_w = (Bw - W % Bw) % Bw
-        if pad_t or pad_h or pad_w:
-            x = _generalize_padding(x, pad_t, pad_h, pad_w, self.padding_type)
-        Tp, Hp, Wp = x.shape[1], x.shape[2], x.shape[3]
+        # Partition into cuboids: (B, N, V, C)
+        x_cub, info = cuboid_reorder(x, self.cuboid_size)
+        N, V = x_cub.shape[1], x_cub.shape[2]
 
-        # Shift
-        if any(s > 0 for s in shift_size):
-            x = torch.roll(
-                x, shifts=(-shift_size[0], -shift_size[1], -shift_size[2]),
-                dims=(1, 2, 3),
-            )
+        # QKV: (B, N, V, 3*C) → 3 × (B, N, num_heads, V, head_dim)
+        qkv = self.qkv(x_cub).reshape(B, N, V, 3, self.num_heads, self.head_dim)
+        qkv = qkv.permute(3, 0, 1, 4, 2, 5)  # (3, B, N, H, V, D)
+        q, k, v = qkv.unbind(0)
 
-        # Cuboid reorder: (B, num_cuboids, V, C)
-        x = cuboid_reorder(x, cuboid_size, self.strategy)
-        # x: (B, N, V, C)
-        _, N, V, _ = x.shape
+        # Scaled dot-product attention
+        # q, k: (B, N, H, V, D) → attn: (B, N, H, V, V)
+        attn = (q @ k.transpose(-2, -1)) * self.scale
+        attn = F.softmax(attn, dim=-1)
+        attn = self.attn_drop(attn)
 
-        # QKV
-        qkv = (
-            self.qkv(x)
-            .reshape(B, N, V, 3, self.num_heads, C // self.num_heads)
-            .permute(3, 0, 1, 4, 2, 5)
-        )
-        # qkv: (3, B, N, H_a, V, D)
-        q, k, v = qkv[0], qkv[1], qkv[2]
+        # (B, N, H, V, D) → (B, N, V, H, D) → (B, N, V, C)
+        out = (attn @ v).transpose(2, 3).reshape(B, N, V, C)
 
-        # Attention weights: (B, N, H_a, V, V)
-        att = (q @ k.transpose(-2, -1)) * self.scale
+        out = self.proj(out)
+        out = self.proj_drop(out)
 
-        # Relative position bias
-        if self.use_relative_pos:
-            Bt_cur, Bh_cur, Bw_cur = cuboid_size
-            V_cur = Bt_cur * Bh_cur * Bw_cur
-            if V_cur == self.relative_position_index.shape[0]:
-                rel_pos_bias = self.relative_position_bias_table[
-                    self.relative_position_index.reshape(-1)
-                ].reshape(V_cur, V_cur, -1)
-                att = att + rel_pos_bias.permute(2, 0, 1).unsqueeze(0).unsqueeze(0)
+        # Reverse cuboid partition
+        out = cuboid_reorder_reverse(out, self.cuboid_size, (T, H, W), info)
+        return shortcut + out
 
-        # Shift mask
-        mask = compute_cuboid_self_attention_mask(
-            (Tp, Hp, Wp), cuboid_size, shift_size, self.strategy, x.device
-        )
-        if mask is not None:
-            # mask: (1, N, V, V) → broadcast over heads
-            att = masked_softmax(att, mask.unsqueeze(2))
-        else:
-            att = F.softmax(att, dim=-1)
-
-        att = self.attn_drop(att)
-
-        # Weighted sum: (B, N, H_a, V, D)
-        out = (att @ v).transpose(2, 3).reshape(B, N, V, C)
-
-        # Final projection
-        if self.use_final_proj:
-            out = self.proj_drop_layer(self.proj(out))
-
-        # Reverse cuboid reorder
-        out = cuboid_reorder_reverse(
-            out, cuboid_size, self.strategy, (B, Tp, Hp, Wp, C)
-        )
-
-        # Reverse shift
-        if any(s > 0 for s in shift_size):
-            out = torch.roll(
-                out,
-                shifts=(shift_size[0], shift_size[1], shift_size[2]),
-                dims=(1, 2, 3),
-            )
-
-        # Remove padding
-        out = out[:, :T, :H, :W, :]
-
-        return out + residual
-
-    def __repr__(self) -> str:
-        return (
-            f"{self.__class__.__name__}(dim={self.dim}, "
-            f"cuboid_size={self.cuboid_size}, shift_size={self.shift_size}, "
-            f"strategy={self.strategy}, num_heads={self.num_heads})"
-        )
-
-
-# ====================================================================
-# CuboidCrossAttentionLayer
-# ====================================================================
 
 class CuboidCrossAttentionLayer(nn.Module):
-    """One layer of cuboid cross-attention.
+    """Multi-head cross-attention between decoder and encoder cuboids.
 
-    Queries come from the decoder tensor *x*, keys/values from an
-    encoder memory *mem*.  The spatial dimensions are decomposed into
-    cuboids with a configurable temporal grouping factor *n_temporal*.
+    The query comes from the decoder tensor *x*, and keys/values from
+    the encoder memory *mem*.  Both are partitioned into temporal
+    groups and spatial cuboids; cross-attention is applied per spatial
+    cuboid across temporal groups.
 
     Args:
         dim: Channel dimension.
-        cuboid_hw: ``(Bh, Bw)`` spatial cuboid shape.
-        shift_hw: ``(Sh, Sw)`` shift for shifted-window masking.
-        strategy: ``('l'|'d', 'l'|'d', 'l'|'d')``.
-        n_temporal: Number of temporal frames grouped in each cuboid.
-        padding_type: Padding strategy.
         num_heads: Number of attention heads.
-        attn_drop: Attention dropout.
-        proj_drop: Output projection dropout.
-        max_temporal_relative: Maximum temporal offset for relative
-            position bias.
-        use_relative_pos: Use learnable relative position bias.
-        qkv_bias: Bias on Q/KV projections.
-        qk_scale: Custom attention scale.
+        cuboid_size: ``(n_t, n_h, n_w)`` cuboid dimensions.
+        qkv_bias: Whether QKV projections use bias.
+        attn_drop: Dropout on attention weights.
+        proj_drop: Dropout on output projection.
     """
 
     def __init__(
         self,
         dim: int,
-        cuboid_hw: Tuple[int, int] = (7, 7),
-        shift_hw: Tuple[int, int] = (0, 0),
-        strategy: Tuple[str, str, str] = ("l", "l", "l"),
-        n_temporal: int = 1,
-        padding_type: str = "ignore",
         num_heads: int = 4,
+        cuboid_size: Tuple[int, int, int] = (2, 7, 7),
+        qkv_bias: bool = False,
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
-        max_temporal_relative: int = 50,
-        use_relative_pos: bool = True,
-        qkv_bias: bool = False,
-        qk_scale: Optional[float] = None,
     ):
         super().__init__()
-        assert dim % num_heads == 0
-        self.num_heads = num_heads
         self.dim = dim
-        self.cuboid_hw = cuboid_hw
-        self.shift_hw = shift_hw
-        self.strategy = strategy
-        self.n_temporal = n_temporal
-        self.padding_type = padding_type
-        self.use_relative_pos = use_relative_pos
-        self.max_temporal_relative = max_temporal_relative
+        self.num_heads = num_heads
+        self.cuboid_size = cuboid_size
+        self.head_dim = dim // num_heads
+        self.scale = self.head_dim ** -0.5
 
-        head_dim = dim // num_heads
-        self.scale = qk_scale or head_dim ** -0.5
-
-        # Relative position bias for cross-attention
-        if use_relative_pos:
-            Bh, Bw = cuboid_hw
-            table_size = (
-                (2 * max_temporal_relative - 1)
-                * (2 * Bh - 1)
-                * (2 * Bw - 1)
-            )
-            self.relative_position_bias_table = nn.Parameter(
-                torch.zeros(table_size, num_heads)
-            )
-            nn.init.trunc_normal_(self.relative_position_bias_table, std=0.02)
-
-        # Separate Q and KV projections (decoder vs. encoder)
         self.q_proj = nn.Linear(dim, dim, bias=qkv_bias)
-        self.kv_proj = nn.Linear(dim, dim * 2, bias=qkv_bias)
+        self.kv_proj = nn.Linear(dim, 2 * dim, bias=qkv_bias)
         self.attn_drop = nn.Dropout(attn_drop)
         self.proj = nn.Linear(dim, dim)
-        self.proj_drop_layer = nn.Dropout(proj_drop)
+        self.proj_drop = nn.Dropout(proj_drop)
+        self.norm_x = nn.LayerNorm(dim)
+        self.norm_mem = nn.LayerNorm(dim)
 
-        self.norm = get_norm_layer("layer_norm", in_channels=dim)
-
-    # ------------------------------------------------------------------
-    def forward(
-        self,
-        x: torch.Tensor,
-        mem: torch.Tensor,
-    ) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, mem: torch.Tensor) -> torch.Tensor:
         """Apply cuboid cross-attention.
 
+        Uses temporal grouping (per ``cuboid_size[0]``) and spatial
+        cuboid partitioning.  When query and memory have different
+        temporal lengths, they are grouped independently and
+        cross-attention is applied per spatial cuboid.
+
         Args:
-            x: Decoder features ``(B, T_x, H, W, C)``.
-            mem: Encoder memory ``(B, T_mem, H, W, C)``.
+            x: Decoder query ``(B, T_x, H, W, C)``.
+            mem: Encoder memory ``(B, T_m, H, W, C)``.
 
         Returns:
             ``(B, T_x, H, W, C)``
-
-        Dimension key:
-            * ``N`` – number of cuboids
-            * ``V_x`` – cuboid volume for x
-            * ``V_m`` – cuboid volume for mem
-            * ``H_a`` – attention heads
-            * ``D = C / H_a``
         """
-        B, T_x, H_x, W_x, C = x.shape
-        _, T_mem, H_mem, W_mem, _ = mem.shape
+        B, T_x, H, W, C = x.shape
+        T_m = mem.shape[1]
+        shortcut = x
 
-        # Pre-norm
-        residual = x
+        x = self.norm_x(x)
+        mem = self.norm_mem(mem)
+
+        n_t, n_h, n_w = self.cuboid_size
+
+        # Spatial cuboid partitioning
+        pad_h = (n_h - H % n_h) % n_h
+        pad_w = (n_w - W % n_w) % n_w
+        Nh = (H + pad_h) // n_h
+        Nw = (W + pad_w) // n_w
+        N_s = Nh * Nw
+
+        def _spatial_cuboid(tensor: torch.Tensor) -> torch.Tensor:
+            """(B, T, H, W, C) → (B, T, N_s, n_h*n_w, C)."""
+            Bt, Tt, Ht, Wt, Ct = tensor.shape
+            if pad_h or pad_w:
+                if pad_h > 0:
+                    tensor = torch.cat([tensor, tensor[:, :, -1:].expand(-1, -1, pad_h, -1, -1)], dim=2)
+                if pad_w > 0:
+                    tensor = torch.cat([tensor, tensor[:, :, :, -1:].expand(-1, -1, -1, pad_w, -1)], dim=3)
+                Ht += pad_h
+                Wt += pad_w
+            tensor = (
+                tensor.reshape(Bt, Tt, Nh, n_h, Nw, n_w, Ct)
+                .permute(0, 1, 2, 4, 3, 5, 6)
+                .reshape(Bt, Tt, N_s, n_h * n_w, Ct)
+            )
+            return tensor
+
+        def _spatial_cuboid_reverse(tensor: torch.Tensor, orig_H: int, orig_W: int) -> torch.Tensor:
+            """(B, T, N_s, n_h*n_w, C) → (B, T, H, W, C)."""
+            Bt, Tt = tensor.shape[0], tensor.shape[1]
+            Ct = tensor.shape[-1]
+            tensor = (
+                tensor.reshape(Bt, Tt, Nh, Nw, n_h, n_w, Ct)
+                .permute(0, 1, 2, 4, 3, 5, 6)
+                .reshape(Bt, Tt, Nh * n_h, Nw * n_w, Ct)
+            )
+            return tensor[:, :, :orig_H, :orig_W, :]
+
+        # (B, T_x, N_s, V_s, C) and (B, T_m, N_s, V_s, C)
+        x_cub = _spatial_cuboid(x)
+        mem_cub = _spatial_cuboid(mem)
+        V_s = n_h * n_w
+
+        # Group temporal dimension
+        pad_tx = (n_t - T_x % n_t) % n_t
+        pad_tm = (n_t - T_m % n_t) % n_t
+
+        if pad_tx > 0:
+            x_cub = torch.cat([x_cub, x_cub[:, -1:].expand(-1, pad_tx, -1, -1, -1)], dim=1)
+        if pad_tm > 0:
+            mem_cub = torch.cat([mem_cub, mem_cub[:, -1:].expand(-1, pad_tm, -1, -1, -1)], dim=1)
+
+        T_xp = T_x + pad_tx
+        T_mp = T_m + pad_tm
+        Nt_x = T_xp // n_t
+        Nt_m = T_mp // n_t
+
+        # Q from x: (B, Nt_x, n_t, N_s, V_s, C) → merge per spatial cuboid
+        x_cub = x_cub.reshape(B, Nt_x, n_t, N_s, V_s, C)
+        # (B, N_s, Nt_x, n_t * V_s, C)
+        x_cub = x_cub.permute(0, 3, 1, 2, 4, 5).reshape(B, N_s, Nt_x, n_t * V_s, C)
+
+        mem_cub = mem_cub.reshape(B, Nt_m, n_t, N_s, V_s, C)
+        mem_cub = mem_cub.permute(0, 3, 1, 2, 4, 5).reshape(B, N_s, Nt_m, n_t * V_s, C)
+
+        # For cross-attention: iterate over temporal groups of query
+        # Each query group attends to ALL memory groups
+        V_q = n_t * V_s
+        V_m = Nt_m * n_t * V_s
+        mem_flat = mem_cub.reshape(B, N_s, V_m, C)
+
+        # Q: (B, N_s, Nt_x * V_q, C)
+        x_flat = x_cub.reshape(B, N_s, Nt_x * V_q, C)
+
+        # Project
+        q = self.q_proj(x_flat)  # (B, N_s, L_q, C)
+        kv = self.kv_proj(mem_flat)  # (B, N_s, L_m, 2*C)
+
+        L_q = q.shape[2]
+        L_m = kv.shape[2]
+
+        q = q.reshape(B, N_s, L_q, self.num_heads, self.head_dim).permute(0, 1, 3, 2, 4)
+        kv = kv.reshape(B, N_s, L_m, 2, self.num_heads, self.head_dim).permute(3, 0, 1, 4, 2, 5)
+        k, v = kv.unbind(0)
+
+        # (B, N_s, H, L_q, D) @ (B, N_s, H, D, L_m) → (B, N_s, H, L_q, L_m)
+        attn = (q @ k.transpose(-2, -1)) * self.scale
+        attn = F.softmax(attn, dim=-1)
+        attn = self.attn_drop(attn)
+
+        # (B, N_s, H, L_q, D)
+        out = (attn @ v).permute(0, 1, 3, 2, 4).reshape(B, N_s, L_q, C)
+
+        out = self.proj(out)
+        out = self.proj_drop(out)
+
+        # Reverse: (B, N_s, Nt_x * V_q, C) → (B, N_s, Nt_x, n_t, V_s, C)
+        out = out.reshape(B, N_s, Nt_x, n_t, V_s, C)
+        # → (B, Nt_x, n_t, N_s, V_s, C) → (B, T_xp, N_s, V_s, C)
+        out = out.permute(0, 2, 3, 1, 4, 5).reshape(B, T_xp, N_s, V_s, C)
+
+        # Reverse spatial cuboid
+        out = _spatial_cuboid_reverse(out, H, W)
+        out = out[:, :T_x]
+
+        return shortcut + out
+
+
+# ====================================================================
+# 1D attention layers
+# ====================================================================
+
+class WindowSelfAttentionLayer(nn.Module):
+    """Multi-head self-attention inside temporal windows.
+
+    This is the 1-D adaptation of :class:`CuboidSelfAttentionLayer`.
+    Partitions the input into windows of ``window_size`` time steps,
+    applies multi-head attention independently in each window, and
+    reassembles.
+
+    Args:
+        dim: Input/output channel dimension.
+        num_heads: Number of attention heads.
+        window_size: Number of time steps per window.
+        qkv_bias: Whether QKV projections use bias.
+        attn_drop: Dropout on attention weights.
+        proj_drop: Dropout on output projection.
+    """
+
+    def __init__(
+        self,
+        dim: int,
+        num_heads: int = 4,
+        window_size: int = 4,
+        qkv_bias: bool = False,
+        attn_drop: float = 0.0,
+        proj_drop: float = 0.0,
+    ):
+        super().__init__()
+        self.dim = dim
+        self.num_heads = num_heads
+        self.window_size = window_size
+        self.head_dim = dim // num_heads
+        self.scale = self.head_dim ** -0.5
+
+        self.qkv = nn.Linear(dim, 3 * dim, bias=qkv_bias)
+        self.attn_drop = nn.Dropout(attn_drop)
+        self.proj = nn.Linear(dim, dim)
+        self.proj_drop = nn.Dropout(proj_drop)
+        self.norm = nn.LayerNorm(dim)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Apply windowed self-attention.
+
+        Args:
+            x: ``(B, T, C)``
+
+        Returns:
+            ``(B, T, C)``
+        """
+        B, T, C = x.shape
+        shortcut = x
         x = self.norm(x)
 
-        n_temporal = min(self.n_temporal, T_x, T_mem)
-        Bh = min(self.cuboid_hw[0], H_x)
-        Bw = min(self.cuboid_hw[1], W_x)
+        # Partition: (B, N_w, W, C)
+        x_win, (T_p, N_w) = window_reorder(x, self.window_size)
+        W = self.window_size
 
-        # Pad spatially
-        pad_h = (Bh - H_x % Bh) % Bh
-        pad_w = (Bw - W_x % Bw) % Bw
-        if pad_h or pad_w:
-            x = _generalize_padding(x, 0, pad_h, pad_w, self.padding_type)
-            mem = _generalize_padding(mem, 0, pad_h, pad_w, self.padding_type)
+        # QKV: (B, N_w, W, 3C) → 3 × (B, N_w, num_heads, W, head_dim)
+        qkv = self.qkv(x_win).reshape(B, N_w, W, 3, self.num_heads, self.head_dim)
+        qkv = qkv.permute(3, 0, 1, 4, 2, 5)  # (3, B, N_w, H, W, D)
+        q, k, v = qkv.unbind(0)
 
-        Hp = H_x + pad_h
-        Wp = W_x + pad_w
+        # Attention: (B, N_w, H, W, W)
+        attn = (q @ k.transpose(-2, -1)) * self.scale
+        attn = F.softmax(attn, dim=-1)
+        attn = self.attn_drop(attn)
 
-        # Pad temporal for n_temporal divisibility
-        pad_t_x = (n_temporal - T_x % n_temporal) % n_temporal
-        pad_t_mem = (n_temporal - T_mem % n_temporal) % n_temporal
-        if pad_t_x:
-            x = _generalize_padding(x, pad_t_x, 0, 0, self.padding_type)
-        if pad_t_mem:
-            mem = _generalize_padding(mem, pad_t_mem, 0, 0, self.padding_type)
+        # (B, N_w, H, W, D) → (B, N_w, W, C)
+        out = (attn @ v).transpose(2, 3).reshape(B, N_w, W, C)
 
-        T_x_p = T_x + pad_t_x
-        T_mem_p = T_mem + pad_t_mem
+        out = self.proj(out)
+        out = self.proj_drop(out)
 
-        # Shift spatial
-        if any(s > 0 for s in self.shift_hw):
-            x = torch.roll(x, shifts=(-self.shift_hw[0], -self.shift_hw[1]), dims=(2, 3))
-            mem = torch.roll(mem, shifts=(-self.shift_hw[0], -self.shift_hw[1]), dims=(2, 3))
+        # Reverse window partition
+        out = window_reorder_reverse(out, T)
+        return shortcut + out
 
-        # -- Separate temporal grouping from spatial cuboid reorder --
-        # Group temporal frames: (B, T_p/n_temporal, n_temporal, H, W, C)
-        nT_x = T_x_p // n_temporal
-        nT_m = T_mem_p // n_temporal
-        nH, nW = Hp // Bh, Wp // Bw
 
-        # Strategy for spatial decomposition
-        s_h, s_w = self.strategy[1], self.strategy[2]
+class WindowCrossAttentionLayer(nn.Module):
+    """Multi-head cross-attention between decoder and encoder windows.
 
-        # x: (B, nT_x, n_temporal, Hp, Wp, C)
-        x = x.reshape(B, nT_x, n_temporal, Hp, Wp, C)
-        mem = mem.reshape(B, nT_m, n_temporal, Hp, Wp, C)
+    The 1-D adaptation of :class:`CuboidCrossAttentionLayer`.  Query
+    comes from the decoder tensor *x* and keys/values from the encoder
+    memory *mem*.  Both are partitioned into temporal windows.  Each
+    query window attends to **all** memory tokens.
 
-        # Spatial reorder within each temporal group
-        # → (B, nT_x, n_temporal, nH, Bh, nW, Bw, C)
-        x = x.reshape(B, nT_x, n_temporal, nH, Bh, nW, Bw, C)
-        mem = mem.reshape(B, nT_m, n_temporal, nH, Bh, nW, Bw, C)
+    Args:
+        dim: Channel dimension.
+        num_heads: Number of attention heads.
+        window_size: Temporal window size for the query.
+        qkv_bias: Whether projections use bias.
+        attn_drop: Dropout on attention weights.
+        proj_drop: Dropout on output projection.
+    """
 
-        # axes: 0=B, 1=nT, 2=nt, 3=nH, 4=Bh, 5=nW, 6=Bw, 7=C
-        # For spatial: local -> (nH,Bh), dilated -> (Bh,nH)
-        h_outer = (3, 4) if s_h == "l" else (4, 3)
-        w_outer = (5, 6) if s_w == "l" else (6, 5)
+    def __init__(
+        self,
+        dim: int,
+        num_heads: int = 4,
+        window_size: int = 4,
+        qkv_bias: bool = False,
+        attn_drop: float = 0.0,
+        proj_drop: float = 0.0,
+    ):
+        super().__init__()
+        self.dim = dim
+        self.num_heads = num_heads
+        self.window_size = window_size
+        self.head_dim = dim // num_heads
+        self.scale = self.head_dim ** -0.5
 
-        perm = (0, 1, h_outer[0], w_outer[0], 2, h_outer[1], w_outer[1], 7)
-        x = x.permute(*perm).contiguous()
-        mem = mem.permute(*perm).contiguous()
-        # shape: (B, nT, nH_or_Bh, nW_or_Bw, n_temporal, Bh_or_nH, Bw_or_nW, C)
+        self.q_proj = nn.Linear(dim, dim, bias=qkv_bias)
+        self.kv_proj = nn.Linear(dim, 2 * dim, bias=qkv_bias)
+        self.attn_drop = nn.Dropout(attn_drop)
+        self.proj = nn.Linear(dim, dim)
+        self.proj_drop = nn.Dropout(proj_drop)
+        self.norm_x = nn.LayerNorm(dim)
+        self.norm_mem = nn.LayerNorm(dim)
 
-        N_spatial = nH * nW
-        V_x = n_temporal * Bh * Bw
-        V_m = n_temporal * Bh * Bw
+    def forward(self, x: torch.Tensor, mem: torch.Tensor) -> torch.Tensor:
+        """Apply windowed cross-attention.
 
-        # Merge temporal-groups and spatial-cuboids into a single cuboid dim
-        # (B, nT_x * N_spatial, V_x, C)  and  (B, nT_m * N_spatial, V_m, C)
-        x = x.reshape(B, nT_x * N_spatial, V_x, C)
-        mem = mem.reshape(B, nT_m * N_spatial, V_m, C)
+        Each query window attends to all memory tokens (global
+        key/value context).
 
-        # For cross-attention: pair up temporal groups to spatial cuboids
-        # We need Q cuboids and KV cuboids to correspond.
-        # Reshape to (B * N_spatial, nT_x, V_x, C) and
-        #            (B * N_spatial, nT_m, V_m, C)
-        x = x.reshape(B, nT_x, N_spatial, V_x, C).permute(0, 2, 1, 3, 4)
-        x = x.reshape(B * N_spatial, nT_x, V_x, C)
-        mem = mem.reshape(B, nT_m, N_spatial, V_m, C).permute(0, 2, 1, 3, 4)
-        mem = mem.reshape(B * N_spatial, nT_m, V_m, C)
+        Args:
+            x: Decoder query ``(B, T_x, C)``.
+            mem: Encoder memory ``(B, T_m, C)``.
 
-        # Merge temporal groups into the cuboid-volume:
-        # Q: (B*N_spatial, nT_x * V_x, C)
-        # KV: (B*N_spatial, nT_m * V_m, C)
-        x_flat = x.reshape(B * N_spatial, nT_x * V_x, C)
-        mem_flat = mem.reshape(B * N_spatial, nT_m * V_m, C)
+        Returns:
+            ``(B, T_x, C)``
+        """
+        B, T_x, C = x.shape
+        T_m = mem.shape[1]
+        shortcut = x
 
-        # Q from x, KV from mem
-        head_dim = C // self.num_heads
-        q = (
-            self.q_proj(x_flat)
-            .reshape(B * N_spatial, nT_x * V_x, self.num_heads, head_dim)
-            .permute(0, 2, 1, 3)
-        )
-        # q: (B*N_spatial, H_a, nT_x*V_x, D)
-        kv = (
-            self.kv_proj(mem_flat)
-            .reshape(B * N_spatial, nT_m * V_m, 2, self.num_heads, head_dim)
-            .permute(2, 0, 3, 1, 4)
-        )
-        k, v = kv[0], kv[1]
-        # k, v: (B*N_spatial, H_a, nT_m*V_m, D)
+        x = self.norm_x(x)
+        mem = self.norm_mem(mem)
 
-        # Attention: (B*N_spatial, H_a, nT_x*V_x, nT_m*V_m)
-        att = (q @ k.transpose(-2, -1)) * self.scale
-        att = F.softmax(att, dim=-1)
-        att = self.attn_drop(att)
+        # Q from windowed x: (B, N_w, W, C) → (B, N_w * W, C)
+        x_win, (T_xp, N_w) = window_reorder(x, self.window_size)
+        L_q = N_w * self.window_size
+        x_flat = x_win.reshape(B, L_q, C)
 
-        out = (att @ v).permute(0, 2, 1, 3).reshape(
-            B * N_spatial, nT_x * V_x, C
-        )
-        out = self.proj_drop_layer(self.proj(out))
+        # KV from full memory
+        q = self.q_proj(x_flat)    # (B, L_q, C)
+        kv = self.kv_proj(mem)     # (B, T_m, 2C)
 
-        # Reshape back: (B, N_spatial, nT_x, V_x, C)
-        out = out.reshape(B * N_spatial, nT_x, V_x, C)
-        out = out.reshape(B, N_spatial, nT_x, V_x, C)
-        out = out.permute(0, 2, 1, 3, 4)  # (B, nT_x, N_spatial, V_x, C)
-        out = out.reshape(B, nT_x * N_spatial, V_x, C)
+        q = q.reshape(B, L_q, self.num_heads, self.head_dim).permute(0, 2, 1, 3)
+        kv = kv.reshape(B, T_m, 2, self.num_heads, self.head_dim).permute(2, 0, 3, 1, 4)
+        k, v = kv.unbind(0)
 
-        # Reverse spatial reorder
-        # We need to undo the permutation done above
-        # Reconstruct from (B, nT_x, nH/Bh, nW/Bw, n_temporal, Bh/nH, Bw/nW, C)
-        inv_perm = [0] * 8
-        for idx, p in enumerate(perm):
-            inv_perm[p] = idx
+        # (B, H, L_q, D) @ (B, H, D, T_m) → (B, H, L_q, T_m)
+        attn = (q @ k.transpose(-2, -1)) * self.scale
+        attn = F.softmax(attn, dim=-1)
+        attn = self.attn_drop(attn)
 
-        out = out.reshape(B, nT_x * N_spatial, V_x, C)
-        # unmerge back to (B, nT_x, spatial_outer_0, spatial_outer_1,
-        #                  n_temporal, spatial_inner_0, spatial_inner_1, C)
-        # The perm-shape sizes:
-        perm_sizes_x = [B, nT_x]
-        # h_outer[0]: 3=nH or 4=Bh, w_outer[0]: 5=nW or 6=Bw
-        dim_map = {3: nH, 4: Bh, 5: nW, 6: Bw}
-        perm_sizes_x.append(dim_map[h_outer[0]])
-        perm_sizes_x.append(dim_map[w_outer[0]])
-        perm_sizes_x.append(n_temporal)
-        perm_sizes_x.append(dim_map[h_outer[1]])
-        perm_sizes_x.append(dim_map[w_outer[1]])
-        perm_sizes_x.append(C)
+        # (B, H, L_q, D) → (B, L_q, C)
+        out = (attn @ v).transpose(1, 2).reshape(B, L_q, C)
 
-        out = out.reshape(*perm_sizes_x)
-        out = out.permute(*inv_perm).contiguous()
-        # Now: (B, nT_x, n_temporal, nH, Bh, nW, Bw, C)
-        out = out.reshape(B, T_x_p, Hp, Wp, C)
+        out = self.proj(out)
+        out = self.proj_drop(out)
 
-        # Reverse shift
-        if any(s > 0 for s in self.shift_hw):
-            out = torch.roll(out, shifts=(self.shift_hw[0], self.shift_hw[1]), dims=(2, 3))
-
-        # Remove padding
-        out = out[:, :T_x, :H_x, :W_x, :]
-
-        return out + residual
-
-    def __repr__(self) -> str:
-        return (
-            f"{self.__class__.__name__}(dim={self.dim}, "
-            f"cuboid_hw={self.cuboid_hw}, shift_hw={self.shift_hw}, "
-            f"strategy={self.strategy}, n_temporal={self.n_temporal}, "
-            f"num_heads={self.num_heads})"
-        )
+        # Trim padding
+        out = out[:, :T_x]
+        return shortcut + out

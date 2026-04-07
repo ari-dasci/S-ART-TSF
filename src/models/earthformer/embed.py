@@ -1,17 +1,22 @@
 """
 Earthformer embedding and spatial modules.
 
-Implements:
-- ``PosEmbed`` – learned spatiotemporal positional embedding (``t+h+w``
-  or ``t+hw``).
-- ``PatchMerging3D`` – 3-D patch merging for spatial/temporal downsampling.
-- ``Upsample3DLayer`` – nearest-neighbour upsample + Conv2D.
-- ``InitialEncoder`` – ``[K × Conv2D] → PatchMerge`` projection to
-  ``base_units``.
-- ``FinalDecoder`` – ``Upsample → [K × Conv2D]`` back to target
-  resolution.
+Implements both **3D** (spatiotemporal: ``B, T, H, W, C``) and **1D**
+(tabular time series: ``B, T, C``) variants:
 
-All tensors are in the **BTHWC** layout.
+3D modules (original architecture):
+- ``PosEmbed`` - learned spatiotemporal positional embedding.
+- ``PatchMerging3D`` - 3-D patch merging for spatial/temporal downsampling.
+- ``Upsample3DLayer`` - nearest-neighbour upsample + Conv2D.
+- ``InitialEncoder`` - ``[K x Conv2D] → PatchMerge`` projection.
+- ``FinalDecoder`` - ``Upsample → [K x Conv2D]`` back to target resolution.
+
+1D modules (tabular time series adaptation):
+- ``PosEmbed1D`` - learned temporal positional embedding.
+- ``PatchMerging1D`` - temporal-only patch merging via linear projection.
+- ``Upsample1DLayer`` - nearest-neighbour upsample + Conv1D.
+- ``InitialEncoder1D`` - ``[K x Conv1D] → PatchMerge1D`` projection.
+- ``FinalDecoder1D`` - ``Upsample1D → [K x Conv1D]`` back to target length.
 """
 
 from __future__ import annotations
@@ -25,7 +30,7 @@ import torch.nn.functional as F
 
 
 # ====================================================================
-# Utility helpers (inlined to avoid extra dependencies)
+# Utility helpers
 # ====================================================================
 
 def get_activation(act: str) -> nn.Module:
@@ -117,13 +122,39 @@ def _generalize_padding(
     raise NotImplementedError(f"padding_type '{padding_type}' not supported.")
 
 
+def _generalize_padding_1d(
+    x: torch.Tensor,
+    pad_t: int,
+    padding_type: str = "nearest",
+) -> torch.Tensor:
+    """Pad a 3-D tensor ``(B, T, C)`` along the temporal axis.
+
+    Args:
+        x: Input of shape ``(B, T, C)``.
+        pad_t: Padding for the temporal dimension.
+        padding_type: ``'zeros'``, ``'nearest'``, or ``'ignore'``.
+
+    Returns:
+        Padded tensor.
+    """
+    if pad_t == 0:
+        return x
+    if padding_type == "zeros":
+        return F.pad(x, (0, 0, 0, pad_t))
+    if padding_type == "nearest":
+        return torch.cat([x, x[:, -1:].expand(-1, pad_t, -1)], dim=1)
+    if padding_type == "ignore":
+        return F.pad(x, (0, 0, 0, pad_t))
+    raise NotImplementedError(f"padding_type '{padding_type}' not supported.")
+
+
 def round_to(x: int, multiple: int) -> int:
     """Round *x* up to the nearest *multiple*."""
     return int(math.ceil(x / multiple)) * multiple
 
 
 # ====================================================================
-# PosEmbed
+# 3D modules (spatiotemporal - original architecture)
 # ====================================================================
 
 class PosEmbed(nn.Module):
@@ -131,9 +162,9 @@ class PosEmbed(nn.Module):
 
     Supports two decomposition modes:
 
-    - ``'t+h+w'`` – separate embeddings for T, H, W axes, added
+    - ``'t+h+w'`` - separate embeddings for T, H, W axes, added
       element-wise.
-    - ``'t+hw'``  – separate temporal embedding and a joint spatial
+    - ``'t+hw'``  - separate temporal embedding and a joint spatial
       embedding indexed by ``h * W + w``.
 
     Args:
@@ -189,14 +220,13 @@ class PosEmbed(nn.Module):
                 + self.H_embed(h_idx).reshape(1, H, 1, self.embed_dim)
                 + self.W_embed(w_idx).reshape(1, 1, W, self.embed_dim)
             )
-        # typ == 't+hw'
         spatial_idx = (
             h_idx.unsqueeze(-1) * self.maxW + w_idx
-        )  # (H, W)
+        )
         return (
             x
             + self.T_embed(t_idx).reshape(T, 1, 1, self.embed_dim)
-            + self.HW_embed(spatial_idx)  # (H, W, C)
+            + self.HW_embed(spatial_idx)
         )
 
     def __repr__(self) -> str:
@@ -207,22 +237,15 @@ class PosEmbed(nn.Module):
         )
 
 
-# ====================================================================
-# PatchMerging3D
-# ====================================================================
-
 class PatchMerging3D(nn.Module):
     """3-D patch merging layer.
 
-    Down-samples the input tensor ``(B, T, H, W, C)`` by grouping
-    neighbouring elements according to *downsample* factors along
-    each axis and projecting the concatenated features to *out_dim*
-    via a linear layer preceded by layer normalisation.
+    Down-samples ``(B, T, H, W, C)`` by grouping neighbouring elements
+    according to *downsample* factors and projecting concatenated features.
 
     Args:
         dim: Number of input channels.
-        out_dim: Number of output channels.  Defaults to
-            ``max(downsample) × dim``.
+        out_dim: Number of output channels.
         downsample: ``(dt, dh, dw)`` down-sampling factors.
         norm_layer: Normalisation type.
         padding_type: How to pad when dimensions are not divisible.
@@ -248,7 +271,6 @@ class PatchMerging3D(nn.Module):
         self.reduction = nn.Linear(merge_dim, out_dim, bias=False)
         self.norm = get_norm_layer(norm_layer, in_channels=merge_dim)
 
-    # ------------------------------------------------------------------
     def get_out_shape(
         self, data_shape: Tuple[int, int, int, int]
     ) -> Tuple[int, int, int, int]:
@@ -271,7 +293,6 @@ class PatchMerging3D(nn.Module):
             self.out_dim,
         )
 
-    # ------------------------------------------------------------------
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Merge patches.
 
@@ -283,7 +304,6 @@ class PatchMerging3D(nn.Module):
         """
         B, T, H, W, C = x.shape
 
-        # Padding
         pad_t = (self.downsample[0] - T % self.downsample[0]) % self.downsample[0]
         pad_h = (self.downsample[1] - H % self.downsample[1]) % self.downsample[1]
         pad_w = (self.downsample[2] - W % self.downsample[2]) % self.downsample[2]
@@ -310,16 +330,8 @@ class PatchMerging3D(nn.Module):
         )
 
 
-# ====================================================================
-# Upsample3DLayer
-# ====================================================================
-
 class Upsample3DLayer(nn.Module):
     """Nearest-neighbour upsample followed by a Conv2D.
-
-    If the temporal dimension stays the same the upsampling is done in
-    2-D (per-frame).  Otherwise 3-D nearest-neighbour interpolation is
-    used.
 
     Args:
         dim: Input channels.
@@ -389,16 +401,11 @@ class Upsample3DLayer(nn.Module):
         )
 
 
-# ====================================================================
-# InitialEncoder
-# ====================================================================
-
 class InitialEncoder(nn.Module):
-    """Initial projection: ``[K × Conv2D] → PatchMerge``.
+    """Initial projection: ``[K x Conv2D] → PatchMerge``.
 
-    Maps from the raw input channels *dim* to *out_dim* using 2-D
-    convolutions (applied independently per time-step) followed by a
-    ``PatchMerging3D`` layer.
+    Maps from the raw input channels to *out_dim* using 2-D convolutions
+    per time-step followed by ``PatchMerging3D``.
 
     Args:
         dim: Input channel dimension (``C_in``).
@@ -452,8 +459,6 @@ class InitialEncoder(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Encode the input.
 
-        ``x → [K × Conv2D] → PatchMerge``
-
         Args:
             x: ``(B, T, H, W, C_in)``
 
@@ -463,19 +468,15 @@ class InitialEncoder(nn.Module):
         B, T, H, W, C = x.shape
         if self.num_conv_layers > 0:
             x = x.reshape(B * T, H, W, C).permute(0, 3, 1, 2)
-            x = self.conv_block(x).permute(0, 2, 3, 1)  # (B*T, H, W, C')
+            x = self.conv_block(x).permute(0, 2, 3, 1)
             x = self.patch_merge(x.reshape(B, T, H, W, -1))
         else:
             x = self.patch_merge(x)
         return x
 
 
-# ====================================================================
-# FinalDecoder
-# ====================================================================
-
 class FinalDecoder(nn.Module):
-    """Final reconstruction: ``Upsample → [K × Conv2D]``.
+    """Final reconstruction: ``Upsample → [K x Conv2D]``.
 
     Reverses the spatial down-sampling of :class:`InitialEncoder`.
 
@@ -517,8 +518,6 @@ class FinalDecoder(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Decode features back to target resolution.
 
-        ``x → Upsample → [K × Conv2D]``
-
         Args:
             x: ``(B, T, H, W, C)``
 
@@ -530,4 +529,284 @@ class FinalDecoder(nn.Module):
             B, T, H, W, C = x.shape
             x = x.reshape(B * T, H, W, C).permute(0, 3, 1, 2)
             x = self.conv_block(x).permute(0, 2, 3, 1).reshape(B, T, H, W, -1)
+        return x
+
+
+# ====================================================================
+# 1D modules (tabular time series adaptation)
+# ====================================================================
+
+class PosEmbed1D(nn.Module):
+    """Learned temporal positional embedding for 1-D time series.
+
+    Args:
+        embed_dim: Channel dimension of the embedding.
+        maxT: Maximum temporal length.
+    """
+
+    def __init__(self, embed_dim: int, maxT: int):
+        super().__init__()
+        self.embed_dim = embed_dim
+        self.maxT = maxT
+        self.T_embed = nn.Embedding(maxT, embed_dim)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Add temporal positional embedding to *x*.
+
+        Args:
+            x: ``(B, T, C)``
+
+        Returns:
+            ``x + pos_embed`` with shape ``(B, T, C)``.
+        """
+        T = x.shape[1]
+        t_idx = torch.arange(T, device=x.device)
+        return x + self.T_embed(t_idx).unsqueeze(0)
+
+    def __repr__(self) -> str:
+        return (
+            f"{self.__class__.__name__}(embed_dim={self.embed_dim}, "
+            f"maxT={self.maxT})"
+        )
+
+
+class PatchMerging1D(nn.Module):
+    """1-D temporal patch merging layer.
+
+    Down-samples ``(B, T, C)`` by grouping *downsample* consecutive
+    time steps and projecting the concatenated features to *out_dim*.
+
+    Args:
+        dim: Number of input channels.
+        out_dim: Number of output channels.
+        downsample: Temporal down-sampling factor.
+        norm_layer: Normalisation type.
+        padding_type: How to pad when T is not divisible.
+    """
+
+    def __init__(
+        self,
+        dim: int,
+        out_dim: int | None = None,
+        downsample: int = 2,
+        norm_layer: str = "layer_norm",
+        padding_type: str = "nearest",
+    ):
+        super().__init__()
+        self.dim = dim
+        self.downsample = downsample
+        if out_dim is None:
+            out_dim = downsample * dim
+        self.out_dim = out_dim
+        self.padding_type = padding_type
+
+        merge_dim = downsample * dim
+        self.norm = get_norm_layer(norm_layer, in_channels=merge_dim)
+        self.reduction = nn.Linear(merge_dim, out_dim, bias=False)
+
+    def get_out_shape(self, data_shape: Tuple[int, int]) -> Tuple[int, int]:
+        """Compute output ``(T', C_out)`` given ``(T, C)``.
+
+        Args:
+            data_shape: ``(T, C_in)``.
+
+        Returns:
+            ``(T', out_dim)``.
+        """
+        T, _ = data_shape
+        pad_t = (self.downsample - T % self.downsample) % self.downsample
+        return ((T + pad_t) // self.downsample, self.out_dim)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Merge temporal patches.
+
+        Args:
+            x: ``(B, T, C)``
+
+        Returns:
+            ``(B, T', out_dim)``
+        """
+        B, T, C = x.shape
+        pad_t = (self.downsample - T % self.downsample) % self.downsample
+        if pad_t > 0:
+            x = _generalize_padding_1d(x, pad_t, self.padding_type)
+            T += pad_t
+
+        dt = self.downsample
+        # (B, T//dt, dt, C) → (B, T//dt, dt*C)
+        x = x.reshape(B, T // dt, dt, C).reshape(B, T // dt, dt * C)
+        x = self.norm(x)
+        x = self.reduction(x)
+        return x
+
+    def __repr__(self) -> str:
+        return (
+            f"{self.__class__.__name__}(dim={self.dim}, "
+            f"out_dim={self.out_dim}, downsample={self.downsample})"
+        )
+
+
+class Upsample1DLayer(nn.Module):
+    """Nearest-neighbour temporal upsample followed by Conv1D.
+
+    Args:
+        dim: Input channels.
+        out_dim: Output channels.
+        target_len: Target temporal length ``T_new``.
+        kernel_size: Conv1D kernel size.
+    """
+
+    def __init__(
+        self,
+        dim: int,
+        out_dim: int,
+        target_len: int,
+        kernel_size: int = 3,
+    ):
+        super().__init__()
+        self.target_len = target_len
+        self.out_dim = out_dim
+        pad = kernel_size // 2
+        self.up = nn.Upsample(size=target_len, mode="nearest")
+        self.conv = nn.Conv1d(dim, out_dim, kernel_size, padding=pad)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Upsample *x* temporally.
+
+        Args:
+            x: ``(B, T, C)``
+
+        Returns:
+            ``(B, T_new, out_dim)``
+        """
+        # (B, T, C) → (B, C, T) for Conv1d
+        x = x.permute(0, 2, 1)
+        x = self.up(x)
+        x = self.conv(x)
+        # (B, out_dim, T_new) → (B, T_new, out_dim)
+        return x.permute(0, 2, 1)
+
+    def __repr__(self) -> str:
+        return (
+            f"{self.__class__.__name__}(target_len={self.target_len}, "
+            f"out_dim={self.out_dim})"
+        )
+
+
+class InitialEncoder1D(nn.Module):
+    """Initial 1-D projection: ``[K x Conv1D] → PatchMerge1D``.
+
+    Maps from raw input channels to *out_dim* using 1-D convolutions
+    followed by :class:`PatchMerging1D`.
+
+    Args:
+        dim: Input channel dimension (``C_in``).
+        out_dim: Output channel dimension (``base_units``).
+        downsample_scale: Temporal down-sampling factor.
+        num_conv_layers: Number of Conv1D + GroupNorm + Act blocks.
+        activation: Activation function name.
+        padding_type: Padding type for the patch-merge layer.
+    """
+
+    def __init__(
+        self,
+        dim: int,
+        out_dim: int,
+        downsample_scale: int = 1,
+        num_conv_layers: int = 2,
+        activation: str = "leaky",
+        padding_type: str = "nearest",
+    ):
+        super().__init__()
+        self.num_conv_layers = num_conv_layers
+
+        conv_block: list[nn.Module] = []
+        for i in range(num_conv_layers):
+            c_in = dim if i == 0 else out_dim
+            conv_block.append(nn.Conv1d(c_in, out_dim, kernel_size=3, padding=1))
+            conv_block.append(nn.GroupNorm(max(1, out_dim // 4), out_dim))
+            conv_block.append(get_activation(activation))
+        self.conv_block = nn.Sequential(*conv_block)
+
+        self.patch_merge = PatchMerging1D(
+            dim=out_dim,
+            out_dim=out_dim,
+            downsample=downsample_scale,
+            padding_type=padding_type,
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Encode the input.
+
+        Args:
+            x: ``(B, T, C_in)``
+
+        Returns:
+            ``(B, T', out_dim)``
+        """
+        B, T, C = x.shape
+        if self.num_conv_layers > 0:
+            # (B, T, C) → (B, C, T) for Conv1d
+            x = x.permute(0, 2, 1)
+            x = self.conv_block(x)
+            # (B, out_dim, T) → (B, T, out_dim)
+            x = x.permute(0, 2, 1)
+        x = self.patch_merge(x)
+        return x
+
+
+class FinalDecoder1D(nn.Module):
+    """Final 1-D reconstruction: ``Upsample1D → [K x Conv1D]``.
+
+    Reverses the temporal down-sampling of :class:`InitialEncoder1D`.
+
+    Args:
+        target_len: Target temporal length ``T_out``.
+        dim: Channel dimension of the decoder features.
+        num_conv_layers: Number of Conv1D + GroupNorm + Act blocks.
+        activation: Activation function name.
+    """
+
+    def __init__(
+        self,
+        target_len: int,
+        dim: int,
+        num_conv_layers: int = 2,
+        activation: str = "leaky",
+    ):
+        super().__init__()
+        self.target_len = target_len
+        self.dim = dim
+        self.num_conv_layers = num_conv_layers
+
+        conv_block: list[nn.Module] = []
+        for _ in range(num_conv_layers):
+            conv_block.append(nn.Conv1d(dim, dim, kernel_size=3, padding=1))
+            conv_block.append(nn.GroupNorm(max(1, dim // 4), dim))
+            conv_block.append(get_activation(activation))
+        self.conv_block = nn.Sequential(*conv_block)
+
+        self.upsample = Upsample1DLayer(
+            dim=dim,
+            out_dim=dim,
+            target_len=target_len,
+            kernel_size=3,
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Decode features back to target temporal resolution.
+
+        Args:
+            x: ``(B, T, C)``
+
+        Returns:
+            ``(B, T_out, C)``
+        """
+        x = self.upsample(x)
+        if self.num_conv_layers > 0:
+            # (B, T, C) → (B, C, T)
+            x = x.permute(0, 2, 1)
+            x = self.conv_block(x)
+            # (B, C, T) → (B, T, C)
+            x = x.permute(0, 2, 1)
         return x

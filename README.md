@@ -1,2 +1,172 @@
 # S-TransformerTS
-Transformer library for time series forecasting
+
+Biblioteca de modelos Transformer para forecasting de series temporales.
+
+## Modelos implementados
+
+| Modelo | Tests | Estado |
+|--------|-------|--------|
+| Informer | 25/25 | ✅ OK |
+| Autoformer | 29/29 | ✅ OK |
+| FEDformer | 38/38 | ✅ OK |
+| Pyraformer | 48/48 | ✅ OK |
+| PatchTST | 45/45 | ✅ OK |
+| AirFormer | 70/70 | ✅ OK |
+| CARD | 52/52 | ✅ OK |
+| ContiFormer | 63/63 | ✅ OK |
+| Crossformer | 63/63 | ✅ OK |
+| FreTS | 47/47 | ✅ OK |
+| Earthformer | 100/100 | ✅ OK |
+
+**Total: 580 tests pasados.**
+
+## Formato de entrada/salida por modelo
+
+Todos los modelos siguen la interfaz `BaseTransformerModel` y se entrenan/evalúan con `train_step(batch, optimizer, loss_fn)` y `eval_step(batch, loss_fn)`.
+
+### Modelos Encoder-Decoder (Seq2Seq)
+
+Estos modelos reciben entrada del encoder y del decoder (con `label_len` como solapamiento):
+
+| Modelo | forward() | Batch (train/eval) |
+|--------|-----------|-------------------|
+| **Informer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
+| **Autoformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
+| **FEDformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
+| **Pyraformer** | `forward(x_enc, x_mark, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
+
+> **Nota:** Para estos modelos, `y_full` es la concatenación de `[label_len últimos pasos de x, zeros(pred_len)]` que se usa como entrada del decoder. `x_mark` e `y_mark` son timestamps/features temporales.
+
+### Modelos Encoder-Only
+
+Estos modelos solo necesitan la secuencia de entrada y producen directamente la predicción:
+
+| Modelo | forward() | Batch (train/eval) |
+|--------|-----------|-------------------|
+| **PatchTST** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
+| **AirFormer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
+| **CARD** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
+| **ContiFormer** | `forward(x_enc, t)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
+| **Crossformer** | `forward(x_enc)` | `{'x': [B, T, D], 'y': [B, pred_len, D]}` |
+| **FreTS** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
+| **Earthformer** | `forward(x)` | `{'x': ..., 'y': ...}` (ver notas) |
+
+## Peculiaridades y notas especiales por modelo
+
+### Informer
+- Soporta dos tipos de atención: **ProbSparse** (`attn_type="prob"`) y **Full** (`attn_type="full"`).
+- Requiere `label_len` para la entrada del decoder (parte de la secuencia de entrada que se solapa con la predicción).
+- Soporta distilación (`distil=True`) para reducir dimensiones progresivamente en el encoder.
+- Los time marks (`x_mark`, `y_mark`) se usan para embedding temporal (`timeF`, `fixed`, `learned`).
+
+### Autoformer
+- Implementa **Auto-Correlation** en lugar de attention estándar (descomposición de series en tendencia + estacionalidad).
+- Usa **Series Decomposition** con media móvil (`moving_avg`) en cada capa.
+- No usa positional encoding estándar; utiliza `DataEmbedding_wo_pos`.
+- Requiere `label_len` para el decoder.
+
+### FEDformer
+- Soporta dos variantes: **Fourier** (`version="Fourier"`) y **Wavelets** (`version="Wavelets"`).
+- Usa atención en el dominio de frecuencia (FEB/FEA para Fourier, WEB/WEA para Wavelets).
+- Incluye descomposición de series similar a Autoformer.
+- El parámetro `modes` controla cuántos modos de frecuencia se retienen (Fourier) y `L` controla la resolución Wavelet.
+- Requiere `label_len` para el decoder.
+
+### Pyraformer
+- Implementa **Pyramidal Attention** con estructura jerárquica multi-escala.
+- Parámetros clave: `window_size` (tamaño de ventana de atención piramidal) e `inner_size` (conexiones internas del grafo piramidal).
+- Requiere que `seq_len` sea compatible con la estructura piramidal (divisible por productos de `window_size`).
+- Requiere `label_len` para el decoder.
+
+### PatchTST
+- Divide la serie temporal en **patches** (parche de longitud `patch_len` con stride configurable).
+- Soporta **RevIN** (Reversible Instance Normalization, `revin=True`) para normalización adaptativa.
+- Soporta **descomposición de series** (`decomposition=True`) con kernel configurable.
+- Es **channel-independent**: procesa cada variable de forma independiente y las agrupa al final.
+- No requiere time marks ni decoder input.
+
+### AirFormer
+- Diseñado para datos **espacio-temporales** (e.g., calidad del aire).
+- Usa **Causal Temporal MSA** + **Spatial MSA** en dual-path.
+- La entrada es `[B, T, N]` donde N son sensores/nodos espaciales.
+- No requiere time marks.
+
+### CARD
+- Usa **patch embedding** con doble camino de atención (channel-wise y token-wise).
+- Aplica **Instance Normalization** opcionalmente (`use_statistic=True`).
+- Parámetros clave: `patch_len`, `stride`, `dp_rank` (rango del dual-path), `merge_size`, `alpha`.
+- La entrada es `[B, T, N]`.
+
+### ContiFormer
+- Integra **Neural ODE** con atención continua en el tiempo.
+- Requiere un tensor de **timestamps** `t` de shape `[B, T]` como segundo argumento de `forward()`.
+- Soporta distintos solvers ODE: `rk4`, `euler`, `midpoint` (configurado via `method_ode`).
+- Más costoso computacionalmente que otros modelos por la integración ODE.
+- Necesita la dependencia `torchdiffeq` o el solver ODE integrado.
+
+### Crossformer
+- Usa **DSW (Dimension-Segment-Wise) embedding** que segmenta cada variable en ventanas.
+- Implementa **Two-Stage Attention**: primero cross-dimension, luego cross-time.
+- Arquitectura jerárquica encoder-decoder con downsampling.
+- La entrada es `[B, T, D]` donde D son las dimensiones/variables.
+- El `seg_len` (segment length) debe dividir adecuadamente la secuencia.
+
+### FreTS
+- Opera enteramente en el **dominio de frecuencia** usando FFT.
+- Usa MLPs en lugar de attention (Frequency MLP Channel + Frequency MLP Temporal).
+- Más ligero computacionalmente que los modelos basados en attention.
+- La entrada es `[B, T, N]` y la salida `[B, pred_len, N]`.
+- No requiere positional encoding ni time marks.
+
+### Earthformer
+- Soporta **dos modos de operación**:
+  - **1D** (`data_mode="1d"`): series temporales estándar `[B, T, C]` → `[B, pred_len, C]` con **Window Attention**.
+  - **3D** (`data_mode="3d"`): datos espacio-temporales `[B, T, H, W, C]` → `[B, pred_len, H, W, C]` con **Cuboid Attention**.
+  - **Auto** (`data_mode="auto"`): elige automáticamente según `input_height` e `input_width` (si ambos son 1 → 1D, si no → 3D).
+- En modo 3D: parámetros clave `cuboid_size`, `cross_cuboid_size`, `downsample_scale_3d`, `input_height`, `input_width`.
+- En modo 1D: parámetros clave `window_size`, `downsample_scale_1d`.
+- Usa `InitialEncoder` (conv) → `Encoder` → `Decoder` → `FinalDecoder` (conv) con proyección temporal final.
+
+## Instalación
+
+```bash
+# Clonar repositorio
+git clone https://github.com/ari-dasci/S-TransformerTS.git
+cd S-TransformerTS
+
+# Crear entorno conda
+conda create -n S-TransformerTS python=3.11
+conda activate S-TransformerTS
+
+# Instalar dependencias
+pip install -r requirements.txt
+```
+
+## Tests
+
+```bash
+# Ejecutar todos los tests
+python -m pytest tests/ -v
+
+# Ejecutar tests de un modelo específico
+python -m pytest tests/test_informer.py -v
+```
+
+## Ejemplo rápido
+
+```python
+from src.models.informer import Informer, InformerConfig
+
+config = InformerConfig(
+    seq_len=96,
+    label_len=48,
+    pred_len=24,
+    enc_in=7,
+    dec_in=7,
+    c_out=7,
+)
+model = Informer(config)
+print(model)
+```
+
+Ver la carpeta `examples/` para notebooks con ejemplos detallados de cada modelo.
