@@ -10,6 +10,8 @@ from src.models.contiformer import ContiFormer, ContiFormerConfig
 from src.models.crossformer import Crossformer, CrossformerConfig
 from src.models.earthformer import Earthformer, EarthformerConfig
 from src.models.etsformer import ETSformer, ETSformerConfig
+from src.models.itransformer import iTransformer, iTransformerConfig
+from src.models.multipatchformer import MultiPatchFormer, MultiPatchFormerConfig
 
 __all__ = [
     "Informer", "InformerConfig",
@@ -22,4 +24,6 @@ __all__ = [
     "Crossformer", "CrossformerConfig",
     "Earthformer", "EarthformerConfig",
     "ETSformer", "ETSformerConfig",
+    "iTransformer", "iTransformerConfig",
+    "MultiPatchFormer", "MultiPatchFormerConfig",
 ]

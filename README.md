@@ -18,8 +18,10 @@ Biblioteca de modelos Transformer para forecasting de series temporales.
 | FreTS | 47/47 | ✅ OK |
 | Earthformer | 100/100 | ✅ OK |
 | ETSformer | 70/70 | ✅ OK |
+| iTransformer | 60/60 | ✅ OK |
+| MultiPatchFormer | 61/61 | ✅ OK |
 
-**Total: 650 tests pasados.**
+**Total: 771 tests pasados.**
 
 ## Formato de entrada/salida por modelo
 
@@ -52,6 +54,8 @@ Estos modelos solo necesitan la secuencia de entrada y producen directamente la 
 | **FreTS** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
 | **Earthformer** | `forward(x)` | `{'x': ..., 'y': ...}` (ver notas) |
 | **ETSformer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
+| **iTransformer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
+| **MultiPatchFormer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 
 ## Peculiaridades y notas especiales por modelo
 
@@ -138,6 +142,25 @@ Estos modelos solo necesitan la secuencia de entrada y producen directamente la 
 - Incluye **data augmentation** durante entrenamiento (jitter/scale/shift controlado por `std`).
 - La activación por defecto del feedforward es `sigmoid` (en lugar del habitual `relu`/`gelu`).
 - Dependencias: `einops`, `scipy` (para `next_fast_len` en FFT).
+
+### iTransformer
+- **Invierte el Transformer**: trata cada **variada (canal)** como un token en lugar de cada paso temporal.
+- La self-attention captura **correlaciones multivariadas** (cross-variate) mientras que la FFN aprende representaciones no lineales por variada.
+- Usa **Instance Normalization** interna (`use_norm=True`): resta media y divide por std antes del encoder, revierte después de la proyección.
+- **No requiere decoder input, time marks ni positional encoding**: es un modelo encoder-only puro.
+- Embedding invertido: `Linear(seq_len, d_model)` mapea la ventana de lookback completa de cada variada a un token.
+- Proyección final: `Linear(d_model, pred_len)` genera la predicción directamente por variada.
+- Ligero y eficiente: la complejidad de atención es `O(N²)` donde N = número de variadas (típicamente pequeño).
+
+### MultiPatchFormer
+- Usa **4 embeddings de parche a distintas escalas** (`patch_sizes=(8, 16, 24, 32)`) para capturar patrones a múltiples resoluciones temporales.
+- **Temporal encoder** (channel-independent): cada canal se procesa de forma aislada con self-attention causal sobre los patch tokens.
+- **Channel encoder** (channel-wise): una capa de atención donde K y V provienen de una transformación Conv1d de x, capturando interacciones cross-channel.
+- **Decoder semi-autoregresivo** (`n_sar_steps=8`): 8 proyecciones lineales secuenciales donde cada paso condiciona su salida en todas las predicciones anteriores.
+- **Instance Normalization** interna (siempre activa): resta media y divide por std; revierte tras la predicción.
+- **No requiere decoder input ni time marks**: modelo encoder-only.
+- Restricción: `pred_len` debe ser >= `n_sar_steps` (por defecto 8). `d_model` debe ser divisible por el número de escalas (4).
+- `seq_len` debe ser >= `max(patch_sizes)` (por defecto 32).
 
 ## Instalación
 
