@@ -23,8 +23,9 @@ Biblioteca de modelos Transformer para forecasting de series temporales.
 | Non-stationary Transformer | 53/53 | ✅ OK |
 | Pathformer | 48/48 | ✅ OK |
 | Reformer | 58/58 | ✅ OK |
+| Scaleformer | 67/67 | ✅ OK |
 
-**Total: 930 tests pasados.**
+**Total: 997 tests pasados.**
 
 ## Formato de entrada/salida por modelo
 
@@ -41,6 +42,7 @@ Estos modelos reciben entrada del encoder y del decoder (con `label_len` como so
 | **FEDformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 | **Pyraformer** | `forward(x_enc, x_mark, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 | **Non-stationary Transformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
+| **Scaleformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 
 > **Nota:** Para estos modelos, `y_full` es la concatenación de `[label_len últimos pasos de x, zeros(pred_len)]` que se usa como entrada del decoder. `x_mark` e `y_mark` son timestamps/features temporales.
 
@@ -206,6 +208,20 @@ Estos modelos solo necesitan la secuencia de entrada y producen directamente la 
 - Soporta `attention_type='full'` como alternativa O(L²) usando `F.scaled_dot_product_attention`.
 - **Gradient Checkpointing** opcional (`use_gradient_checkpointing=True`).
 - **No requiere decoder input ni time marks**: modelo encoder-only.
+
+### Scaleformer
+- Framework **multi-escala iterativo** que refina la predicción desde la resolución más gruesa a la más fina con **pesos compartidos** del encoder-decoder.
+- **Multi-scale loop**: la entrada se procesa a múltiples escalas (ej. `scales=[8, 4, 2, 1]`). En cada escala, la salida del decoder de la escala anterior se interpola y usa como inicialización.
+- **Cross-scale normalization**: resta la media (y opcionalmente divide por std `use_stdev_norm=True`) de la concatenación encoder+forecast antes del embedding; revierte tras el decoder.
+- **Scale-aware embeddings**:
+  - **Positional**: tabla sinusoidal stride-ada por la escala actual para coherencia posicional multi-resolución.
+  - **Temporal**: feature adicional `1/scale - 0.5` concatenada a los time features para identificar la escala.
+  - **Decoder indicator**: canal extra (0 = label, 0.5/1.0 = forecast) que distingue tokens conocidos vs. predichos.
+- **Downsampling**: `avg_pool1d` con kernel/stride = scale. **Upsampling**: `F.interpolate(mode='linear')` con factor dinámico entre escalas consecutivas.
+- **Restricción multi-escala**: `enc_in == dec_in == c_out` cuando `len(scales) > 1` (el output de un scale alimenta la entrada del siguiente).
+- `seq_len`, `pred_len` y `label_len` deben ser divisibles por la escala más gruesa.
+- `return_all_scales=True` en `forward()` devuelve las predicciones a cada escala (útil para multi-scale loss).
+- Requiere `label_len`, `x_mark`, `y_mark` (time features) al igual que Informer/Autoformer.
 
 ## Instalación
 

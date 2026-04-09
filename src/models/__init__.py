@@ -15,6 +15,7 @@ from src.models.multipatchformer import MultiPatchFormer, MultiPatchFormerConfig
 from src.models.nonstationary_transformer import NonstationaryTransformer, NonstationaryTransformerConfig
 from src.models.pathformer import Pathformer, PathformerConfig
 from src.models.reformer import Reformer, ReformerConfig
+from src.models.scaleformer import Scaleformer, ScaleformerConfig
 
 __all__ = [
     "Informer", "InformerConfig",
@@ -32,4 +33,5 @@ __all__ = [
     "NonstationaryTransformer", "NonstationaryTransformerConfig",
     "Pathformer", "PathformerConfig",
     "Reformer", "ReformerConfig",
+    "Scaleformer", "ScaleformerConfig",
 ]
