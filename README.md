@@ -24,8 +24,9 @@ Biblioteca de modelos Transformer para forecasting de series temporales.
 | Pathformer | 48/48 | ✅ OK |
 | Reformer | 58/58 | ✅ OK |
 | Scaleformer | 67/67 | ✅ OK |
+| Spacetimeformer | 89/89 | ✅ OK |
 
-**Total: 997 tests pasados.**
+**Total: 1086 tests pasados.**
 
 ## Formato de entrada/salida por modelo
 
@@ -43,6 +44,7 @@ Estos modelos reciben entrada del encoder y del decoder (con `label_len` como so
 | **Pyraformer** | `forward(x_enc, x_mark, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 | **Non-stationary Transformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 | **Scaleformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
+| **Spacetimeformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 
 > **Nota:** Para estos modelos, `y_full` es la concatenación de `[label_len últimos pasos de x, zeros(pred_len)]` que se usa como entrada del decoder. `x_mark` e `y_mark` son timestamps/features temporales.
 
@@ -222,6 +224,20 @@ Estos modelos solo necesitan la secuencia de entrada y producen directamente la 
 - `seq_len`, `pred_len` y `label_len` deben ser divisibles por la escala más gruesa.
 - `return_all_scales=True` en `forward()` devuelve las predicciones a cada escala (útil para multi-scale loss).
 - Requiere `label_len`, `x_mark`, `y_mark` (time features) al igual que Informer/Autoformer.
+
+### Spacetimeformer
+- [Paper](https://arxiv.org/abs/2109.12218) — *Long-Range Transformers for Dynamic Spatiotemporal Forecasting* (Grigsby et al., 2021).
+- Reformula el forecasting multivariado como una **secuencia espacio-temporal** donde cada token = valor de **una sola variable** en un timestep dado.
+- La secuencia se aplana de `(B, L, N)` a `(B, L×N, 1)`, permitiendo atención de complejidad `O((L×N)²)` que aprende dependencias espaciales y temporales conjuntamente.
+- **Embedding cuádruple**: Time2Vec (covariables temporales) + positional embedding + space embedding (identifica variable/canal) + given embedding (marca valores conocidos vs. desconocidos).
+- **Doble atención por capa**: cada encoder/decoder layer tiene **local attention** (per-variable, independiente) y **global attention** (sobre todos los tokens). Configurable individualmente: `global_self_attn`, `local_self_attn`, `global_cross_attn`, `local_cross_attn` — cada uno puede ser `"full"` o `"none"`.
+- **Time windowing**: `attn_time_windows > 1` particiona la secuencia en ventanas temporales para reducir el coste cuadrático. `use_shifted_time_windows=True` aplica offsets alternados (estilo SWIN) en capas impares.
+- **Modo temporal**: `embed_method="temporal"` desactiva el aplanamiento espacio-temporal y recupera un Transformer encoder-decoder estándar. Requiere `local_*_attn="none"`.
+- **Proyecciones de salida**: `forecaster` (predicción), `reconstructor` (reconstrucción del contexto, auxiliar), `classifier` (clasificación de la variable espacial, auxiliar con gradiente desacoplado).
+- Soporta **ablaciones**: `use_val=False`, `use_time=False`, `use_space=False`, `use_given=False` para desactivar componentes del embedding.
+- `d_qk` y `d_v` controlan las dimensiones de proyección Q/K y V por cabeza (separadas de `d_model`).
+- **Downsampling convolucional** opcional: `initial_downsample_convs` (en embedding) e `intermediate_downsample_convs` (entre encoder layers).
+- Requiere `label_len`, `x_mark`, `y_mark` (time features). Arquitectura encoder-decoder.
 
 ## Instalación
 

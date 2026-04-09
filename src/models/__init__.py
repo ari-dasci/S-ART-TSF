@@ -16,6 +16,7 @@ from src.models.nonstationary_transformer import NonstationaryTransformer, Nonst
 from src.models.pathformer import Pathformer, PathformerConfig
 from src.models.reformer import Reformer, ReformerConfig
 from src.models.scaleformer import Scaleformer, ScaleformerConfig
+from src.models.spacetimeformer import Spacetimeformer, SpacetimeformerConfig
 
 __all__ = [
     "Informer", "InformerConfig",
@@ -27,11 +28,12 @@ __all__ = [
     "ContiFormer", "ContiFormerConfig",
     "Crossformer", "CrossformerConfig",
     "Earthformer", "EarthformerConfig",
-    "ETSformer", "ETSformerConfig",
+    "ETSformer", "ETSFormerConfig",
     "iTransformer", "iTransformerConfig",
     "MultiPatchFormer", "MultiPatchFormerConfig",
     "NonstationaryTransformer", "NonstationaryTransformerConfig",
     "Pathformer", "PathformerConfig",
     "Reformer", "ReformerConfig",
     "Scaleformer", "ScaleformerConfig",
+    "Spacetimeformer", "SpacetimeformerConfig",
 ]
