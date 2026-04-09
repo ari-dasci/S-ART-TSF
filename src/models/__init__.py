@@ -12,6 +12,8 @@ from src.models.earthformer import Earthformer, EarthformerConfig
 from src.models.etsformer import ETSformer, ETSformerConfig
 from src.models.itransformer import iTransformer, iTransformerConfig
 from src.models.multipatchformer import MultiPatchFormer, MultiPatchFormerConfig
+from src.models.nonstationary_transformer import NonstationaryTransformer, NonstationaryTransformerConfig
+from src.models.pathformer import Pathformer, PathformerConfig
 
 __all__ = [
     "Informer", "InformerConfig",
@@ -26,4 +28,6 @@ __all__ = [
     "ETSformer", "ETSformerConfig",
     "iTransformer", "iTransformerConfig",
     "MultiPatchFormer", "MultiPatchFormerConfig",
+    "NonstationaryTransformer", "NonstationaryTransformerConfig",
+    "Pathformer", "PathformerConfig",
 ]

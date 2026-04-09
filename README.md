@@ -20,8 +20,10 @@ Biblioteca de modelos Transformer para forecasting de series temporales.
 | ETSformer | 70/70 | ✅ OK |
 | iTransformer | 60/60 | ✅ OK |
 | MultiPatchFormer | 61/61 | ✅ OK |
+| Non-stationary Transformer | 53/53 | ✅ OK |
+| Pathformer | 48/48 | ✅ OK |
 
-**Total: 771 tests pasados.**
+**Total: 872 tests pasados.**
 
 ## Formato de entrada/salida por modelo
 
@@ -37,6 +39,7 @@ Estos modelos reciben entrada del encoder y del decoder (con `label_len` como so
 | **Autoformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 | **FEDformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 | **Pyraformer** | `forward(x_enc, x_mark, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
+| **Non-stationary Transformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 
 > **Nota:** Para estos modelos, `y_full` es la concatenación de `[label_len últimos pasos de x, zeros(pred_len)]` que se usa como entrada del decoder. `x_mark` e `y_mark` son timestamps/features temporales.
 
@@ -56,6 +59,7 @@ Estos modelos solo necesitan la secuencia de entrada y producen directamente la 
 | **ETSformer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 | **iTransformer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
 | **MultiPatchFormer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
+| **Pathformer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
 
 ## Peculiaridades y notas especiales por modelo
 
@@ -152,6 +156,18 @@ Estos modelos solo necesitan la secuencia de entrada y producen directamente la 
 - Proyección final: `Linear(d_model, pred_len)` genera la predicción directamente por variada.
 - Ligero y eficiente: la complejidad de atención es `O(N²)` donde N = número de variadas (típicamente pequeño).
 
+### Non-stationary Transformer
+- Aborda el problema de **sobre-estacionarización**: normalizar la entrada mejora la convergencia pero pierde información no estacionaria.
+- Aprende factores de **de-estacionarización** con dos MLPs (Projectors):
+  - **τ (tau)**: escalar positivo que reescala las attention scores (`exp(MLP(x_raw, std))`).
+  - **δ (delta)**: vector de desplazamiento aditivo a las scores (`MLP(x_raw, mean)`).
+- **De-stationary Attention**: `scores = Q·K^T * τ + δ` antes del softmax, restaurando la información no estacionaria.
+- Implementado con `F.scaled_dot_product_attention` (SDPA/FlashAttention): absorbe τ en Q,K vía √τ y pasa δ·scale como `attn_mask`.
+- Arquitectura encoder-decoder estándar con el mecanismo DSAttention inyectado en todas las capas.
+- Requiere `label_len`, `x_mark`, `y_mark` (time features) al igual que Informer/Autoformer/FEDformer.
+- Parámetros del Projector: `p_hidden_dims=(256, 256)`, `p_hidden_layers=2`.
+- Clamping de τ (`clamp(-5, 5)` antes de `exp()`) para estabilidad numérica con valores extremos.
+
 ### MultiPatchFormer
 - Usa **4 embeddings de parche a distintas escalas** (`patch_sizes=(8, 16, 24, 32)`) para capturar patrones a múltiples resoluciones temporales.
 - **Temporal encoder** (channel-independent): cada canal se procesa de forma aislada con self-attention causal sobre los patch tokens.
@@ -161,6 +177,21 @@ Estos modelos solo necesitan la secuencia de entrada y producen directamente la 
 - **No requiere decoder input ni time marks**: modelo encoder-only.
 - Restricción: `pred_len` debe ser >= `n_sar_steps` (por defecto 8). `d_model` debe ser divisible por el número de escalas (4).
 - `seq_len` debe ser >= `max(patch_sizes)` (por defecto 32).
+
+### Pathformer
+- Implementa **Adaptive Multi-Scale (AMS)** layers basadas en **Mixture-of-Experts** (MoE) con routing sparse.
+- Cada capa AMS contiene múltiples expertos, cada uno un **TransformerLayer con un patch_size distinto**, capturando patrones a distintas escalas temporales.
+- **Multi-Scale Router**: descompone la entrada (Fourier top-k + multi-kernel MA) y usa **noisy top-K gating** para seleccionar los K mejores expertos por muestra.
+- **Dual attention por experto**:
+  - **Intra-Patch Attention**: dentro de cada parche, con **WeightGenerator** que produce pesos K/V específicos por canal (node-specific).
+  - **Inter-Patch Attention**: entre parches, multi-head estándar con positional encoding.
+- **RevIN** (`revin=True`): normalización de instancia reversible.
+- **Balance Loss**: pérdida auxiliar MoE (`balance_loss_coef=1e-2`) para uso uniforme de expertos. Se suma automáticamente en `train_step`.
+- `d_model=16` por defecto (muy pequeño comparado con otros modelos). `d_ff=64`.
+- **Restricción**: todos los `patch_size` en `patch_size_list` deben dividir `seq_len` exactamente. `d_model` debe ser par (n_heads=2 en intra-attention).
+- `patch_size_list` es una tupla de tuplas: cada sub-tupla define los patch sizes de los expertos en esa capa.
+- `k=2` selecciona los 2 mejores expertos por muestra (sparse MoE).
+- **No requiere decoder input ni time marks**: modelo encoder-only.
 
 ## Instalación
 
