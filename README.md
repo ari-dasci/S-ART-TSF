@@ -22,8 +22,9 @@ Biblioteca de modelos Transformer para forecasting de series temporales.
 | MultiPatchFormer | 61/61 | ✅ OK |
 | Non-stationary Transformer | 53/53 | ✅ OK |
 | Pathformer | 48/48 | ✅ OK |
+| Reformer | 58/58 | ✅ OK |
 
-**Total: 872 tests pasados.**
+**Total: 930 tests pasados.**
 
 ## Formato de entrada/salida por modelo
 
@@ -60,6 +61,7 @@ Estos modelos solo necesitan la secuencia de entrada y producen directamente la 
 | **iTransformer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
 | **MultiPatchFormer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 | **Pathformer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
+| **Reformer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 
 ## Peculiaridades y notas especiales por modelo
 
@@ -191,6 +193,18 @@ Estos modelos solo necesitan la secuencia de entrada y producen directamente la 
 - **Restricción**: todos los `patch_size` en `patch_size_list` deben dividir `seq_len` exactamente. `d_model` debe ser par (n_heads=2 en intra-attention).
 - `patch_size_list` es una tupla de tuplas: cada sub-tupla define los patch sizes de los expertos en esa capa.
 - `k=2` selecciona los 2 mejores expertos por muestra (sparse MoE).
+- **No requiere decoder input ni time marks**: modelo encoder-only.
+
+### Reformer
+- Implementa **LSH (Locality-Sensitive Hashing) Attention** que reduce la complejidad de O(L²) a O(L·log L).
+- **Shared Q/K**: queries y keys comparten la misma proyección. Las queries se normalizan (L2) para evitar trivial self-match.
+- **Random Rotation Hashing**: vectores de query se proyectan en hiperplanos aleatorios; `argmax([r, -r])` asigna bucket ID. Múltiples rondas de hashing (`n_hashes=4`) para robustez.
+- **Sorted Chunked Attention**: tras hacer hash, los tokens se ordenan por bucket y se atienden en chunks de tamaño fijo (`chunk_len=32`). `n_chunks_before/after` extiende el contexto de keys/values con chunks adyacentes.
+- **Multi-hash merging**: las salidas de cada ronda de hash se combinan ponderando por confianza (logsumexp weighting).
+- **Reversible Layers** (`use_reversible=True`): dos streams `(x1, x2)` se actualizan como: `y1 = x1 + Attn(LN(x2))`, `y2 = x2 + FF(LN(y1))`. Reduce almacenamiento de activaciones de O(N) a O(1).
+- **Chunked Feed-Forward** (`ff_chunk_size > 0`): procesa la FFN en chunks para reducir pico de VRAM.
+- Soporta `attention_type='full'` como alternativa O(L²) usando `F.scaled_dot_product_attention`.
+- **Gradient Checkpointing** opcional (`use_gradient_checkpointing=True`).
 - **No requiere decoder input ni time marks**: modelo encoder-only.
 
 ## Instalación
