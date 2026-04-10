@@ -25,8 +25,9 @@ Biblioteca de modelos Transformer para forecasting de series temporales.
 | Reformer | 58/58 | ✅ OK |
 | Scaleformer | 67/67 | ✅ OK |
 | Spacetimeformer | 89/89 | ✅ OK |
+| t-PatchGNN | 68/68 | ✅ OK |
 
-**Total: 1086 tests pasados.**
+**Total: 1154 tests pasados.**
 
 ## Formato de entrada/salida por modelo
 
@@ -66,6 +67,14 @@ Estos modelos solo necesitan la secuencia de entrada y producen directamente la 
 | **MultiPatchFormer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 | **Pathformer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
 | **Reformer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
+
+### Modelos para Series Temporales Irregulares
+
+Modelos que manejan observaciones no uniformes con timestamps y máscaras:
+
+| Modelo | forward() | Batch (train/eval) |
+|--------|-----------|-------------------|
+| **t-PatchGNN** | `forward(x, x_time, x_mask, pred_time)` | `{'x': [B, M, L, N], 'x_time': [B, M, L, N], 'x_mask': [B, M, L, N], 'pred_time': [B, pred_len], 'y': [B, pred_len, N]}` |
 
 ## Peculiaridades y notas especiales por modelo
 
@@ -238,6 +247,23 @@ Estos modelos solo necesitan la secuencia de entrada y producen directamente la 
 - `d_qk` y `d_v` controlan las dimensiones de proyección Q/K y V por cabeza (separadas de `d_model`).
 - **Downsampling convolucional** opcional: `initial_downsample_convs` (en embedding) e `intermediate_downsample_convs` (entre encoder layers).
 - Requiere `label_len`, `x_mark`, `y_mark` (time features). Arquitectura encoder-decoder.
+
+### t-PatchGNN
+- [Paper](https://openreview.net/pdf?id=UZlMXUGI6e) — *Irregular Multivariate Time Series Forecasting: A Transformable Patching Graph Neural Networks Approach* (Zhang et al., ICML 2024).
+- Diseñado para **series temporales irregulares**: observaciones con timestamps no uniformes y variables parcialmente observadas.
+- **Transformable patching**: divide cada serie univariada irregular en parches con **horizonte temporal unificado** pero distinto número de observaciones por parche.
+- **TTCN (Time-adaptive Temporal Convolution Network)**: red con filtros generados a partir de la entrada que agrega observaciones irregulares de cada parche a un vector de dimensión fija, respetando la máscara de observaciones.
+- **Learnable Time Encoding**: `scale(t) || sin(periodic(t))` — encoding temporal aprendible para timestamps no uniformes.
+- **Transformer temporal**: self-attention entre parches de cada variable (modela dependencias inter-parche).
+- **Time-adaptive Graph Structure Learning (GSL)**: aprende una **estructura de grafo variable en el tiempo** `(B, M, N, N)` mediante vectores de nodo estáticos + gating dinámico basado en los hidden states.
+- **GCN multi-hop**: difusión de grafos con la matriz de adyacencia adaptativa para modelar dependencias inter-variable espaciales.
+- **Arquitectura iterativa**: capas de Transformer + GCN se apilan con **conexiones residuales** (a partir de la 2ª capa).
+- **Agregación temporal**: `outlayer="Linear"` (flatten + projection) o `outlayer="CNN"` (Conv1d sobre parches).
+- **Decoder MLP**: la representación del encoder se repite para cada timestep de predicción, se concatena con el encoding temporal del timestep objetivo, y un MLP de 3 capas produce la predicción por variable.
+- **Entrada**: `x (B, M, L, N)` valores en parches, `x_time (B, M, L, N)` timestamps [0,1], `x_mask (B, M, L, N)` máscara binaria, `pred_time (B, pred_len)` timestamps de predicción.
+- **No requiere decoder input al estilo Seq2Seq**: modelo encoder-only con decoder MLP.
+- Soporta `c_out != enc_in` mediante una proyección lineal adicional.
+- Soporta **gradient checkpointing** para las capas Transformer (`use_gradient_checkpointing=True`).
 
 ## Instalación
 
