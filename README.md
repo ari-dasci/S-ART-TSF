@@ -29,8 +29,9 @@ Biblioteca de modelos Transformer para forecasting de series temporales.
 | TFT (Temporal Fusion Transformer) | 58/58 | ✅ OK |
 | TimeXer | 61/61 | ✅ OK |
 | Vanilla Transformer | 47/47 | ✅ OK |
+| Triformer | 45/45 | ✅ OK |
 
-**Total: 1320 tests pasados.**
+**Total: 1365 tests pasados.**
 
 ## Formato de entrada/salida por modelo
 
@@ -73,6 +74,7 @@ Estos modelos solo necesitan la secuencia de entrada y producen directamente la 
 | **Pathformer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
 | **Reformer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 | **TimeXer** | `forward(x_enc, x_mark_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, C], 'x_mark': [B, T, d_mark]}` |
+| **Triformer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
 
 ### Modelos para Series Temporales Irregulares
 
@@ -295,6 +297,19 @@ Modelos que manejan observaciones no uniformes con timestamps y máscaras:
 - **Instance Normalization** (RevIN-style): resta media y divide por std; revierte tras la predicción.
 - El encoder combina **self-attention** sobre patches endógenos (incluyendo global token) y **cross-attention** donde el global token consulta los tokens exógenos.
 - **No requiere decoder input**: modelo encoder-only. Los time marks (`x_mark`) se concatenan como tokens exógenos adicionales.
+- Usa `F.scaled_dot_product_attention`. Soporta **gradient checkpointing** (`use_gradient_checkpointing=True`).
+
+### Triformer
+- [Paper](https://arxiv.org/abs/2204.13767) — *Triformer: Triangular, Variable-Specific Attentions for Long Sequence Multivariate Time Series Forecasting* (Cirstea et al., IJCAI 2022).
+- **Complejidad lineal O(L)** mediante estructura **piramidal triangular multi-resolución**: cada capa divide la secuencia en parches y resume cada parche a un único token via atención temporal.
+- **Variable-specific weights** via `WeightGenerator` factorizado: genera matrices de proyección K/V distintas por variable (nodo) usando memoria aprendible de bajo rango `P · memory · Q`, evitando almacenar matrices de rango completo.
+- **Patch attention** con **gating carry-over**: la información fluye entre parches secuenciales mediante redes de gating `tanh(MLP₁(out)) * sigmoid(MLP₂(out))`.
+- **Skip connections** a cada nivel de resolución: cada capa contribuye directamente a la predicción final via proyecciones skip acumuladas.
+- `patch_sizes=(2, 4, 3)` define la estructura multi-resolución. Con `seq_len=96`: 96→48→12→4 tokens.
+- **Restricción**: `seq_len` debe ser divisible progresivamente por cada `patch_size` en cascada.
+- `hidden_size` debe ser divisible por `num_attention_heads`.
+- `factorized=True` activa los pesos variable-specific; `factorized=False` usa pesos compartidos.
+- **No requiere decoder input ni time marks**: modelo encoder-only.
 - Usa `F.scaled_dot_product_attention`. Soporta **gradient checkpointing** (`use_gradient_checkpointing=True`).
 
 ### Vanilla Transformer

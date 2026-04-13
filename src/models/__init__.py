@@ -21,6 +21,7 @@ from src.models.tft import TFT, TFTConfig
 from src.models.timexer import TimeXer, TimeXerConfig
 from src.models.tpatchgnn import tPatchGNN, tPatchGNNConfig
 from src.models.transformer import VanillaTransformer, TransformerConfig
+from src.models.triformer import Triformer, TriformerConfig
 
 __all__ = [
     "Informer", "InformerConfig",
@@ -44,4 +45,5 @@ __all__ = [
     "TFT", "TFTConfig",
     "TimeXer", "TimeXerConfig",
     "VanillaTransformer", "TransformerConfig",
+    "Triformer", "TriformerConfig",
 ]
