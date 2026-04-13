@@ -1,0 +1,49 @@
+"""Configuration for Vanilla Transformer model"""
+
+from dataclasses import dataclass
+from src.config.base_config import BaseConfig
+
+
+@dataclass
+class TransformerConfig(BaseConfig):
+    """
+    Configuration for the Vanilla Transformer model adapted for time series forecasting.
+
+    Paper: "Attention Is All You Need" (Vaswani et al., NeurIPS 2017)
+    Reference: https://arxiv.org/abs/1706.03762
+    """
+
+    # Sequence lengths
+    seq_len: int = 96
+    label_len: int = 48
+    pred_len: int = 24
+
+    # Input / output dimensions
+    enc_in: int = 7
+    dec_in: int = 7
+    c_out: int = 7
+
+    # Model dimensions (override BaseConfig defaults)
+    hidden_size: int = 512
+    num_attention_heads: int = 8
+    num_hidden_layers: int = 2        # encoder layers
+    num_decoder_layers: int = 1       # decoder layers
+    intermediate_size: int = 2048     # d_ff
+
+    # Dropout
+    hidden_dropout_prob: float = 0.1
+    attention_probs_dropout_prob: float = 0.1
+
+    # Activation
+    hidden_act: str = "relu"          # "relu" or "gelu"
+
+    # Time feature embedding
+    embed_type: str = "timeF"         # "timeF", "fixed", "learned"
+    freq: str = "h"                   # frequency for time features
+
+    # Gradient checkpointing
+    use_gradient_checkpointing: bool = False
+
+    def to_dict(self):
+        d = super().to_dict()
+        return d

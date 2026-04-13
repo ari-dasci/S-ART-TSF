@@ -28,8 +28,9 @@ Biblioteca de modelos Transformer para forecasting de series temporales.
 | t-PatchGNN | 68/68 | ✅ OK |
 | TFT (Temporal Fusion Transformer) | 58/58 | ✅ OK |
 | TimeXer | 61/61 | ✅ OK |
+| Vanilla Transformer | 47/47 | ✅ OK |
 
-**Total: 1273 tests pasados.**
+**Total: 1320 tests pasados.**
 
 ## Formato de entrada/salida por modelo
 
@@ -49,6 +50,7 @@ Estos modelos reciben entrada del encoder y del decoder (con `label_len` como so
 | **Scaleformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 | **Spacetimeformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 | **TFT** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec, static=...)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
+| **Vanilla Transformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 
 > **Nota:** Para estos modelos, `y_full` es la concatenación de `[label_len últimos pasos de x, zeros(pred_len)]` que se usa como entrada del decoder. `x_mark` e `y_mark` son timestamps/features temporales.
 
@@ -294,6 +296,18 @@ Modelos que manejan observaciones no uniformes con timestamps y máscaras:
 - El encoder combina **self-attention** sobre patches endógenos (incluyendo global token) y **cross-attention** donde el global token consulta los tokens exógenos.
 - **No requiere decoder input**: modelo encoder-only. Los time marks (`x_mark`) se concatenan como tokens exógenos adicionales.
 - Usa `F.scaled_dot_product_attention`. Soporta **gradient checkpointing** (`use_gradient_checkpointing=True`).
+
+### Vanilla Transformer
+- [Paper](https://arxiv.org/abs/1706.03762) — *Attention Is All You Need* (Vaswani et al., NeurIPS 2017).
+- Arquitectura **encoder-decoder** original adaptada para forecasting de series temporales.
+- **Full O(L²) self-attention** en el encoder (sin máscara causal) y **causal self-attention + cross-attention** en el decoder.
+- Feed-forward basado en **Conv1d** (kernel_size=1) con activación configurable (`relu`/`gelu`).
+- **DataEmbedding**: TokenEmbedding (Conv1d) + PositionalEmbedding (sinusoidal) + TemporalEmbedding (time features).
+- Soporta `embed_type`: `"timeF"` (linear sobre features continuas), `"fixed"` (sinusoidal fija), `"learned"` (aprendida).
+- `num_hidden_layers` controla las capas del encoder, `num_decoder_layers` las del decoder.
+- Requiere `label_len`, `x_mark`, `y_mark` (time features). Formato encoder-decoder estándar.
+- Usa `F.scaled_dot_product_attention` con `is_causal=True` en el decoder self-attention.
+- Soporta **gradient checkpointing** (`use_gradient_checkpointing=True`).
 
 ## Instalación
 
