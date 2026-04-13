@@ -15,7 +15,7 @@ Dadas las capacidades del framework y el hardware disponible, debes cumplir esta
 
 # Arquitectura y Estructura de Directorios
 El proyecto sigue una estructura modular estricta. Todo el código fuente debe integrarse respetando los siguientes dominios:
-* `src/models/`: Cada nuevo modelo debe ir en su propio subdirectorio (ej. `src/models/<nombre_del_modelo>/`). Divide el código en submódulos lógicos (`config.py`, `attention.py`, `blocks.py`, `model.py`). La configuración específica de cada modelo (`config.py`) vive dentro de su propio directorio para mantener alta cohesión.
+* `src/models/`: Cada nuevo modelo debe ir en su propio subdirectorio (ej. `src/models/<nombre_del_modelo>/`). Divide el código en submódulos lógicos (`config.py`, `attention.py`, `blocks.py`, `model.py`). La configuración específica de cada modelo (`config.py`) vive dentro de su propio directorio para mantener alta cohesión. Si el código que se implementa es un framework o un preprocesamiento de los datos, haz que el modelo transformer sea elegible mediante parámetros.
 * `src/config/`: Contiene la clase base de configuración (`base_config.py`) de la que heredan todas las configuraciones de modelos. No coloques aquí las configs específicas de cada modelo.
 * `src/interfaces/`: Define clases base, contratos o tipados (Type Hinting estricto para tensores) que el modelo utilizará.
 * `src/logging/`: Herramientas para registro de métricas y errores.
@@ -29,5 +29,5 @@ Ejecuta estrictamente estos pasos cuando recibas un nuevo modelo a implementar:
    - Inicialización según la configuración.
    - Pases hacia adelante (forward pass) sin errores.
    - Verificación estricta de las dimensiones (shapes) de los tensores de entrada/salida.
-4. **Ejemplos de Uso:** Crea un notebook en `examples/<nombre_del_modelo>_demo.ipynb`. Importa el modelo, muévelo a la GPU (si está disponible), crea tensores dummy y ejecuta un forward pass comentado.
+4. **Ejemplos de Uso:** Crea un notebook en `examples/<nombre_del_modelo>_demo.ipynb`. Importa el modelo, muévelo a la GPU (si está disponible), crea tensores dummy y ejecuta un forward pass comentado. Crea visualizaciones y obtén métricas básicas.
 5. **Documentación:** Actualiza `README.md`. Añade el nuevo modelo, enlace al paper, y un snippet de uso básico.

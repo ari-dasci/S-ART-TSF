@@ -17,6 +17,7 @@ from src.models.pathformer import Pathformer, PathformerConfig
 from src.models.reformer import Reformer, ReformerConfig
 from src.models.scaleformer import Scaleformer, ScaleformerConfig
 from src.models.spacetimeformer import Spacetimeformer, SpacetimeformerConfig
+from src.models.tft import TFT, TFTConfig
 from src.models.tpatchgnn import tPatchGNN, tPatchGNNConfig
 
 __all__ = [
@@ -38,4 +39,5 @@ __all__ = [
     "Scaleformer", "ScaleformerConfig",
     "Spacetimeformer", "SpacetimeformerConfig",
     "tPatchGNN", "tPatchGNNConfig",
+    "TFT", "TFTConfig",
 ]

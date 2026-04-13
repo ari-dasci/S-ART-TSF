@@ -26,8 +26,9 @@ Biblioteca de modelos Transformer para forecasting de series temporales.
 | Scaleformer | 67/67 | ✅ OK |
 | Spacetimeformer | 89/89 | ✅ OK |
 | t-PatchGNN | 68/68 | ✅ OK |
+| TFT (Temporal Fusion Transformer) | 58/58 | ✅ OK |
 
-**Total: 1154 tests pasados.**
+**Total: 1212 tests pasados.**
 
 ## Formato de entrada/salida por modelo
 
@@ -46,6 +47,7 @@ Estos modelos reciben entrada del encoder y del decoder (con `label_len` como so
 | **Non-stationary Transformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 | **Scaleformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 | **Spacetimeformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
+| **TFT** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec, static=...)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 
 > **Nota:** Para estos modelos, `y_full` es la concatenación de `[label_len últimos pasos de x, zeros(pred_len)]` que se usa como entrada del decoder. `x_mark` e `y_mark` son timestamps/features temporales.
 
@@ -264,6 +266,22 @@ Modelos que manejan observaciones no uniformes con timestamps y máscaras:
 - **No requiere decoder input al estilo Seq2Seq**: modelo encoder-only con decoder MLP.
 - Soporta `c_out != enc_in` mediante una proyección lineal adicional.
 - Soporta **gradient checkpointing** para las capas Transformer (`use_gradient_checkpointing=True`).
+
+### TFT (Temporal Fusion Transformer)
+- [Paper](https://arxiv.org/abs/1912.09363) — *Temporal Fusion Transformers for Interpretable Multi-horizon Time Series Forecasting* (Lim et al., 2021).
+- Combina forecasting de alta precisión con **interpretabilidad**: permite inspeccionar qué variables y qué pasos temporales son más relevantes.
+- **Gated Residual Network (GRN)**: bloque base que aplica `LayerNorm(skip + GLU(ELU(W₁x + W₂c)))` con proyección skip opcional.
+- **Gated Linear Unit (GLU)**: gating aprendido `σ(Wx) ⊙ (Wx)` que suprime componentes irrelevantes.
+- **Variable Selection Network (VSN)**: selecciona las variables más relevantes en cada timestep mediante softmax-weighted GRN por variable, con inyección opcional de contexto estático.
+- **Static Covariate Encoder**: produce 4 vectores de contexto a partir de variables estáticas (o parámetros aprendidos si `n_static=0`):
+  - `cs_vsn` → inyectado en las VSN temporales.
+  - `cs_enrich` → inyectado en el enrichment estático post-LSTM.
+  - `cs_h`, `cs_c` → inicialización de hidden/cell state del LSTM.
+- **LSTM Encoder-Decoder**: procesa la secuencia histórica (observada + conocida) y la futura (solo conocida), propagando estados ocultos.
+- **Interpretable Multi-Head Attention**: variante donde todas las cabezas comparten la misma proyección V y las salidas se **promedian** (no concatenan), facilitando la interpretabilidad. Usa `F.scaled_dot_product_attention(is_causal=True)`.
+- **Post-attention**: GRN + GateAddNorm con skip connections a las features temporales previas.
+- **Formato entrada**: encoder-decoder con `x_mark`/`y_mark` (time features). Acepta `static` opcional `(B, n_static)` para covariables estáticas.
+- Soporta **gradient checkpointing** (`use_gradient_checkpointing=True`).
 
 ## Instalación
 
