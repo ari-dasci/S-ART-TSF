@@ -27,8 +27,9 @@ Biblioteca de modelos Transformer para forecasting de series temporales.
 | Spacetimeformer | 89/89 | ✅ OK |
 | t-PatchGNN | 68/68 | ✅ OK |
 | TFT (Temporal Fusion Transformer) | 58/58 | ✅ OK |
+| TimeXer | 61/61 | ✅ OK |
 
-**Total: 1212 tests pasados.**
+**Total: 1273 tests pasados.**
 
 ## Formato de entrada/salida por modelo
 
@@ -69,6 +70,7 @@ Estos modelos solo necesitan la secuencia de entrada y producen directamente la 
 | **MultiPatchFormer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 | **Pathformer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
 | **Reformer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
+| **TimeXer** | `forward(x_enc, x_mark_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, C], 'x_mark': [B, T, d_mark]}` |
 
 ### Modelos para Series Temporales Irregulares
 
@@ -282,6 +284,16 @@ Modelos que manejan observaciones no uniformes con timestamps y máscaras:
 - **Post-attention**: GRN + GateAddNorm con skip connections a las features temporales previas.
 - **Formato entrada**: encoder-decoder con `x_mark`/`y_mark` (time features). Acepta `static` opcional `(B, n_static)` para covariables estáticas.
 - Soporta **gradient checkpointing** (`use_gradient_checkpointing=True`).
+
+### TimeXer
+- [Paper](https://arxiv.org/abs/2402.19072) — *TimeXer: Empowering Transformers for Time Series Forecasting with Exogenous Variables* (Wang et al., NeurIPS 2024).
+- Diseñado para **forecasting con variables exógenas**: divide variables endógenas en **patches** y trata cada variable exógena como un **token a nivel de variada** (embedding invertido).
+- **Global token** aprendible por variable endógena que actúa como puente entre la información endógena y exógena vía **cross-attention**.
+- **Dos modos**: `features="M"` (multivariada: todas las variables son endógenas y exógenas simultáneamente) y `features="MS"` (la última variable es el target endógeno; el resto son exógenas).
+- **Instance Normalization** (RevIN-style): resta media y divide por std; revierte tras la predicción.
+- El encoder combina **self-attention** sobre patches endógenos (incluyendo global token) y **cross-attention** donde el global token consulta los tokens exógenos.
+- **No requiere decoder input**: modelo encoder-only. Los time marks (`x_mark`) se concatenan como tokens exógenos adicionales.
+- Usa `F.scaled_dot_product_attention`. Soporta **gradient checkpointing** (`use_gradient_checkpointing=True`).
 
 ## Instalación
 
