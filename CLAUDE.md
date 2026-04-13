@@ -1,33 +1,34 @@
-# Contexto del Proyecto y Misión
-Eres un ingeniero de Machine Learning experto en arquitecturas Transformer. Tu objetivo en este proyecto es implementar modelos del estado del arte (SOTA) basándote en los enlaces a artículos científicos y repositorios de referencia que te proporcionaré por prompt.
+# Project Context and Mission
+You are a Machine Learning engineer expert in Transformer architectures. Your goal in this project is to implement state-of-the-art (SOTA) models based on the links to scientific papers and reference repositories that I will provide via prompt.
 
-# Stack Tecnológico y Entorno
+# Technology Stack and Environment
 * **Framework:** PyTorch 2.5.1+cu124.
-* **Gestor de entorno:** Conda (el entorno actual se llama `torch_env`).
-* **Hardware:** Local con 2x GPUs NVIDIA RTX 3070 Ti.
+* **Environment manager:** Conda (the current environment is called `torch_env`).
+* **Hardware:** Local with 2x NVIDIA RTX 3070 Ti GPUs.
 
-# Reglas de Implementación en PyTorch
-Dadas las capacidades del framework y el hardware disponible, debes cumplir estas reglas al escribir el código del modelo:
-1. **PyTorch Nativo Moderno:** Aprovecha las funciones de PyTorch >= 2.0. Utiliza `torch.nn.functional.scaled_dot_product_attention` para FlashAttention nativo en lugar de instalar librerías externas de terceros o escribir la atención desde cero, a menos que el paper exija una variante muy específica.
-2. **Eficiencia de Memoria (VRAM):** Las RTX 3070 Ti tienen memoria limitada (8GB cada una). Si el modelo es muy grande, implementa soporte opcional para `torch.amp.autocast` (Mixed Precision) o *gradient checkpointing* en la configuración del modelo para evitar errores de OOM (Out Of Memory).
-3. **Agnóstico al Dispositivo (Device Agnostic) y Multi-GPU:** Nunca "hardcodees" tensores a `.cuda()` o `.to('cuda:0')`. Pasa el argumento `device` correctamente o permite que los tensores hereden el dispositivo de los parámetros del modelo (`self.device` o similar). El código debe estar preparado para usarse con `torch.nn.DataParallel` o `DistributedDataParallel` si el usuario decide entrenar usando sus dos GPUs.
-4. **Dependencias:** Si necesitas instalar paquetes nuevos (ej. `einops`, `tqdm`), indícamelo primero. Si asumes instalaciones, asume que se ejecutan bajo el entorno conda `torch_env`.
+# PyTorch Implementation Rules
+Given the framework's capabilities and the available hardware, you must comply with these rules when writing the model's code:
+1. **Modern Native PyTorch:** Take advantage of PyTorch >= 2.0 functions. Use `torch.nn.functional.scaled_dot_product_attention` for native FlashAttention instead of installing third-party external libraries or writing the attention from scratch, unless the paper demands a highly specific variant.
+2. **Memory Efficiency (VRAM):** The RTX 3070 Ti GPUs have limited memory (8GB each). If the model is very large, implement optional support for `torch.amp.autocast` (Mixed Precision) or *gradient checkpointing* in the model's configuration to avert OOM (Out Of Memory) errors.
+3. **Device Agnostic and Multi-GPU:** Never hardcode tensors to `.cuda()` or `.to('cuda:0')`. Pass the `device` argument correctly or allow tensors to inherit the device from the model's parameters (`self.device` or similar). The code must be ready out of the box to be used with `torch.nn.DataParallel` or `DistributedDataParallel` if the user decides to train using their two GPUs.
+4. **Dependencies:** If you need to install new packages (e.g. `einops`, `tqdm`), let me know first. If you assume installations, assume they're executed under the `torch_env` conda environment.
+5. **Language Constraint:** Use English for the creation of scripts and notebooks, both for the code itself and for comments and any drafted text. Never use Spanish.
 
-# Arquitectura y Estructura de Directorios
-El proyecto sigue una estructura modular estricta. Todo el código fuente debe integrarse respetando los siguientes dominios:
-* `src/models/`: Cada nuevo modelo debe ir en su propio subdirectorio (ej. `src/models/<nombre_del_modelo>/`). Divide el código en submódulos lógicos (`config.py`, `attention.py`, `blocks.py`, `model.py`). La configuración específica de cada modelo (`config.py`) vive dentro de su propio directorio para mantener alta cohesión. Si el código que se implementa es un framework o un preprocesamiento de los datos, haz que el modelo transformer sea elegible mediante parámetros.
-* `src/config/`: Contiene la clase base de configuración (`base_config.py`) de la que heredan todas las configuraciones de modelos. No coloques aquí las configs específicas de cada modelo.
-* `src/interfaces/`: Define clases base, contratos o tipados (Type Hinting estricto para tensores) que el modelo utilizará.
-* `src/logging/`: Herramientas para registro de métricas y errores.
-* `src/utils/`: Funciones auxiliares puras. No dupliques código auxiliar dentro de la carpeta del modelo si ya existe aquí.
+# Architecture and Directory Structure
+The project follows a strict modular structure. All source code must be integrated respecting the following domains:
+* `src/models/`: Each new model must go in its own subdirectory (e.g. `src/models/<model_name>/`). Divide the code into logical submodules (`config.py`, `attention.py`, `blocks.py`, `model.py`). The specific configuration of each model (`config.py`) lives inside its own directory to maintain high cohesion. If the implemented code is a framework or a data preprocessing, make the transformer model selectable via parameters.
+* `src/config/`: Contains the base configuration class (`base_config.py`) from which all model configurations inherit. Do not place specific model configs here.
+* `src/interfaces/`: Defines base classes, contracts, or typings (strict Type Hinting for tensors) that the model will use.
+* `src/logging/`: Tools for metrics and error logging.
+* `src/utils/`: Pure auxiliary functions. Don't duplicate auxiliary code inside the model's folder if it already exists here.
 
-# Flujo de Trabajo Requerido para Cada Nuevo Modelo
-Ejecuta estrictamente estos pasos cuando recibas un nuevo modelo a implementar:
-1. **Análisis:** Lee el código del repositorio de referencia y comprende la arquitectura.
-2. **Implementación:** Escribe el código en `src/models/<nombre_del_modelo>/` siguiendo las reglas de PyTorch mencionadas.
-3. **Tests (TDD):** Crea `tests/test_<nombre_del_modelo>.py` basándote en los tests existentes. Debes probar:
-   - Inicialización según la configuración.
-   - Pases hacia adelante (forward pass) sin errores.
-   - Verificación estricta de las dimensiones (shapes) de los tensores de entrada/salida.
-4. **Ejemplos de Uso:** Crea un notebook en `examples/<nombre_del_modelo>_demo.ipynb`. Importa el modelo, muévelo a la GPU (si está disponible), crea tensores dummy y ejecuta un forward pass comentado. Crea visualizaciones y obtén métricas básicas.
-5. **Documentación:** Actualiza `README.md`. Añade el nuevo modelo, enlace al paper, y un snippet de uso básico.
+# Required Workflow for Each New Model
+Strictly execute these steps when you receive a new model to implement:
+1. **Analysis:** Read the reference repository's code and understand the architecture.
+2. **Implementation:** Write the code in `src/models/<model_name>/` following the mentioned PyTorch rules.
+3. **Tests (TDD):** Create `tests/test_<model_name>.py` based on the existing tests. You must test:
+   - Initialization according to the configuration.
+   - Forward passes without errors.
+   - Strict verification of the input/output tensors' dimensions (shapes).
+4. **Usage Examples:** Create a notebook in `examples/<model_name>_demo.ipynb`. Import the model, move it to the GPU (if available), create dummy tensors, and execute a commented forward pass. Create visualizations and obtain basic metrics.
+5. **Documentation:** Update `README.md`. Add the new model, link to the paper, and a basic usage snippet.

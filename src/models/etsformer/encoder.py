@@ -142,14 +142,14 @@ class FourierLayer(nn.Module):
 
         if t % 2 == 0:
             x_freq = x_freq[:, self.low_freq:-1]
-            f = fft.rfftfreq(t)[self.low_freq:-1]
+            f = fft.rfftfreq(t, device=x.device)[self.low_freq:-1]
         else:
             x_freq = x_freq[:, self.low_freq:]
-            f = fft.rfftfreq(t)[self.low_freq:]
+            f = fft.rfftfreq(t, device=x.device)[self.low_freq:]
 
         x_freq, index_tuple = self._topk_freq(x_freq)
         f = repeat(f, "f -> b f d", b=x_freq.size(0), d=x_freq.size(2))
-        f = rearrange(f[index_tuple], "b f d -> b f () d").to(x_freq.device)
+        f = rearrange(f[index_tuple], "b f d -> b f () d")
 
         return self._extrapolate(x_freq, f, t), None
 
