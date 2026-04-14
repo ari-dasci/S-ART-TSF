@@ -20,6 +20,7 @@ The project follows a strict modular structure. All source code must be integrat
 * `src/config/`: Contains the base configuration class (`base_config.py`) from which all model configurations inherit. Do not place specific model configs here.
 * `src/interfaces/`: Defines base classes, contracts, or typings (strict Type Hinting for tensors) that the model will use.
 * `src/logging/`: Tools for metrics and error logging.
+* `src/data/`: Contains reusable data utilities: datasets (`datasets.py`), scalers (`scalers.py`), RevIN normalization (`revin.py`), time features (`time_features.py`), metrics (`metrics.py`), masking helpers (`masking.py`), and imputation utilities (`imputation.py`). When implementing new models or creating example notebooks, always check and reuse these classes and functions instead of reimplementing equivalent logic.
 * `src/utils/`: Pure auxiliary functions. Don't duplicate auxiliary code inside the model's folder if it already exists here.
 
 # Required Workflow for Each New Model

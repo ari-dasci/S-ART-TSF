@@ -4,6 +4,8 @@ import math
 import torch
 import torch.nn as nn
 
+from src.data.time_features import FREQ_MAP
+
 
 class PositionalEmbedding(nn.Module):
     """Sinusoidal positional encoding."""
@@ -67,11 +69,9 @@ class TokenEmbedding(nn.Module):
 class TimeFeatureEmbedding(nn.Module):
     """Linear projection of continuous time features."""
 
-    freq_map = {"h": 4, "t": 5, "s": 6, "m": 1, "a": 1, "w": 2, "d": 3, "b": 3}
-
     def __init__(self, d_model: int, freq: str = "h") -> None:
         super().__init__()
-        d_inp = self.freq_map[freq]
+        d_inp = FREQ_MAP[freq]
         self.embed = nn.Linear(d_inp, d_model, bias=False)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:

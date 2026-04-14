@@ -210,13 +210,6 @@ __marimo__/
 # Local notes
 notas.txt
 
-
-# FreTS --> It is not a Transformer model, so we keep it separate from the rest of the codebase.
-# It is also not a library, so we don't need to worry about users needing to access it.
-src/models/frets/
-tests/test_frets.py
-examples/quickstart_frets.ipynb
-
 # Earthformer --> It is a Transformer model, but it is super specific to Earth data,
 # so we keep it separate from the rest of the codebase.
 # It is also not a library, so we don't need to worry about users needing to access it.

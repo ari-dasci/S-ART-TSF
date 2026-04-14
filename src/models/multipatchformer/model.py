@@ -27,6 +27,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 
+from src.data.revin import RevIN
 from src.interfaces.base_model import BaseTransformerModel
 from src.models.multipatchformer.config import MultiPatchFormerConfig
 from src.models.multipatchformer.embed import MultiScalePatchEmbedding
@@ -56,6 +57,9 @@ class MultiPatchFormer(BaseTransformerModel):
         self.pred_len = config.pred_len
         self.enc_in = config.enc_in
         self.d_model = config.d_model
+
+        # Instance normalization via RevIN
+        self.revin = RevIN(num_features=config.enc_in, affine=False)
 
         assert config.pred_len >= config.n_sar_steps, (
             f"pred_len ({config.pred_len}) must be >= "
@@ -167,12 +171,7 @@ class MultiPatchFormer(BaseTransformerModel):
         B, L, C = x_enc.shape
 
         # ---- Instance normalization ----
-        means = x_enc.mean(dim=1, keepdim=True).detach()
-        x_enc = x_enc - means
-        stdev = torch.sqrt(
-            torch.var(x_enc, dim=1, keepdim=True, unbiased=False) + 1e-5
-        )
-        x_enc = x_enc / stdev
+        x_enc = self.revin(x_enc, "norm")
 
         # ---- Multi-scale patch embedding ----
         # (B, L, C) → (B*C, P, D)
@@ -206,7 +205,7 @@ class MultiPatchFormer(BaseTransformerModel):
         dec_out = torch.cat(forecasts, dim=-1).permute(0, 2, 1)
 
         # ---- Instance de-normalization ----
-        dec_out = dec_out * stdev + means
+        dec_out = self.revin(dec_out, "denorm")
 
         return dec_out
 

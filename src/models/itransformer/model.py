@@ -26,6 +26,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 
+from src.data.revin import RevIN
 from src.interfaces.base_model import BaseTransformerModel
 from src.models.itransformer.config import iTransformerConfig
 from src.models.itransformer.embed import InvertedEmbedding
@@ -82,6 +83,10 @@ class iTransformer(BaseTransformerModel):
         # Projector: maps d_model → pred_len per variate
         self.projector = nn.Linear(config.d_model, config.pred_len, bias=True)
 
+        # Instance normalization via RevIN
+        if self.use_norm:
+            self.revin = RevIN(num_features=config.enc_in, affine=False)
+
     # ==================================================================
     # repr / validate
     # ==================================================================
@@ -135,12 +140,7 @@ class iTransformer(BaseTransformerModel):
 
         # --- Instance normalization ---
         if self.use_norm:
-            means = x_enc.mean(dim=1, keepdim=True).detach()
-            x_enc = x_enc - means
-            stdev = torch.sqrt(
-                torch.var(x_enc, dim=1, keepdim=True, unbiased=False) + 1e-5
-            )
-            x_enc = x_enc / stdev
+            x_enc = self.revin(x_enc, "norm")
 
         # --- Inverted embedding ---
         # (B, L, N) → (B, N, d_model)
@@ -157,8 +157,7 @@ class iTransformer(BaseTransformerModel):
 
         # --- Instance denormalization ---
         if self.use_norm:
-            dec_out = dec_out * stdev.repeat(1, self.pred_len, 1)
-            dec_out = dec_out + means.repeat(1, self.pred_len, 1)
+            dec_out = self.revin(dec_out, "denorm")
 
         if self.output_attention:
             return dec_out, attns

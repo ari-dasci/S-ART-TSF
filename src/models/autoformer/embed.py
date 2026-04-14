@@ -7,6 +7,8 @@ import numpy as np
 from typing import Optional
 import math
 
+from src.data.time_features import FREQ_MAP
+
 
 class PositionalEmbedding(nn.Module):
     """Standard positional embedding"""
@@ -144,8 +146,7 @@ class TimeFeatureEmbedding(nn.Module):
         """
         super(TimeFeatureEmbedding, self).__init__()
 
-        freq_map = {'h': 4, 't': 5, 's': 6, 'm': 1, 'a': 1, 'w': 2, 'd': 3, 'b': 3}
-        d_inp = freq_map[freq]
+        d_inp = FREQ_MAP[freq]
         self.embed = nn.Linear(d_inp, d_model, bias=False)
 
     def forward(self, x):

@@ -3,7 +3,6 @@
 from src.models.informer import Informer, InformerConfig
 from src.models.autoformer import Autoformer, AutoformerConfig
 from src.models.fedformer import FEDformer, FEDformerConfig
-from src.models.frets import FreTS, FreTSConfig
 from src.models.airformer import AirFormer, AirFormerConfig
 from src.models.card import CARD, CARDConfig
 from src.models.contiformer import ContiFormer, ContiFormerConfig
@@ -27,7 +26,6 @@ __all__ = [
     "Informer", "InformerConfig",
     "Autoformer", "AutoformerConfig",
     "FEDformer", "FEDformerConfig",
-    "FreTS", "FreTSConfig",
     "AirFormer", "AirFormerConfig",
     "CARD", "CARDConfig",
     "ContiFormer", "ContiFormerConfig",
