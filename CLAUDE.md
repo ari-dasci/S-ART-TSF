@@ -32,4 +32,4 @@ Strictly execute these steps when you receive a new model to implement:
    - Forward passes without errors.
    - Strict verification of the input/output tensors' dimensions (shapes).
 4. **Usage Examples:** Create a notebook in `examples/<model_name>_demo.ipynb`. Import the model, move it to the GPU (if available), create dummy tensors, and execute a commented forward pass. Create visualizations and obtain basic metrics.
-5. **Documentation:** Update `README.md`. Add the new model, link to the paper, and a basic usage snippet.
+5. **Documentation:** Update `README.md`. Add the new model, link to the paper, and a basic usage snippet. Keep all model listings and model-specific sections sorted in alphabetical order whenever a new model is added, and update the total number of implemented models.

@@ -6,31 +6,82 @@ A library of Transformer models for time series forecasting.
 
 | Model | Tests | Status |
 |-------|-------|--------|
-| Informer | 25/25 | ✅ OK |
 | Autoformer | 29/29 | ✅ OK |
-| FEDformer | 38/38 | ✅ OK |
-| Pyraformer | 48/48 | ✅ OK |
-| PatchTST | 45/45 | ✅ OK |
 | AirFormer | 70/70 | ✅ OK |
 | CARD | 52/52 | ✅ OK |
 | ContiFormer | 63/63 | ✅ OK |
 | Crossformer | 63/63 | ✅ OK |
 | Earthformer | 100/100 | ✅ OK |
 | ETSformer | 70/70 | ✅ OK |
+| FEDformer | 38/38 | ✅ OK |
+| Informer | 25/25 | ✅ OK |
 | iTransformer | 60/60 | ✅ OK |
 | MultiPatchFormer | 61/61 | ✅ OK |
 | Non-stationary Transformer | 53/53 | ✅ OK |
+| PatchTST | 45/45 | ✅ OK |
 | Pathformer | 48/48 | ✅ OK |
+| Pyraformer | 48/48 | ✅ OK |
 | Reformer | 58/58 | ✅ OK |
 | Scaleformer | 67/67 | ✅ OK |
 | Spacetimeformer | 89/89 | ✅ OK |
 | t-PatchGNN | 68/68 | ✅ OK |
 | TFT (Temporal Fusion Transformer) | 58/58 | ✅ OK |
 | TimeXer | 61/61 | ✅ OK |
-| Vanilla Transformer | 47/47 | ✅ OK |
 | Triformer | 45/45 | ✅ OK |
+| Vanilla Transformer | 47/47 | ✅ OK |
 
 **Total: 1318 tests passed.**
+
+**Total models implemented: 23.**
+
+## Quick Model Selection (Best-Case Scenarios)
+
+Use the table below to match your data type and forecasting goal to the right model. The **Data type** column indicates the kind of input each model is designed for; the **Best-case scenario** describes when it excels over alternatives.
+
+| Model | Data type | Best-case scenario |
+|-------|-----------|--------------------|
+| AirFormer | Spatio-temporal | Fixed sensor/station networks (air quality, traffic) with strong inter-node spatial correlations. |
+| Autoformer | Regular MTS | Long-horizon forecasting with pronounced seasonal cycles and trend; benefits from autocorrelation-based decomposition. |
+| CARD | Regular MTS | Multivariate series where both per-channel and cross-channel temporal dependencies need dual-path modeling simultaneously. |
+| ContiFormer | Irregular MTS | Scientific or clinical data with non-uniform observation times where a continuous-time ODE backbone is justified. |
+| Crossformer | Regular MTS | High-dimensional multivariate datasets where inter-variable dependencies are time-varying (DSW cross-dimension attention). |
+| Earthformer | Regular MTS / ST Grid | Gridded Earth-science forecasting `[B,T,H,W,C]` (precipitation, radar); also handles standard 1D series via window attention. |
+| ETSformer | Regular MTS | Forecasting requiring explicit ETS-style decomposition (level, growth, season) with built-in data augmentation. |
+| FEDformer | Regular MTS | Long periodic sequences where frequency-domain sparse attention reduces memory while preserving spectral structure. |
+| Informer | Regular MTS | Long-input encoder-decoder forecasting (seq_len ≥ 720) under moderate memory budget via ProbSparse attention. |
+| iTransformer | Regular MTS | Large number of highly correlated variables; inverted tokenization makes cross-variate attention O(N²) instead of O(L²). |
+| MultiPatchFormer | Regular MTS | Multi-scale multivariate patterns with semi-autoregressive decoding; suits mid-scale datasets without time marks. |
+| Non-stationary Transformer | Regular MTS | Financial, economic, or sensor data with distribution drift where standard normalisation destroys non-stationary structure. |
+| PatchTST | Regular MTS | Versatile long-horizon multivariate baseline; channel-independent patch tokenization with optional RevIN and decomposition. |
+| Pathformer | Regular MTS | Heterogeneous temporal scales with input-dependent regime changes; sparse MoE routing adapts patch resolution per sample. |
+| Pyraformer | Regular MTS | Very long context windows (> 720 timesteps) with hierarchical temporal structure; O(L log L) pyramidal attention. |
+| Reformer | Regular MTS | Long sequences under tight VRAM; LSH-based attention halves both memory and compute versus full attention. |
+| Scaleformer | Regular MTS | Coarse-to-fine iterative multi-scale refinement; useful when forecast quality benefits from shared multi-resolution passes. |
+| Spacetimeformer | Regular MTS | Joint space-time modeling where rich (variable × timestep) interactions are needed and quadratic cost is acceptable. |
+| t-PatchGNN | Irregular MTS | Multivariate irregular data with partial/asynchronous observations, structural missingness, or non-uniform sampling rates. |
+| TFT (Temporal Fusion Transformer) | Regular MTS | Business/demand forecasting with known future covariates (promotions, calendar) and need for variable importance scores. |
+| TimeXer | Regular MTS | Target series driven by exogenous covariates; endogenous patch tokens + exogenous variate tokens via dedicated cross-attention. |
+| Triformer | Regular MTS | Very long multivariate sequences under strict VRAM budgets; O(L) complexity with factorized variable-specific attention. |
+| Vanilla Transformer | Regular MTS | Clean encoder-decoder seq2seq baselines, ablation studies, or educational setups with full O(L²) attention and no inductive bias. |
+
+> **Data type legend:** *Regular MTS* — regularly sampled multivariate time series; *Irregular MTS* — non-uniform timestamps or partial observations; *Spatio-temporal* — graph/node-based spatial structure with temporal dynamics; *ST Grid* — 2-D spatial grids [H×W] with temporal dimension.
+
+### Suggested Model Batteries
+
+Select a battery matching your problem type. Models are listed from recommended starting point to exploratory alternatives.
+
+| Problem type | Recommended battery |
+|---|---|
+| **Long-horizon regular MTS (general)** | PatchTST → iTransformer → FEDformer |
+| **Non-stationary / distribution-shift data** | Non-stationary Transformer → Autoformer → Scaleformer |
+| **Exogenous / known-future covariates** | TimeXer → TFT → Informer |
+| **Interpretability required** | TFT → ETSformer → Autoformer |
+| **Irregularly sampled / missing data** | t-PatchGNN → ContiFormer |
+| **Spatio-temporal sensor networks** | AirFormer → Spacetimeformer → Triformer |
+| **Gridded Earth / weather data** | Earthformer → Spacetimeformer → FEDformer |
+| **Multi-scale / hierarchical patterns** | MultiPatchFormer → Pathformer → Scaleformer |
+| **Very long sequences / VRAM-constrained** | Reformer → Triformer → Pyraformer |
+| **Quick benchmarking / ablation baseline** | Vanilla Transformer → Informer → PatchTST |
 
 ## Input/Output Format by Model
 
@@ -42,11 +93,11 @@ These models receive encoder and decoder input (with `label_len` as overlap):
 
 | Model | forward() | Batch (train/eval) |
 |-------|-----------|-------------------|
-| **Informer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 | **Autoformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 | **FEDformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
-| **Pyraformer** | `forward(x_enc, x_mark, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
+| **Informer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 | **Non-stationary Transformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
+| **Pyraformer** | `forward(x_enc, x_mark, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 | **Scaleformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 | **Spacetimeformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
 | **TFT** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec, static=...)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
@@ -60,7 +111,6 @@ These models only need the input sequence and produce the forecast directly:
 
 | Model | forward() | Batch (train/eval) |
 |-------|-----------|-------------------|
-| **PatchTST** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 | **AirFormer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
 | **CARD** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
 | **ContiFormer** | `forward(x_enc, t)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
@@ -69,6 +119,7 @@ These models only need the input sequence and produce the forecast directly:
 | **ETSformer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 | **iTransformer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
 | **MultiPatchFormer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
+| **PatchTST** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 | **Pathformer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
 | **Reformer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 | **TimeXer** | `forward(x_enc, x_mark_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, C], 'x_mark': [B, T, d_mark]}` |
@@ -84,12 +135,12 @@ Models that handle non-uniform observations with timestamps and masks:
 
 ## Model-Specific Notes and Peculiarities
 
-### Informer
-- [Paper](https://ojs.aaai.org/index.php/AAAI/article/view/17325) — *Informer: Beyond efficient transformer for long sequence time-series forecasting* (Haoyi Zhou et al., 2021).
-- Supports two attention types: **ProbSparse** (`attn_type="prob"`) and **Full** (`attn_type="full"`).
-- Requires `label_len` for decoder input (part of the input sequence that overlaps with the forecast).
-- Supports distillation (`distil=True`) to progressively reduce dimensions in the encoder.
-- Time marks (`x_mark`, `y_mark`) are used for temporal embedding (`timeF`, `fixed`, `learned`).
+### AirFormer
+- [Paper](https://ojs.aaai.org/index.php/AAAI/article/view/26676) — *AirFormer: Predicting Nationwide Air Quality in China with Transformers* (Yuxuan Liang et al., 2023).
+- Designed for **spatio-temporal data** (e.g., air quality).
+- Uses **Causal Temporal MSA** + **Spatial MSA** in dual-path.
+- Input is `[B, T, N]` where N are sensors/spatial nodes.
+- Does not require time marks.
 
 ### Autoformer
 - [Paper](https://proceedings.neurips.cc/paper/2021/hash/bcc0d400288793e8bdcd7c19a8ac0c2b-Abstract.html) — *Autoformer: Decomposition Transformers with Auto-Correlation for Long-Term Series Forecasting* (Haixu Wu et al., 2021).
@@ -97,36 +148,6 @@ Models that handle non-uniform observations with timestamps and masks:
 - Uses **Series Decomposition** with moving average (`moving_avg`) at each layer.
 - Does not use standard positional encoding; uses `DataEmbedding_wo_pos`.
 - Requires `label_len` for the decoder.
-
-### FEDformer
-- [Paper](https://proceedings.mlr.press/v162/zhou22g.html) — *FEDformer: Frequency Enhanced Decomposed Transformer for Long-term Series Forecasting* (Tian Zhou et al., 2022).
-- Supports two variants: **Fourier** (`version="Fourier"`) and **Wavelets** (`version="Wavelets"`).
-- Uses frequency-domain attention (FEB/FEA for Fourier, WEB/WEA for Wavelets).
-- Includes series decomposition similar to Autoformer.
-- The `modes` parameter controls how many frequency modes are retained (Fourier) and `L` controls Wavelet resolution.
-- Requires `label_len` for the decoder.
-
-### Pyraformer
-- [Paper](https://iclr.cc/virtual/2022/poster/6827) — *Pyraformer: Low-Complexity Pyramidal Attention for Long-Range Time Series Modeling and Forecasting* (Shi Zhan Liu et al., 2022).
-- Implements **Pyramidal Attention** with multi-scale hierarchical structure.
-- Key parameters: `window_size` (pyramidal attention window size) and `inner_size` (pyramidal graph internal connections).
-- Requires `seq_len` to be compatible with pyramidal structure (divisible by `window_size` products).
-- Requires `label_len` for the decoder.
-
-### PatchTST
-- [Paper](https://arxiv.org/abs/2211.14730) — *A Time Series is Worth 64 Words: Long-term Forecasting with Transformers* (Yuqi Nie et al., 2022).
-- Divides time series into **patches** (length `patch_len` with configurable stride).
-- Supports **RevIN** (Reversible Instance Normalization, `revin=True`) for adaptive normalization.
-- Supports **series decomposition** (`decomposition=True`) with configurable kernel.
-- Is **channel-independent**: processes each variable independently and aggregates at the end.
-- Does not require time marks or decoder input.
-
-### AirFormer
-- [Paper](https://ojs.aaai.org/index.php/AAAI/article/view/26676) — *AirFormer: Predicting Nationwide Air Quality in China with Transformers* (Yuxuan Liang et al., 2023).
-- Designed for **spatio-temporal data** (e.g., air quality).
-- Uses **Causal Temporal MSA** + **Spatial MSA** in dual-path.
-- Input is `[B, T, N]` where N are sensors/spatial nodes.
-- Does not require time marks.
 
 ### CARD
 - [Paper](https://arxiv.org/abs/2305.12095) — *CARD: Channel Aligned Robust Blend Transformer for Time Series Forecasting* (Wang Xue et al., 2024).
@@ -172,6 +193,21 @@ Models that handle non-uniform observations with timestamps and masks:
 - Default feedforward activation is `sigmoid` (instead of usual `relu`/`gelu`).
 - Dependencies: `einops`, `scipy` (for `next_fast_len` in FFT).
 
+### FEDformer
+- [Paper](https://proceedings.mlr.press/v162/zhou22g.html) — *FEDformer: Frequency Enhanced Decomposed Transformer for Long-term Series Forecasting* (Tian Zhou et al., 2022).
+- Supports two variants: **Fourier** (`version="Fourier"`) and **Wavelets** (`version="Wavelets"`).
+- Uses frequency-domain attention (FEB/FEA for Fourier, WEB/WEA for Wavelets).
+- Includes series decomposition similar to Autoformer.
+- The `modes` parameter controls how many frequency modes are retained (Fourier) and `L` controls Wavelet resolution.
+- Requires `label_len` for the decoder.
+
+### Informer
+- [Paper](https://ojs.aaai.org/index.php/AAAI/article/view/17325) — *Informer: Beyond efficient transformer for long sequence time-series forecasting* (Haoyi Zhou et al., 2021).
+- Supports two attention types: **ProbSparse** (`attn_type="prob"`) and **Full** (`attn_type="full"`).
+- Requires `label_len` for decoder input (part of the input sequence that overlaps with the forecast).
+- Supports distillation (`distil=True`) to progressively reduce dimensions in the encoder.
+- Time marks (`x_mark`, `y_mark`) are used for temporal embedding (`timeF`, `fixed`, `learned`).
+
 ### iTransformer
 - [Paper](https://arxiv.org/abs/2310.06625) — *iTransformer: Inverted Transformers Are Effective for Time Series Forecasting* (Yong Liu et al., 2024).
 - **Inverts the Transformer**: treats each **variate (channel)** as a token instead of each time step.
@@ -181,6 +217,17 @@ Models that handle non-uniform observations with timestamps and masks:
 - Inverted embedding: `Linear(seq_len, d_model)` maps full lookback window of each variate to a token.
 - Final projection: `Linear(d_model, pred_len)` generates forecast directly per variate.
 - Lightweight and efficient: attention complexity is `O(N²)` where N = number of variates (typically small).
+
+### MultiPatchFormer
+- [Paper](https://www.nature.com/articles/s41598-024-82417-4) — *A multiscale model for multivariate time series forecasting* (Vahid Naghashi et al., 2025).
+- Uses **4 patch embeddings at different scales** (`patch_sizes=(8, 16, 24, 32)`) to capture patterns at multiple temporal resolutions.
+- **Temporal encoder** (channel-independent): each channel processed independently with causal self-attention over patch tokens.
+- **Channel encoder** (channel-wise): single attention layer where K and V come from Conv1d transformation of x, capturing cross-channel interactions.
+- **Semi-autoregressive decoder** (`n_sar_steps=8`): 8 sequential linear projections where each step conditions on all previous predictions.
+- **Instance Normalization** internal (always active): subtracts mean and divides by std; reverts after prediction.
+- **Does not require decoder input or time marks**: encoder-only model.
+- Constraint: `pred_len` must be >= `n_sar_steps` (default 8). `d_model` must be divisible by number of scales (4).
+- `seq_len` must be >= `max(patch_sizes)` (default 32).
 
 ### Non-stationary Transformer
 - [Paper](https://proceedings.neurips.cc/paper_files/paper/2022/hash/4054556fcaa934b0bf76da52cf4f92cb-Abstract-Conference.html) — *Non-stationary Transformers: Exploring the Stationarity in Time Series Forecasting* (Yong Liu et al., 2022).
@@ -195,16 +242,13 @@ Models that handle non-uniform observations with timestamps and masks:
 - Projector parameters: `p_hidden_dims=(256, 256)`, `p_hidden_layers=2`.
 - Clamping of τ (`clamp(-5, 5)` before `exp()`) for numerical stability with extreme values.
 
-### MultiPatchFormer
-- [Paper](https://www.nature.com/articles/s41598-024-82417-4) — *A multiscale model for multivariate time series forecasting* (Vahid Naghashi et al., 2025).
-- Uses **4 patch embeddings at different scales** (`patch_sizes=(8, 16, 24, 32)`) to capture patterns at multiple temporal resolutions.
-- **Temporal encoder** (channel-independent): each channel processed independently with causal self-attention over patch tokens.
-- **Channel encoder** (channel-wise): single attention layer where K and V come from Conv1d transformation of x, capturing cross-channel interactions.
-- **Semi-autoregressive decoder** (`n_sar_steps=8`): 8 sequential linear projections where each step conditions on all previous predictions.
-- **Instance Normalization** internal (always active): subtracts mean and divides by std; reverts after prediction.
-- **Does not require decoder input or time marks**: encoder-only model.
-- Constraint: `pred_len` must be >= `n_sar_steps` (default 8). `d_model` must be divisible by number of scales (4).
-- `seq_len` must be >= `max(patch_sizes)` (default 32).
+### PatchTST
+- [Paper](https://arxiv.org/abs/2211.14730) — *A Time Series is Worth 64 Words: Long-term Forecasting with Transformers* (Yuqi Nie et al., 2022).
+- Divides time series into **patches** (length `patch_len` with configurable stride).
+- Supports **RevIN** (Reversible Instance Normalization, `revin=True`) for adaptive normalization.
+- Supports **series decomposition** (`decomposition=True`) with configurable kernel.
+- Is **channel-independent**: processes each variable independently and aggregates at the end.
+- Does not require time marks or decoder input.
 
 ### Pathformer
 - [Paper](https://arxiv.org/abs/2402.05956) — *Pathformer: Multi-scale Transformers with Adaptive Pathways for Time Series Forecasting* (Peng Chen et al., 2024).
@@ -221,6 +265,13 @@ Models that handle non-uniform observations with timestamps and masks:
 - `patch_size_list` is tuple of tuples: each sub-tuple defines expert patch sizes in that layer.
 - `k=2` selects 2 best experts per sample (sparse MoE).
 - **Does not require decoder input or time marks**: encoder-only model.
+
+### Pyraformer
+- [Paper](https://iclr.cc/virtual/2022/poster/6827) — *Pyraformer: Low-Complexity Pyramidal Attention for Long-Range Time Series Modeling and Forecasting* (Shi Zhan Liu et al., 2022).
+- Implements **Pyramidal Attention** with multi-scale hierarchical structure.
+- Key parameters: `window_size` (pyramidal attention window size) and `inner_size` (pyramidal graph internal connections).
+- Requires `seq_len` to be compatible with pyramidal structure (divisible by `window_size` products).
+- Requires `label_len` for the decoder.
 
 ### Reformer
 - [Paper](https://arxiv.org/abs/2001.04451) — *Reformer: The Efficient Transformer* (Nikita Kitaev et al., 2020).

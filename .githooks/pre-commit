@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -u
+
+echo "[pre-commit] Running test gate (pytest)..."
+pytest -q
+status=$?
+
+if [ "$status" -eq 0 ]; then
+  echo "[pre-commit] Tests passed. Commit allowed."
+  exit 0
+fi
+
+echo "[pre-commit] Tests failed."
+
+# Interactive confirmation is only possible when a TTY is available.
+if [ -t 0 ] && [ -t 1 ]; then
+  printf "[pre-commit] Continue commit anyway? [y/N]: "
+  read -r answer
+  case "$answer" in
+    y|Y|yes|YES)
+      echo "[pre-commit] User confirmed. Commit allowed despite failing tests."
+      exit 0
+      ;;
+    *)
+      echo "[pre-commit] Commit aborted by user."
+      exit 1
+      ;;
+  esac
+fi
+
+echo "[pre-commit] No interactive terminal detected (for example, UI commit)."
+echo "[pre-commit] Commit blocked because tests failed and confirmation cannot be requested."
+echo "[pre-commit] Retry from terminal to get the confirmation prompt, or use --no-verify if you want to bypass hooks."
+exit 1
