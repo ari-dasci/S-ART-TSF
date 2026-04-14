@@ -2,7 +2,16 @@
 set -u
 
 echo "[pre-commit] Running test gate (pytest)..."
-pytest -q
+
+# Run pytest inside the project's conda environment so that the correct
+# PyTorch build (with bundled cuDNN) is used, regardless of the shell's
+# active environment when the hook is invoked (e.g. from a GUI git client).
+CONDA_BASE=$(conda info --base 2>/dev/null || echo "")
+if [ -n "$CONDA_BASE" ]; then
+    conda run -n torch_env pytest -q
+else
+    pytest -q
+fi
 status=$?
 
 if [ "$status" -eq 0 ]; then
