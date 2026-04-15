@@ -2,7 +2,35 @@
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from typing import Dict, Any, Optional
+
+
+class DropPath(nn.Module):
+    """Stochastic Depth regularization (drop entire residual paths).
+
+    During training each sample in the batch is independently dropped with
+    probability ``drop_prob``.  During evaluation the module is an identity.
+
+    Reference: Huang et al., *Deep Networks with Stochastic Depth*, ECCV 2016.
+    """
+
+    def __init__(self, drop_prob: float = 0.0) -> None:
+        super().__init__()
+        self.drop_prob = drop_prob
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if self.drop_prob == 0.0 or not self.training:
+            return x
+        keep_prob = 1.0 - self.drop_prob
+        # Shape: (B, 1, 1, ...) – broadcast across all dims except batch
+        shape = (x.shape[0],) + (1,) * (x.ndim - 1)
+        random_tensor = torch.rand(shape, dtype=x.dtype, device=x.device)
+        random_tensor = torch.floor(random_tensor + keep_prob)
+        return x / keep_prob * random_tensor
+
+    def extra_repr(self) -> str:
+        return f"drop_prob={self.drop_prob:.3f}"
 
 
 def count_parameters(model: nn.Module) -> int:
