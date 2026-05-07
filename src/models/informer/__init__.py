@@ -1,8 +1,8 @@
 """Informer model package"""
 
-from src.models.informer.config import InformerConfig
-from src.models.informer.model import Informer
-from src.models.informer.embed import (
+from .config import InformerConfig
+from .model import Informer
+from .embed import (
     DataEmbedding,
     TokenEmbedding,
     PositionalEmbedding,
@@ -10,18 +10,18 @@ from src.models.informer.embed import (
     TimeFeatureEmbedding,
     FixedEmbedding
 )
-from src.models.informer.attn import (
+from .attn import (
     FullAttention,
     ProbAttention,
     AttentionLayer
 )
-from src.models.informer.encoder import (
+from .encoder import (
     Encoder,
     EncoderLayer,
     EncoderStack,
     ConvLayer
 )
-from src.models.informer.decoder import Decoder, DecoderLayer
+from .decoder import Decoder, DecoderLayer
 
 __all__ = [
     "InformerConfig",

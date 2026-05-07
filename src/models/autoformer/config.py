@@ -2,11 +2,11 @@
 
 from dataclasses import dataclass
 from typing import Union
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
 @dataclass
-class AutoformerConfig(BaseConfig):
+class AutoformerConfig(ForecastBaseConfig):
     """
     Configuration for Autoformer model.
     

@@ -6,11 +6,11 @@ Paper: https://arxiv.org/abs/2405.16877
 GitHub: https://github.com/dongbeank/CATS
 """
 
-from src.models.cats.config import CATSConfig
-from src.models.cats.model import CATS
-from src.models.cats.attention import MultiheadCrossAttention
-from src.models.cats.modules import GEGLU, QueryAdaptiveMasking, DummyEmbedding, Projection
-from src.models.cats.decoder import DecoderLayer, Decoder
+from .config import CATSConfig
+from .model import CATS
+from .attention import MultiheadCrossAttention
+from .modules import GEGLU, QueryAdaptiveMasking, DummyEmbedding, Projection
+from .decoder import DecoderLayer, Decoder
 
 __all__ = [
     "CATS",

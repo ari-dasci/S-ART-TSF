@@ -34,11 +34,11 @@ Shared:
 * :func:`window_reorder`, :func:`window_reorder_reverse`
 """
 
-from src.models.earthformer.config import EarthformerConfig
-from src.models.earthformer.model import Earthformer
+from .config import EarthformerConfig
+from .model import Earthformer
 
 # 3D embed modules
-from src.models.earthformer.embed import (
+from .embed import (
     PosEmbed,
     PatchMerging3D,
     Upsample3DLayer,
@@ -47,7 +47,7 @@ from src.models.earthformer.embed import (
 )
 
 # 1D embed modules
-from src.models.earthformer.embed import (
+from .embed import (
     PosEmbed1D,
     PatchMerging1D,
     Upsample1DLayer,
@@ -56,7 +56,7 @@ from src.models.earthformer.embed import (
 )
 
 # 3D attention
-from src.models.earthformer.attention import (
+from .attention import (
     CuboidSelfAttentionLayer,
     CuboidCrossAttentionLayer,
     cuboid_reorder,
@@ -64,7 +64,7 @@ from src.models.earthformer.attention import (
 )
 
 # 1D attention
-from src.models.earthformer.attention import (
+from .attention import (
     WindowSelfAttentionLayer,
     WindowCrossAttentionLayer,
     window_reorder,
@@ -72,22 +72,22 @@ from src.models.earthformer.attention import (
 )
 
 # 3D encoder/decoder
-from src.models.earthformer.encoder import (
+from .encoder import (
     PositionwiseFFN,
     StackCuboidSelfAttentionBlock,
     CuboidTransformerEncoder,
 )
-from src.models.earthformer.decoder import (
+from .decoder import (
     StackCuboidCrossAttentionBlock,
     CuboidTransformerDecoder,
 )
 
 # 1D encoder/decoder
-from src.models.earthformer.encoder import (
+from .encoder import (
     StackWindowSelfAttentionBlock,
     WindowTransformerEncoder,
 )
-from src.models.earthformer.decoder import (
+from .decoder import (
     StackWindowCrossAttentionBlock,
     WindowTransformerDecoder,
 )

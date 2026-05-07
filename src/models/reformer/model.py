@@ -10,11 +10,11 @@ from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.reformer.config import ReformerConfig
-from src.models.reformer.embed import DataEmbedding
-from src.models.reformer.attention import LSHAttention, FullAttention
-from src.models.reformer.encoder import (
+from ...interfaces.base_model import BaseTransformerModel
+from .config import ReformerConfig
+from .embed import DataEmbedding
+from .attention import LSHAttention, FullAttention
+from .encoder import (
     ChunkedFeedForward,
     ReversibleBlock,
     StandardBlock,

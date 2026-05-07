@@ -3,11 +3,11 @@
 from dataclasses import dataclass, field
 from typing import Tuple
 
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
 @dataclass
-class PathformerConfig(BaseConfig):
+class PathformerConfig(ForecastBaseConfig):
     """
     Configuration for Pathformer: Multi-scale Transformers with
     Adaptive Pathways for Time Series Forecasting.

@@ -5,21 +5,21 @@ ICLR 2023: A Time Series is Worth 64 Words: Long-range Dependencies Discovery wi
 GitHub: https://github.com/yuqonie98/PatchTST
 """
 
-from src.models.patchtst.config import PatchTSTConfig
-from src.models.patchtst.model import PatchTST
-from src.models.patchtst.modules import (
+from .config import PatchTSTConfig
+from .model import PatchTST
+from .modules import (
     RevIN,
     PatchEmbedding,
     PositionalEmbedding,
     SeriesDecomposition,
     Transpose,
 )
-from src.models.patchtst.encoder import (
+from .encoder import (
     TransformerEncoder,
     TransformerEncoderLayer,
     FeedForwardNetwork,
 )
-from src.models.patchtst.decoder import (
+from .decoder import (
     PatchTSTDecoder,
     PredictionHead,
 )

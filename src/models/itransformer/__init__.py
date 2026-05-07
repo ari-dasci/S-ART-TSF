@@ -12,10 +12,10 @@ Exports:
 * :class:`EncoderLayer`, :class:`Encoder` — encoder components.
 """
 
-from src.models.itransformer.config import iTransformerConfig
-from src.models.itransformer.model import iTransformer
-from src.models.itransformer.embed import InvertedEmbedding
-from src.models.itransformer.encoder import (
+from .config import iTransformerConfig
+from .model import iTransformer
+from .embed import InvertedEmbedding
+from .encoder import (
     MultiHeadAttention,
     FeedForward,
     EncoderLayer,

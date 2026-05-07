@@ -11,10 +11,10 @@ Paper: "Earthformer: Exploring Space-Time Transformers for Earth System
 
 from typing import Any, Dict, List, Tuple, Union
 
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
-class EarthformerConfig(BaseConfig):
+class EarthformerConfig(ForecastBaseConfig):
     """
     Configuration class for Earthformer.
 

@@ -14,10 +14,10 @@ Paper: "CARD: Channel Aligned Robust Blend Transformer for Time Series Forecasti
 
 from typing import Dict, Any
 
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
-class CARDConfig(BaseConfig):
+class CARDConfig(ForecastBaseConfig):
     """
     Configuration class for CARD.
 

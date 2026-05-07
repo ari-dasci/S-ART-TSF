@@ -1,6 +1,6 @@
 """TimeXer model."""
 
-from src.models.timexer.config import TimeXerConfig
-from src.models.timexer.model import TimeXer
+from .config import TimeXerConfig
+from .model import TimeXer
 
 __all__ = ["TimeXer", "TimeXerConfig"]

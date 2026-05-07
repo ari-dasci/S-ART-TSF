@@ -9,7 +9,7 @@ from typing import List, Optional
 import torch
 import torch.nn as nn
 
-from src.models.scaleformer.attention import MultiHeadAttention
+from .attention import MultiHeadAttention
 
 
 class DecoderLayer(nn.Module):

@@ -5,11 +5,11 @@ from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.cats.config import CATSConfig
-from src.models.cats.modules import DummyEmbedding, Projection
-from src.models.cats.decoder import Decoder
-from src.data.revin import RevIN
+from ...interfaces.base_model import BaseTransformerModel
+from .config import CATSConfig
+from .modules import DummyEmbedding, Projection
+from .decoder import Decoder
+from ...data.revin import RevIN
 
 
 class CATS(BaseTransformerModel):

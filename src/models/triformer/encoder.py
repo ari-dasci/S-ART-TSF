@@ -9,7 +9,7 @@ concatenates the results to produce ``(B, cuts, N, C)``.
 import torch
 import torch.nn as nn
 
-from src.models.triformer.attention import (
+from .attention import (
     TemporalAttention,
     WeightGenerator,
 )

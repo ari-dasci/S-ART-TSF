@@ -4,16 +4,16 @@ from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.informer.config import InformerConfig
-from src.models.informer.embed import DataEmbedding
-from src.models.informer.attn import (
+from ...interfaces.base_model import BaseTransformerModel
+from .config import InformerConfig
+from .embed import DataEmbedding
+from .attn import (
     FullAttention, ProbAttention, AttentionLayer
 )
-from src.models.informer.encoder import (
+from .encoder import (
     Encoder, EncoderLayer, ConvLayer, EncoderStack
 )
-from src.models.informer.decoder import Decoder, DecoderLayer
+from .decoder import Decoder, DecoderLayer
 
 
 class Informer(BaseTransformerModel):

@@ -10,10 +10,10 @@ Paper: Pyraformer: Low-Complexity Pyramidal Attention for Long-Range Time Series
 from typing import Any, List, Optional, Tuple
 import torch
 import torch.nn as nn
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.pyraformer.config import PyraformerConfig
-from src.models.pyraformer.embed import DataEmbedding, CustomEmbedding, PositionalEmbedding
-from src.models.pyraformer.encoder import (
+from ...interfaces.base_model import BaseTransformerModel
+from .config import PyraformerConfig
+from .embed import DataEmbedding, CustomEmbedding, PositionalEmbedding
+from .encoder import (
     EncoderLayer, DecoderLayer, Bottleneck_Construct,
     get_mask, refer_points, PyramidalAttention
 )

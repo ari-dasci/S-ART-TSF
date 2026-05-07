@@ -7,7 +7,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from src.utils.masking import TriangularCausalMask
+from ...utils.masking import TriangularCausalMask
 
 
 # ------------------------------------------------------------------ #
@@ -280,7 +280,7 @@ class DecouplingLearningToRotateAttentionLayer(nn.Module):
             attention_dropout, output_attention,
         )
 
-        from src.models.quatformer.blocks import TrendNorm
+        from .blocks import TrendNorm
         self.norm = TrendNorm(d_model, inducing_size, kernel_size=25)
 
         self.attn_layer_1 = LearningToRotateAttentionLayer(

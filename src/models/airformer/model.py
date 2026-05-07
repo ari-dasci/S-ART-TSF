@@ -34,10 +34,10 @@ import torch.nn as nn
 import torch.nn.functional as F
 from typing import Any, Dict, List, Tuple
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.airformer.config import AirFormerConfig
-from src.models.airformer.embed import TokenEmbedding
-from src.models.airformer.encoder import AirFormerBlock, StochasticModel
+from ...interfaces.base_model import BaseTransformerModel
+from .config import AirFormerConfig
+from .embed import TokenEmbedding
+from .encoder import AirFormerBlock, StochasticModel
 
 
 class AirFormer(BaseTransformerModel):

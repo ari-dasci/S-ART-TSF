@@ -7,11 +7,11 @@ with support for both Fourier and Wavelets attention mechanisms.
 
 from dataclasses import dataclass, field
 from typing import List, Optional
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
 @dataclass
-class FEDformerConfig(BaseConfig):
+class FEDformerConfig(ForecastBaseConfig):
     """
     Configuration class for FEDformer model.
     

@@ -6,9 +6,9 @@ import torch
 import torch.nn as nn
 import torch.nn.utils.weight_norm as wn
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.basisformer.config import BasisFormerConfig
-from src.models.basisformer.blocks import Coefnet, MLPBottleneck
+from ...interfaces.base_model import BaseTransformerModel
+from .config import BasisFormerConfig
+from .blocks import Coefnet, MLPBottleneck
 
 
 class BasisFormer(BaseTransformerModel):

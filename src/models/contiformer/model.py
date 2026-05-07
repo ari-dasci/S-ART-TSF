@@ -32,9 +32,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.contiformer.config import ContiFormerConfig
-from src.models.contiformer.encoder import Encoder
+from ...interfaces.base_model import BaseTransformerModel
+from .config import ContiFormerConfig
+from .encoder import Encoder
 
 
 class _AttrDict(dict):
@@ -67,7 +67,7 @@ class ContiFormer(BaseTransformerModel):
 
     Example::
 
-        from src.models.contiformer import ContiFormer, ContiFormerConfig
+        from ...models.contiformer import ContiFormer, ContiFormerConfig
 
         cfg = ContiFormerConfig(seq_len=96, pred_len=24, enc_in=7)
         model = ContiFormer(cfg)

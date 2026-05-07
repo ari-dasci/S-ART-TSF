@@ -34,11 +34,11 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.crossformer.config import CrossformerConfig
-from src.models.crossformer.decoder import Decoder
-from src.models.crossformer.embed import DSWEmbedding
-from src.models.crossformer.encoder import Encoder
+from ...interfaces.base_model import BaseTransformerModel
+from .config import CrossformerConfig
+from .decoder import Decoder
+from .embed import DSWEmbedding
+from .encoder import Encoder
 
 
 class Crossformer(BaseTransformerModel):

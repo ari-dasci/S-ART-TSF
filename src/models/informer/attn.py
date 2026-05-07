@@ -6,7 +6,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from src.utils.masking import TriangularCausalMask, ProbMask
+from ...utils.masking import TriangularCausalMask, ProbMask
 
 
 class FullAttention(nn.Module):

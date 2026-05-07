@@ -3,7 +3,7 @@
 import torch
 import torch.nn as nn
 
-from src.models.tft.embed import GatedResidualNetwork
+from .embed import GatedResidualNetwork
 
 
 class VariableSelectionNetwork(nn.Module):

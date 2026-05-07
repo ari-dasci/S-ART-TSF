@@ -1,5 +1,5 @@
 """Utility functions and helpers"""
 
-from src.utils.helpers import *
+from .helpers import *
 
 __all__ = []

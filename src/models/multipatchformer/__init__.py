@@ -12,10 +12,10 @@ Exports:
 * :class:`EncoderLayer` — temporal / channel-wise encoder layer.
 """
 
-from src.models.multipatchformer.config import MultiPatchFormerConfig
-from src.models.multipatchformer.model import MultiPatchFormer
-from src.models.multipatchformer.embed import MultiScalePatchEmbedding
-from src.models.multipatchformer.encoder import (
+from .config import MultiPatchFormerConfig
+from .model import MultiPatchFormer
+from .embed import MultiScalePatchEmbedding
+from .encoder import (
     MultiHeadAttention,
     FeedForward,
     EncoderLayer,

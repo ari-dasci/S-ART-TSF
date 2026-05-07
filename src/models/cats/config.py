@@ -1,11 +1,11 @@
 """Configuration for CATS model."""
 
 from dataclasses import dataclass
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
 @dataclass
-class CATSConfig(BaseConfig):
+class CATSConfig(ForecastBaseConfig):
     """
     Configuration for CATS.
 

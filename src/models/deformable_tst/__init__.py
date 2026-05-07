@@ -6,10 +6,10 @@ Paper: https://proceedings.neurips.cc/paper_files/paper/2024/file/a0b1082fc7823c
 GitHub: https://github.com/luodhhh/DeformableTST
 """
 
-from src.models.deformable_tst.config import DeformableTSTConfig
-from src.models.deformable_tst.model import DeformableTST
-from src.models.deformable_tst.attention import DAttentionBaseline
-from src.models.deformable_tst.modules import (
+from .config import DeformableTSTConfig
+from .model import DeformableTST
+from .attention import DAttentionBaseline
+from .modules import (
     LayerNormProxy,
     LayerScale,
     LPU,
@@ -17,7 +17,7 @@ from src.models.deformable_tst.modules import (
     Stem,
     FlattenHead,
 )
-from src.models.deformable_tst.blocks import Stage
+from .blocks import Stage
 
 __all__ = [
     "DeformableTST",

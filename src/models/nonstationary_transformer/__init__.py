@@ -1,27 +1,29 @@
 """Non-stationary Transformer model package."""
 
-from src.models.nonstationary_transformer.config import NonstationaryTransformerConfig
-from src.models.nonstationary_transformer.model import (
+from .config import NonstationaryTransformerConfig
+from .model import (
     NonstationaryTransformer,
     Projector,
+    NonstationaryDefaultBackbone,
 )
-from src.models.nonstationary_transformer.embed import (
+from .embed import (
     DataEmbedding,
     TokenEmbedding,
     PositionalEmbedding,
     TimeFeatureEmbedding,
 )
-from src.models.nonstationary_transformer.attention import (
+from .attention import (
     DSAttention,
     AttentionLayer,
 )
-from src.models.nonstationary_transformer.encoder import Encoder, EncoderLayer
-from src.models.nonstationary_transformer.decoder import Decoder, DecoderLayer
+from .encoder import Encoder, EncoderLayer
+from .decoder import Decoder, DecoderLayer
 
 __all__ = [
     "NonstationaryTransformerConfig",
     "NonstationaryTransformer",
     "Projector",
+    "NonstationaryDefaultBackbone",
     "DataEmbedding",
     "TokenEmbedding",
     "PositionalEmbedding",

@@ -20,7 +20,7 @@ Paper: "CARD: Channel Aligned Robust Blend Transformer for Time Series Forecasti
 import torch
 import torch.nn as nn
 
-from src.models.card.attention import CARDAttention, _make_bn_norm
+from .attention import CARDAttention, _make_bn_norm
 
 
 class CARDBlock(nn.Module):

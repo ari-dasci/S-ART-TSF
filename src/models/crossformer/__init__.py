@@ -12,20 +12,20 @@ This sub-package provides:
 * :class:`DecoderLayer` / :class:`Decoder` — decoder components.
 """
 
-from src.models.crossformer.config import CrossformerConfig
-from src.models.crossformer.model import Crossformer
-from src.models.crossformer.embed import DSWEmbedding
-from src.models.crossformer.attention import (
+from .config import CrossformerConfig
+from .model import Crossformer
+from .embed import DSWEmbedding
+from .attention import (
     FullAttention,
     AttentionLayer,
     TwoStageAttentionLayer,
 )
-from src.models.crossformer.encoder import (
+from .encoder import (
     SegMerging,
     ScaleBlock,
     Encoder,
 )
-from src.models.crossformer.decoder import DecoderLayer, Decoder
+from .decoder import DecoderLayer, Decoder
 
 __all__ = [
     "CrossformerConfig",

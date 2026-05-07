@@ -30,11 +30,11 @@ from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.etsformer.config import ETSformerConfig
-from src.models.etsformer.modules import ETSEmbedding
-from src.models.etsformer.encoder import EncoderLayer, Encoder
-from src.models.etsformer.decoder import DecoderLayer, Decoder
+from ...interfaces.base_model import BaseTransformerModel
+from .config import ETSformerConfig
+from .modules import ETSEmbedding
+from .encoder import EncoderLayer, Encoder
+from .decoder import DecoderLayer, Decoder
 
 
 # ======================================================================

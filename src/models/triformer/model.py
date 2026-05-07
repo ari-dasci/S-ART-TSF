@@ -11,10 +11,10 @@ import torch
 import torch.nn as nn
 from torch.utils.checkpoint import checkpoint
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.triformer.config import TriformerConfig
-from src.models.triformer.attention import CustomLinear, WeightGenerator
-from src.models.triformer.encoder import TriformerLayer
+from ...interfaces.base_model import BaseTransformerModel
+from .config import TriformerConfig
+from .attention import CustomLinear, WeightGenerator
+from .encoder import TriformerLayer
 
 
 class Triformer(BaseTransformerModel):

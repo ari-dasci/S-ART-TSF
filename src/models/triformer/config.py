@@ -3,11 +3,11 @@
 from dataclasses import dataclass, field
 from typing import Tuple
 
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
 @dataclass
-class TriformerConfig(BaseConfig):
+class TriformerConfig(ForecastBaseConfig):
     """
     Configuration for the Triformer model.
 

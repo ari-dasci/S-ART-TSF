@@ -7,11 +7,11 @@ Reference: https://github.com/ant-research/Pyraformer (ICLR 2022)
 
 from dataclasses import dataclass, field
 from typing import List
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
 @dataclass
-class PyraformerConfig(BaseConfig):
+class PyraformerConfig(ForecastBaseConfig):
     """
     Configuration for Pyraformer model.
     

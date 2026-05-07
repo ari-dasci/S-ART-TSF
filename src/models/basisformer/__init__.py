@@ -7,10 +7,10 @@ Paper: https://openreview.net/forum?id=xx3qRKvG0T
 GitHub: https://github.com/nzl5116190/Basisformer
 """
 
-from src.models.basisformer.config import BasisFormerConfig
-from src.models.basisformer.model import BasisFormer
-from src.models.basisformer.attention import ChannelCrossAttention, LastLayer
-from src.models.basisformer.blocks import BCAB, Coefnet, MLPBottleneck
+from .config import BasisFormerConfig
+from .model import BasisFormer
+from .attention import ChannelCrossAttention, LastLayer
+from .blocks import BCAB, Coefnet, MLPBottleneck
 
 __all__ = [
     "BasisFormer",

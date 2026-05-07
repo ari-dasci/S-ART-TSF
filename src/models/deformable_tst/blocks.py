@@ -3,9 +3,9 @@
 import torch
 import torch.nn as nn
 
-from src.utils.helpers import DropPath
-from src.models.deformable_tst.attention import DAttentionBaseline
-from src.models.deformable_tst.modules import (
+from ...utils.helpers import DropPath
+from .attention import DAttentionBaseline
+from .modules import (
     LayerNormProxy,
     LayerScale,
     LPU,

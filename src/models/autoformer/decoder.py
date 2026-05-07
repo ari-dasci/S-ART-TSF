@@ -4,7 +4,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from typing import Optional, List
-from src.models.autoformer.decomp import series_decomp
+from .decomp import series_decomp
 
 
 class DecoderLayer(nn.Module):

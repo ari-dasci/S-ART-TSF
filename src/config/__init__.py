@@ -1,5 +1,6 @@
 """Configuration module for models"""
 
-from src.config.base_config import BaseConfig
+from .forecast_base_config import ForecastBaseConfig
+from .base_config import BaseConfig
 
-__all__ = ["BaseConfig"]
+__all__ = ["ForecastBaseConfig", "BaseConfig"]

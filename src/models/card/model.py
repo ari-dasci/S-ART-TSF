@@ -34,9 +34,9 @@ import torch.nn as nn
 import torch.nn.functional as F
 from typing import Any, Dict, List, Tuple
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.card.config import CARDConfig
-from src.models.card.encoder import CARDBlock
+from ...interfaces.base_model import BaseTransformerModel
+from .config import CARDConfig
+from .encoder import CARDBlock
 
 
 class CARD(BaseTransformerModel):

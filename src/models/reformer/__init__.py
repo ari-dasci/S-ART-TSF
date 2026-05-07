@@ -6,11 +6,11 @@ Paper:     https://arxiv.org/abs/2001.04451
 Reference: https://github.com/google/trax/tree/master/trax/models/reformer
 """
 
-from src.models.reformer.config import ReformerConfig
-from src.models.reformer.model import Reformer
-from src.models.reformer.attention import LSHAttention, FullAttention
-from src.models.reformer.embed import DataEmbedding, PositionalEncoding
-from src.models.reformer.encoder import (
+from .config import ReformerConfig
+from .model import Reformer
+from .attention import LSHAttention, FullAttention
+from .embed import DataEmbedding, PositionalEncoding
+from .encoder import (
     ChunkedFeedForward,
     ReversibleBlock,
     StandardBlock,

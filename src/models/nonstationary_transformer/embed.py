@@ -4,7 +4,7 @@ import math
 import torch
 import torch.nn as nn
 
-from src.data.time_features import FREQ_MAP
+from ...data.time_features import FREQ_MAP
 
 
 class PositionalEmbedding(nn.Module):

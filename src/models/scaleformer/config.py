@@ -1,7 +1,7 @@
 """Configuration for the Scaleformer model."""
 
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import List
 
 
 @dataclass
@@ -47,6 +47,9 @@ class ScaleformerConfig:
     # Gradient checkpointing
     use_gradient_checkpointing: bool = False
 
+    # Backbone selection
+    backbone: str = "default"
+
     def validate(self) -> "ScaleformerConfig":
         """Validate configuration parameters."""
         assert self.seq_len > 0, "seq_len must be positive"
@@ -72,6 +75,8 @@ class ScaleformerConfig:
         assert self.scale_factor >= 2, "scale_factor must be >= 2"
         assert self.label_len <= self.seq_len, \
             "label_len must be <= seq_len"
+        assert self.backbone in ("default",), \
+            "backbone must be 'default'"
         # Ensure seq_len is divisible by the coarsest scale
         coarsest = self.scales[0]
         assert self.seq_len % coarsest == 0, \

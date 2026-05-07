@@ -29,7 +29,7 @@ from typing import Optional, Tuple
 import torch
 import torch.nn as nn
 
-from src.models.airformer.attention import (
+from .attention import (
     FeedForward,
     SpatialAttention,
     TemporalAttention,

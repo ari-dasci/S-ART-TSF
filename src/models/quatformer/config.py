@@ -1,11 +1,11 @@
 """Configuration for the Quatformer model."""
 
 from dataclasses import dataclass
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
 @dataclass
-class QuatformerConfig(BaseConfig):
+class QuatformerConfig(ForecastBaseConfig):
     """
     Configuration for Quatformer (KDD 2022).
 

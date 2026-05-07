@@ -10,12 +10,12 @@ from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.nonstationary_transformer.config import NonstationaryTransformerConfig
-from src.models.nonstationary_transformer.embed import DataEmbedding
-from src.models.nonstationary_transformer.attention import DSAttention, AttentionLayer
-from src.models.nonstationary_transformer.encoder import Encoder, EncoderLayer
-from src.models.nonstationary_transformer.decoder import Decoder, DecoderLayer
+from ...interfaces.base_model import BaseTransformerModel
+from .config import NonstationaryTransformerConfig
+from .embed import DataEmbedding
+from .attention import DSAttention, AttentionLayer
+from .encoder import Encoder, EncoderLayer
+from .decoder import Decoder, DecoderLayer
 
 
 # ---------------------------------------------------------------------------
@@ -72,48 +72,12 @@ class Projector(nn.Module):
         return self.backbone(x)              # (B, output_dim)
 
 
-# ---------------------------------------------------------------------------
-# Main model
-# ---------------------------------------------------------------------------
+class NonstationaryDefaultBackbone(nn.Module):
+    """Default encoder-decoder backbone used by NonstationaryTransformer."""
 
-class NonstationaryTransformer(BaseTransformerModel):
-    """Non-stationary Transformer for time-series forecasting.
+    def __init__(self, config: NonstationaryTransformerConfig) -> None:
+        super().__init__()
 
-    The model wraps a standard encoder-decoder Transformer with two
-    additions:
-    1. **Series Stationarisation** – instance normalisation of the input.
-    2. **De-stationary Attention** – learned factors τ (rescale) and δ
-       (shift) that are injected into the attention scores to compensate
-       for the stationarisation.
-    """
-
-    def __init__(self, config: Any) -> None:
-        if isinstance(config, dict):
-            config = NonstationaryTransformerConfig(**config)
-
-        super().__init__(config.to_dict())
-        self.config_obj = config
-
-        self.seq_len = config.seq_len
-        self.label_len = config.label_len
-        self.pred_len = config.pred_len
-        self.output_attention = config.output_attention
-
-        # --- Embeddings -------------------------------------------------------
-        self.enc_embedding = DataEmbedding(
-            c_in=config.enc_in,
-            d_model=config.d_model,
-            freq=config.freq,
-            dropout=config.dropout,
-        )
-        self.dec_embedding = DataEmbedding(
-            c_in=config.dec_in,
-            d_model=config.d_model,
-            freq=config.freq,
-            dropout=config.dropout,
-        )
-
-        # --- Encoder ----------------------------------------------------------
         self.encoder = Encoder(
             [
                 EncoderLayer(
@@ -136,11 +100,9 @@ class NonstationaryTransformer(BaseTransformerModel):
             norm_layer=nn.LayerNorm(config.d_model),
         )
 
-        # --- Decoder ----------------------------------------------------------
         self.decoder = Decoder(
             [
                 DecoderLayer(
-                    # Masked self-attention
                     AttentionLayer(
                         DSAttention(
                             mask_flag=True,
@@ -150,7 +112,6 @@ class NonstationaryTransformer(BaseTransformerModel):
                         d_model=config.d_model,
                         n_heads=config.n_heads,
                     ),
-                    # Cross-attention
                     AttentionLayer(
                         DSAttention(
                             mask_flag=False,
@@ -170,6 +131,78 @@ class NonstationaryTransformer(BaseTransformerModel):
             norm_layer=nn.LayerNorm(config.d_model),
             projection=nn.Linear(config.d_model, config.c_out, bias=True),
         )
+
+    def forward(
+        self,
+        enc_emb: torch.Tensor,
+        dec_emb: torch.Tensor,
+        tau: torch.Tensor,
+        delta: torch.Tensor,
+    ) -> Tuple[torch.Tensor, Optional[List[torch.Tensor]]]:
+        enc_out, attns = self.encoder(enc_emb, tau=tau, delta=delta)
+        dec_out = self.decoder(dec_emb, enc_out, tau=tau, delta=delta)
+        return dec_out, attns
+
+
+# ---------------------------------------------------------------------------
+# Main model
+# ---------------------------------------------------------------------------
+
+class NonstationaryTransformer(BaseTransformerModel):
+    """Non-stationary Transformer for time-series forecasting.
+
+    The model wraps a standard encoder-decoder Transformer with two
+    additions:
+    1. **Series Stationarisation** – instance normalisation of the input.
+    2. **De-stationary Attention** – learned factors τ (rescale) and δ
+       (shift) that are injected into the attention scores to compensate
+       for the stationarisation.
+    """
+
+    def __init__(
+        self,
+        config: Any,
+        backbone: Optional[nn.Module] = None,
+    ) -> None:
+        if isinstance(config, dict):
+            config = NonstationaryTransformerConfig(**config)
+
+        super().__init__(config.to_dict())
+        self.config_obj = config
+
+        self.seq_len = config.seq_len
+        self.label_len = config.label_len
+        self.pred_len = config.pred_len
+        self.output_attention = config.output_attention
+        self._external_backbone = backbone
+
+        # --- Embeddings -------------------------------------------------------
+        self.enc_embedding = DataEmbedding(
+            c_in=config.enc_in,
+            d_model=config.d_model,
+            freq=config.freq,
+            dropout=config.dropout,
+        )
+        self.dec_embedding = DataEmbedding(
+            c_in=config.dec_in,
+            d_model=config.d_model,
+            freq=config.freq,
+            dropout=config.dropout,
+        )
+
+        # --- Encoder-decoder backbone (injectable) ---------------------------
+        if self._external_backbone is not None:
+            self.backbone = self._external_backbone
+        elif config.backbone == "default":
+            self.backbone = NonstationaryDefaultBackbone(config)
+        else:
+            raise ValueError(
+                f"Unsupported NonstationaryTransformer backbone: {config.backbone}"
+            )
+
+        # Compatibility attributes expected by existing code/tests.
+        self.encoder = getattr(self.backbone, "encoder", None)
+        self.decoder = getattr(self.backbone, "decoder", None)
 
         # --- De-stationary Projectors -----------------------------------------
         self.tau_learner = Projector(
@@ -201,6 +234,7 @@ class NonstationaryTransformer(BaseTransformerModel):
             ("d_ff", c.d_ff),
             ("p_hidden_dims", c.p_hidden_dims),
             ("p_hidden_layers", c.p_hidden_layers),
+            ("backbone", c.backbone),
             ("dropout", c.dropout),
         ]
 
@@ -213,6 +247,10 @@ class NonstationaryTransformer(BaseTransformerModel):
         for key in required:
             if key not in self.config:
                 raise ValueError(f"Missing required config parameter: {key}")
+        if self.config.get("backbone", "default") not in ("default",):
+            raise ValueError(
+                "Unsupported 'backbone' in config. Supported values: ['default']"
+            )
 
     # ------------------------------------------------------------------
     # Forward
@@ -246,6 +284,20 @@ class NonstationaryTransformer(BaseTransformerModel):
         ).detach()                                                    # (B, 1, E)
         input_ids = input_ids / std_enc
 
+        if decoder_input_ids is None:
+            decoder_input_ids = torch.zeros(
+                input_ids.size(0),
+                self.label_len + self.pred_len,
+                input_ids.size(-1),
+                device=input_ids.device,
+                dtype=input_ids.dtype,
+            )
+        if decoder_input_ids.size(1) < self.pred_len:
+            raise ValueError(
+                "decoder_input_ids must have length >= pred_len "
+                f"(got {decoder_input_ids.size(1)} < {self.pred_len})."
+            )
+
         # Build decoder input: [normalised tail, zeros for prediction]
         x_dec_new = torch.cat(
             [
@@ -259,19 +311,25 @@ class NonstationaryTransformer(BaseTransformerModel):
         tau = self.tau_learner(x_raw, std_enc).clamp(-5.0, 5.0).exp()  # (B, 1) positive
         delta = self.delta_learner(x_raw, mean_enc)      # (B, seq_len)
 
-        # --- Encoder ----------------------------------------------------------
-        enc_out = self.enc_embedding(input_ids, input_marks)
-        enc_out, attns = self.encoder(enc_out, tau=tau, delta=delta)
+        # --- Backbone (encoder + decoder) ------------------------------------
+        enc_emb = self.enc_embedding(input_ids, input_marks)
+        dec_emb = self.dec_embedding(x_dec_new, decoder_input_marks)
+        backbone_out = self.backbone(enc_emb, dec_emb, tau=tau, delta=delta)
+        if isinstance(backbone_out, tuple):
+            dec_out, backbone_attns = backbone_out
+        else:
+            dec_out, backbone_attns = backbone_out, None
 
-        # --- Decoder ----------------------------------------------------------
-        dec_out = self.dec_embedding(x_dec_new, decoder_input_marks)
-        dec_out = self.decoder(dec_out, enc_out, tau=tau, delta=delta)
+        if dec_out.ndim != 3:
+            raise ValueError(
+                "Nonstationary backbone must return a 3D tensor (B, L, C)."
+            )
 
         # --- De-normalisation -------------------------------------------------
         dec_out = dec_out * std_enc + mean_enc
 
         if self.output_attention:
-            return dec_out[:, -self.pred_len:, :], attns
+            return dec_out[:, -self.pred_len:, :], backbone_attns
         return dec_out[:, -self.pred_len:, :]
 
     # ------------------------------------------------------------------

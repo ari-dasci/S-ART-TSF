@@ -5,11 +5,11 @@ from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.quatformer.config import QuatformerConfig
-from src.models.quatformer.attention import DecouplingLearningToRotateAttentionLayer
-from src.models.quatformer.embed import DataEmbeddingWithoutPosition
-from src.models.quatformer.blocks import (
+from ...interfaces.base_model import BaseTransformerModel
+from .config import QuatformerConfig
+from .attention import DecouplingLearningToRotateAttentionLayer
+from .embed import DataEmbeddingWithoutPosition
+from .blocks import (
     TrendNorm,
     SeriesDecomp,
     QuatEncoderLayer,

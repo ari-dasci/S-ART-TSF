@@ -5,7 +5,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from src.models.deformable_tst.modules import LayerNormProxy
+from .modules import LayerNormProxy
 
 
 class DAttentionBaseline(nn.Module):

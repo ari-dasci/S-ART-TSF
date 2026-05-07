@@ -22,7 +22,7 @@ from typing import Optional, Tuple
 import torch
 from torch import nn
 
-from src.models.contiformer.attention import (
+from .attention import (
     MultiHeadAttention,
     PositionwiseFeedForward,
 )

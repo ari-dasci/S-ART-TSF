@@ -14,7 +14,7 @@ import math
 import torch
 import torch.nn as nn
 from typing import Optional
-from src.models.pyraformer.attention import (
+from .attention import (
     MultiHeadAttention, PositionwiseFeedForward, ScaledDotProductAttention
 )
 

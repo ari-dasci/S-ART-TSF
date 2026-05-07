@@ -1,7 +1,7 @@
 """Base class for all transformer models"""
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 import torch
 import torch.nn as nn
 
@@ -29,10 +29,10 @@ class BaseTransformerModel(nn.Module, ABC):
     @abstractmethod
     def _validate_config(self) -> None:
         """Validate the provided configuration parameters."""
-        pass
+        raise NotImplementedError
 
     @abstractmethod
-    def forward(self, input_ids: torch.Tensor, **kwargs) -> torch.Tensor:
+    def forward(self, *args: Any, **kwargs: Any) -> torch.Tensor | Tuple[torch.Tensor, Any]:
         """
         Forward pass of the model.
         
@@ -43,7 +43,7 @@ class BaseTransformerModel(nn.Module, ABC):
         Returns:
             Output tensor
         """
-        pass
+        raise NotImplementedError
 
     @abstractmethod
     def train_step(
@@ -65,7 +65,7 @@ class BaseTransformerModel(nn.Module, ABC):
         Returns:
             Loss value for the batch
         """
-        pass
+        raise NotImplementedError
 
     @abstractmethod
     def eval_step(
@@ -85,11 +85,77 @@ class BaseTransformerModel(nn.Module, ABC):
         Returns:
             Tuple of (loss_value, metrics_dict)
         """
-        pass
+        raise NotImplementedError
 
     def get_config(self) -> Dict[str, Any]:
         """Get the model configuration."""
         return self.config
+
+    def predict(
+        self,
+        batch: Dict[str, torch.Tensor],
+        device: str = "cpu",
+    ) -> torch.Tensor | Tuple[torch.Tensor, Any]:
+        """Unified inference helper for common batch formats.
+
+        Supported patterns:
+        - Seq2Seq: ``x``, ``x_mark``, ``y_mark`` (+ optional ``y_full``/``y``)
+        - Encoder-only: ``x`` (+ optional ``x_mark``)
+        - Irregular (tPatchGNN-style): ``x``, ``x_time``, ``x_mask``, ``pred_time``
+        """
+        was_training = self.training
+        self.eval()
+        self.to(device)
+
+        def _move(t: Any) -> Any:
+            if torch.is_tensor(t):
+                return t.float().to(device)
+            return t
+
+        batch_dev = {k: _move(v) for k, v in batch.items()}
+
+        with torch.no_grad():
+            # Irregular TS format (tPatchGNN-like)
+            if all(k in batch_dev for k in ("x", "x_time", "x_mask", "pred_time")):
+                output = self.forward(
+                    batch_dev["x"],
+                    batch_dev["x_time"],
+                    batch_dev["x_mask"],
+                    batch_dev["pred_time"],
+                )
+            # Seq2Seq format
+            elif all(k in batch_dev for k in ("x", "x_mark", "y_mark")):
+                x = batch_dev["x"]
+                x_mark = batch_dev["x_mark"]
+                y_mark = batch_dev["y_mark"]
+
+                dec_inp = batch_dev.get("y_full")
+                if dec_inp is None:
+                    y = batch_dev.get("y")
+                    label_len = self._get_config_value("label_len")
+                    pred_len = self._get_config_value("pred_len")
+                    if y is None or label_len is None or pred_len is None:
+                        raise ValueError(
+                            "Missing decoder input. Provide 'y_full' or {'y', 'label_len', 'pred_len'}."
+                        )
+                    dec_zeros = torch.zeros(
+                        y.size(0), pred_len, y.size(-1), device=x.device, dtype=x.dtype
+                    )
+                    dec_inp = torch.cat([x[:, -label_len:, :], dec_zeros], dim=1)
+
+                output = self.forward(x, x_mark, dec_inp, y_mark)
+            # Encoder-only with time features
+            elif all(k in batch_dev for k in ("x", "x_mark")):
+                output = self.forward(batch_dev["x"], batch_dev["x_mark"])
+            # Pure encoder-only
+            elif "x" in batch_dev:
+                output = self.forward(batch_dev["x"])
+            else:
+                raise ValueError("Unsupported batch format for predict().")
+
+        if was_training:
+            self.train()
+        return output
 
     # ------------------------------------------------------------------
     # Representation helpers

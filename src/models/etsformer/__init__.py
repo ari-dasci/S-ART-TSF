@@ -13,21 +13,21 @@ Exports:
 * :class:`DampingLayer`, :class:`DecoderLayer`, :class:`Decoder`
 """
 
-from src.models.etsformer.config import ETSformerConfig
-from src.models.etsformer.model import ETSformer
-from src.models.etsformer.modules import ETSEmbedding, Feedforward
-from src.models.etsformer.exponential_smoothing import (
+from .config import ETSformerConfig
+from .model import ETSformer
+from .modules import ETSEmbedding, Feedforward
+from .exponential_smoothing import (
     ExponentialSmoothing,
     conv1d_fft,
 )
-from src.models.etsformer.encoder import (
+from .encoder import (
     GrowthLayer,
     FourierLayer,
     LevelLayer,
     EncoderLayer,
     Encoder,
 )
-from src.models.etsformer.decoder import (
+from .decoder import (
     DampingLayer,
     DecoderLayer,
     Decoder,

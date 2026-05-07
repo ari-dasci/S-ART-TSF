@@ -16,11 +16,11 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.scaleformer.config import ScaleformerConfig
-from src.models.scaleformer.embed import ScaleAwareDataEmbedding
-from src.models.scaleformer.encoder import Encoder, EncoderLayer
-from src.models.scaleformer.decoder import Decoder, DecoderLayer
+from ...interfaces.base_model import BaseTransformerModel
+from .config import ScaleformerConfig
+from .embed import ScaleAwareDataEmbedding
+from .encoder import Encoder, EncoderLayer
+from .decoder import Decoder, DecoderLayer
 
 
 # ───────────────────────── helper: avg-pool downsampler ──────────────────
@@ -47,6 +47,45 @@ class MovingAvgDownsample(nn.Module):
         ).transpose(1, 2)
 
 
+class ScaleformerDefaultBackbone(nn.Module):
+    """Default shared encoder-decoder backbone for Scaleformer."""
+
+    def __init__(self, config: ScaleformerConfig) -> None:
+        super().__init__()
+        c = config
+        self.encoder = Encoder(
+            layers=[
+                EncoderLayer(
+                    d_model=c.d_model,
+                    n_heads=c.n_heads,
+                    d_ff=c.d_ff,
+                    dropout=c.dropout,
+                    activation=c.activation,
+                )
+                for _ in range(c.e_layers)
+            ],
+            d_model=c.d_model,
+        )
+        self.decoder = Decoder(
+            layers=[
+                DecoderLayer(
+                    d_model=c.d_model,
+                    n_heads=c.n_heads,
+                    d_ff=c.d_ff,
+                    dropout=c.dropout,
+                    activation=c.activation,
+                )
+                for _ in range(c.d_layers)
+            ],
+            d_model=c.d_model,
+            c_out=c.c_out,
+        )
+
+    def forward(self, enc_emb: torch.Tensor, dec_emb: torch.Tensor) -> torch.Tensor:
+        memory = self.encoder(enc_emb)
+        return self.decoder(dec_emb, memory)
+
+
 # ────────────────────────────── Scaleformer ─────────────────────────────
 
 
@@ -63,10 +102,15 @@ class Scaleformer(BaseTransformerModel):
     signal well-conditioned across resolutions.
     """
 
-    def __init__(self, config: ScaleformerConfig):
+    def __init__(
+        self,
+        config: ScaleformerConfig,
+        backbone: Optional[nn.Module] = None,
+    ):
         self.config = config
         self._validate_config()
         super().__init__(config)
+        self._external_backbone = backbone
         self._build_model()
 
     # ---------------------------------------------------------------- repr
@@ -81,6 +125,7 @@ class Scaleformer(BaseTransformerModel):
             ("d_ff", c.d_ff),
             ("scales", c.scales),
             ("scale_factor", c.scale_factor),
+            ("backbone", c.backbone),
             ("dropout", c.dropout),
         ]
 
@@ -114,36 +159,17 @@ class Scaleformer(BaseTransformerModel):
             is_decoder=True,
         )
 
-        # Shared encoder
-        self.encoder = Encoder(
-            layers=[
-                EncoderLayer(
-                    d_model=c.d_model,
-                    n_heads=c.n_heads,
-                    d_ff=c.d_ff,
-                    dropout=c.dropout,
-                    activation=c.activation,
-                )
-                for _ in range(c.e_layers)
-            ],
-            d_model=c.d_model,
-        )
+        # Shared encoder-decoder backbone (injectable)
+        if self._external_backbone is not None:
+            self.backbone = self._external_backbone
+        elif c.backbone == "default":
+            self.backbone = ScaleformerDefaultBackbone(c)
+        else:
+            raise ValueError(f"Unsupported Scaleformer backbone: {c.backbone}")
 
-        # Shared decoder
-        self.decoder = Decoder(
-            layers=[
-                DecoderLayer(
-                    d_model=c.d_model,
-                    n_heads=c.n_heads,
-                    d_ff=c.d_ff,
-                    dropout=c.dropout,
-                    activation=c.activation,
-                )
-                for _ in range(c.d_layers)
-            ],
-            d_model=c.d_model,
-            c_out=c.c_out,
-        )
+        # Compatibility attributes expected by existing code/tests.
+        self.encoder = getattr(self.backbone, "encoder", None)
+        self.decoder = getattr(self.backbone, "decoder", None)
 
         # Multi-scale helpers
         self.mv = MovingAvgDownsample()
@@ -244,8 +270,16 @@ class Scaleformer(BaseTransformerModel):
             )
 
             # --- Shared encoder → decoder ---
-            memory = self.encoder(enc_emb)
-            dec_out_coarse = self.decoder(dec_emb, memory)
+            backbone_out = self.backbone(enc_emb, dec_emb)
+            if isinstance(backbone_out, tuple):
+                dec_out_coarse = backbone_out[0]
+            else:
+                dec_out_coarse = backbone_out
+
+            if dec_out_coarse.ndim != 3:
+                raise ValueError(
+                    "Scaleformer backbone must return a 3D tensor (B, L, C)."
+                )
 
             # --- De-normalise ---
             if c.use_stdev_norm:

@@ -23,8 +23,8 @@ import torch.nn as nn
 import torch.fft as fft
 from einops import rearrange, reduce, repeat
 
-from src.models.etsformer.modules import Feedforward
-from src.models.etsformer.exponential_smoothing import ExponentialSmoothing
+from .modules import Feedforward
+from .exponential_smoothing import ExponentialSmoothing
 
 
 # ======================================================================

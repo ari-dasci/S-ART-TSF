@@ -12,7 +12,7 @@ Submodules
 """
 
 # -- Metrics --
-from src.data.metrics import (
+from .metrics import (
     compute_all_metrics,
     mae,
     mape,
@@ -23,13 +23,13 @@ from src.data.metrics import (
 )
 
 # -- Scalers --
-from src.data.scalers import MinMaxScaler, RobustScaler, StandardScaler
+from .scalers import MinMaxScaler, RobustScaler, StandardScaler
 
 # -- RevIN --
-from src.data.revin import RevIN
+from .revin import RevIN
 
 # -- Time features --
-from src.data.time_features import (
+from .time_features import (
     FREQ_MAP,
     Time2Vec,
     cyclical_encode,
@@ -37,7 +37,7 @@ from src.data.time_features import (
 )
 
 # -- Masking --
-from src.data.masking import (
+from .masking import (
     combine_masks,
     create_nan_mask,
     create_padding_mask,
@@ -45,10 +45,10 @@ from src.data.masking import (
 )
 
 # -- Imputation --
-from src.data.imputation import forward_fill, linear_interpolate, mean_fill, zero_fill
+from .imputation import forward_fill, linear_interpolate, mean_fill, zero_fill
 
 # -- Datasets --
-from src.data.datasets import TimeSeriesDataset, create_dataloaders
+from .datasets import TimeSeriesDataset, create_dataloaders
 
 __all__ = [
     # metrics

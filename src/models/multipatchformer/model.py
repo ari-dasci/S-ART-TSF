@@ -27,11 +27,11 @@ from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 
-from src.data.revin import RevIN
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.multipatchformer.config import MultiPatchFormerConfig
-from src.models.multipatchformer.embed import MultiScalePatchEmbedding
-from src.models.multipatchformer.encoder import EncoderLayer
+from ...data.revin import RevIN
+from ...interfaces.base_model import BaseTransformerModel
+from .config import MultiPatchFormerConfig
+from .embed import MultiScalePatchEmbedding
+from .encoder import EncoderLayer
 
 
 class MultiPatchFormer(BaseTransformerModel):

@@ -7,7 +7,7 @@ import numpy as np
 from typing import Optional
 import math
 
-from src.data.time_features import FREQ_MAP
+from ...data.time_features import FREQ_MAP
 
 
 class PositionalEmbedding(nn.Module):

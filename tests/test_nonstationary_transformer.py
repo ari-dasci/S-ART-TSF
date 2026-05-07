@@ -19,6 +19,18 @@ from src.models.nonstationary_transformer import (
 from tests.test_utils import DataGenerator, ModelValidator
 
 
+class _DummyNSTBackbone(nn.Module):
+    """Simple custom backbone used for dependency-injection tests."""
+
+    def __init__(self, d_model: int, c_out: int):
+        super().__init__()
+        self.proj = nn.Linear(d_model, c_out)
+
+    def forward(self, enc_emb, dec_emb, tau, delta, **kwargs):
+        del enc_emb, tau, delta
+        return self.proj(dec_emb), []
+
+
 # -----------------------------------------------------------------------
 # Config
 # -----------------------------------------------------------------------
@@ -284,6 +296,15 @@ class TestNonstationaryTransformerInit:
         total = sum(p.numel() for p in model.parameters())
         assert total > 0
 
+    def test_custom_backbone_injection(self):
+        cfg = NonstationaryTransformerConfig(
+            d_model=64, n_heads=4, e_layers=1, d_layers=1, d_ff=128,
+            p_hidden_dims=(32, 32), p_hidden_layers=2,
+        )
+        backbone = _DummyNSTBackbone(cfg.d_model, cfg.c_out)
+        model = NonstationaryTransformer(cfg, backbone=backbone)
+        assert model.backbone is backbone
+
     def test_validate_config_raises(self):
         """Passing a raw dict missing required keys should raise."""
         # Bypass NonstationaryTransformerConfig so defaults aren't filled
@@ -362,6 +383,42 @@ class TestNonstationaryTransformerForward:
             o1 = model(batch["x"], batch["x_mark"], batch["y_full"], batch["y_mark"])
             o2 = model(batch["x"], batch["x_mark"], batch["y_full"], batch["y_mark"])
         assert torch.allclose(o1, o2)
+
+    def test_custom_backbone_forward_shape(self):
+        cfg = NonstationaryTransformerConfig(
+            seq_len=96, label_len=48, pred_len=24,
+            enc_in=7, dec_in=7, c_out=7,
+            d_model=64, n_heads=4, e_layers=1, d_layers=1, d_ff=128,
+            dropout=0.0, p_hidden_dims=(32, 32), p_hidden_layers=2,
+        )
+        model = NonstationaryTransformer(
+            cfg,
+            backbone=_DummyNSTBackbone(cfg.d_model, cfg.c_out),
+        )
+        batch = DataGenerator.generate_dummy_data(
+            batch_size=2, seq_len=96, label_len=48, pred_len=24,
+            n_features=7, n_time_features=4,
+        )
+        out = model(batch["x"], batch["x_mark"], batch["y_full"], batch["y_mark"])
+        assert out.shape == (2, 24, 7)
+
+    def test_custom_backbone_output_attention(self):
+        cfg = NonstationaryTransformerConfig(
+            d_model=64, n_heads=4, e_layers=1, d_layers=1, d_ff=128,
+            dropout=0.0, output_attention=True,
+            p_hidden_dims=(32, 32), p_hidden_layers=2,
+        )
+        model = NonstationaryTransformer(
+            cfg,
+            backbone=_DummyNSTBackbone(cfg.d_model, cfg.c_out),
+        )
+        batch = DataGenerator.generate_dummy_data(
+            batch_size=2, seq_len=96, label_len=48, pred_len=24,
+            n_features=7, n_time_features=4,
+        )
+        result = model(batch["x"], batch["x_mark"], batch["y_full"], batch["y_mark"])
+        assert isinstance(result, tuple)
+        assert result[0].shape == (2, 24, 7)
 
 
 # -----------------------------------------------------------------------

@@ -5,7 +5,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 import torch.nn.utils.weight_norm as wn
 
-from src.models.basisformer.attention import ChannelCrossAttention, LastLayer
+from .attention import ChannelCrossAttention, LastLayer
 
 
 class MLPBottleneck(nn.Module):

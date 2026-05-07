@@ -5,14 +5,14 @@ from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.deformable_tst.config import DeformableTSTConfig
-from src.models.deformable_tst.modules import (
+from ...interfaces.base_model import BaseTransformerModel
+from .config import DeformableTSTConfig
+from .modules import (
     LayerNormProxy,
     FlattenHead,
 )
-from src.models.deformable_tst.blocks import Stage
-from src.data.revin import RevIN
+from .blocks import Stage
+from ...data.revin import RevIN
 
 
 class DeformableTST(BaseTransformerModel):

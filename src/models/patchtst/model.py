@@ -11,14 +11,14 @@ Paper: A Time Series is Worth 64 Words: Long-range Dependencies Discovery with T
 from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.patchtst.config import PatchTSTConfig
-from src.models.patchtst.modules import (
+from ...interfaces.base_model import BaseTransformerModel
+from .config import PatchTSTConfig
+from .modules import (
     RevIN, PatchEmbedding, PositionalEmbedding,
     SeriesDecomposition, Transpose
 )
-from src.models.patchtst.encoder import TransformerEncoder
-from src.models.patchtst.decoder import PatchTSTDecoder
+from .encoder import TransformerEncoder
+from .decoder import PatchTSTDecoder
 
 
 class PatchTST(BaseTransformerModel):

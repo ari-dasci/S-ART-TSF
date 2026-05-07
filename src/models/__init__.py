@@ -1,31 +1,51 @@
-"""Transformer model implementations"""
+"""Transformer model implementations.
 
-from src.models.airformer import AirFormer, AirFormerConfig
-from src.models.autoformer import Autoformer, AutoformerConfig
-from src.models.basisformer import BasisFormer, BasisFormerConfig
-from src.models.card import CARD, CARDConfig
-from src.models.cats import CATS, CATSConfig
-from src.models.contiformer import ContiFormer, ContiFormerConfig
-from src.models.crossformer import Crossformer, CrossformerConfig
-from src.models.deformable_tst import DeformableTST, DeformableTSTConfig
-from src.models.earthformer import Earthformer, EarthformerConfig
-from src.models.etsformer import ETSformer, ETSformerConfig
-from src.models.fedformer import FEDformer, FEDformerConfig
-from src.models.informer import Informer, InformerConfig
-from src.models.itransformer import iTransformer, iTransformerConfig
-from src.models.multipatchformer import MultiPatchFormer, MultiPatchFormerConfig
-from src.models.nonstationary_transformer import NonstationaryTransformer, NonstationaryTransformerConfig
-from src.models.pathformer import Pathformer, PathformerConfig
-from src.models.quatformer import Quatformer, QuatformerConfig
-from src.models.reformer import Reformer, ReformerConfig
-from src.models.scaleformer import Scaleformer, ScaleformerConfig
-from src.models.spacetimeformer import Spacetimeformer, SpacetimeformerConfig
-from src.models.tft import TFT, TFTConfig
-from src.models.timexer import TimeXer, TimeXerConfig
-from src.models.tpatchgnn import tPatchGNN, tPatchGNNConfig
-from src.models.transformer import VanillaTransformer, TransformerConfig
-from src.models.triformer import Triformer, TriformerConfig
+This module exposes model and config classes via lazy imports to avoid
+importing every submodule (and optional dependencies) at package import time.
+"""
 
+from typing import TYPE_CHECKING
+
+from .registry import (
+    MODEL_REGISTRY,
+    CONFIG_REGISTRY,
+    get_model_class,
+    get_config_class,
+    create_model,
+    list_models,
+)
+
+if TYPE_CHECKING:
+    from ..models.airformer import AirFormer, AirFormerConfig
+    from ..models.autoformer import Autoformer, AutoformerConfig
+    from ..models.basisformer import BasisFormer, BasisFormerConfig
+    from ..models.card import CARD, CARDConfig
+    from ..models.cats import CATS, CATSConfig
+    from ..models.contiformer import ContiFormer, ContiFormerConfig
+    from ..models.crossformer import Crossformer, CrossformerConfig
+    from ..models.deformable_tst import DeformableTST, DeformableTSTConfig
+    from ..models.earthformer import Earthformer, EarthformerConfig
+    from ..models.etsformer import ETSformer, ETSformerConfig
+    from ..models.fedformer import FEDformer, FEDformerConfig
+    from ..models.informer import Informer, InformerConfig
+    from ..models.itransformer import iTransformer, iTransformerConfig
+    from ..models.multipatchformer import MultiPatchFormer, MultiPatchFormerConfig
+    from ..models.nonstationary_transformer import (
+        NonstationaryTransformer,
+        NonstationaryTransformerConfig,
+    )
+    from ..models.pathformer import Pathformer, PathformerConfig
+    from ..models.quatformer import Quatformer, QuatformerConfig
+    from ..models.reformer import Reformer, ReformerConfig
+    from ..models.scaleformer import Scaleformer, ScaleformerConfig
+    from ..models.spacetimeformer import Spacetimeformer, SpacetimeformerConfig
+    from ..models.tft import TFT, TFTConfig
+    from ..models.timexer import TimeXer, TimeXerConfig
+    from ..models.tpatchgnn import tPatchGNN, tPatchGNNConfig
+    from ..models.transformer import VanillaTransformer, TransformerConfig
+    from ..models.triformer import Triformer, TriformerConfig
+
+# Public symbols exposed by this module.
 __all__ = [
     "AirFormer", "AirFormerConfig",
     "Autoformer", "AutoformerConfig",
@@ -36,7 +56,7 @@ __all__ = [
     "Crossformer", "CrossformerConfig",
     "DeformableTST", "DeformableTSTConfig",
     "Earthformer", "EarthformerConfig",
-    "ETSformer", "ETSFormerConfig",
+    "ETSformer", "ETSformerConfig",
     "FEDformer", "FEDformerConfig",
     "Informer", "InformerConfig",
     "iTransformer", "iTransformerConfig",
@@ -52,4 +72,38 @@ __all__ = [
     "TimeXer", "TimeXerConfig",
     "VanillaTransformer", "TransformerConfig",
     "Triformer", "TriformerConfig",
+    # Registry helpers
+    "MODEL_REGISTRY", "CONFIG_REGISTRY",
+    "get_model_class", "get_config_class", "create_model", "list_models",
 ]
+
+
+# Backward-compat alias (old typo in __all__).
+_COMPAT_ALIASES = {
+    "ETSFormerConfig": "ETSformerConfig",
+    "SpaceTimeFormer": "Spacetimeformer",
+    "SpaceTimeFormerConfig": "SpacetimeformerConfig",
+    "TPatchGNN": "tPatchGNN",
+    "TPatchGNNConfig": "tPatchGNNConfig",
+    "ITransformer": "iTransformer",
+    "ITransformerConfig": "iTransformerConfig",
+}
+
+
+def __getattr__(name: str):
+    """Lazy-load model/config classes on first access."""
+    target_name = _COMPAT_ALIASES.get(name, name)
+
+    for model_name, model_cls_name in MODEL_REGISTRY.items():
+        if target_name == model_cls_name:
+            return get_model_class(model_name)
+
+    for model_name, config_cls_name in CONFIG_REGISTRY.items():
+        if target_name == config_cls_name:
+            return get_config_class(model_name)
+
+    raise AttributeError(f"module '{__name__}' has no attribute '{name}'")
+
+
+def __dir__() -> list[str]:
+    return sorted(set(__all__ + list(_COMPAT_ALIASES.keys())))

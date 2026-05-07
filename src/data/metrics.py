@@ -6,7 +6,7 @@ needed.
 
 Typical usage::
 
-    from src.data.metrics import mse, mae, compute_all_metrics
+    from .metrics import mse, mae, compute_all_metrics
 
     loss = mse(pred, target)               # tensor scalar
     report = compute_all_metrics(pred, target)  # dict[str, Tensor]

@@ -17,11 +17,11 @@ import torch
 import torch.nn as nn
 from torch.utils.checkpoint import checkpoint
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.tft.config import TFTConfig
-from src.models.tft.embed import GatedResidualNetwork, GateAddNorm
-from src.models.tft.attention import InterpretableMultiHeadAttention
-from src.models.tft.encoder import VariableSelectionNetwork, StaticCovariateEncoder
+from ...interfaces.base_model import BaseTransformerModel
+from .config import TFTConfig
+from .embed import GatedResidualNetwork, GateAddNorm
+from .attention import InterpretableMultiHeadAttention
+from .encoder import VariableSelectionNetwork, StaticCovariateEncoder
 
 
 class TemporalFusionTransformer(BaseTransformerModel):

@@ -1,0 +1,100 @@
+# PyPI Hardening Guide (API/UX Focus)
+
+## Status Legend
+- [x] Completed
+- [ ] Pending
+- [~] In progress / partially addressed
+
+## Findings And Actions
+
+### 1) Public import is fragile due to eager imports in models __init__
+- Problem: importing `src.models` loaded all models and coupled optional deps.
+- Action: switch to lazy imports and avoid eager loading.
+- Status: [x] Completed
+- Implemented:
+  - Replaced eager imports in `src/models/__init__.py` with module-level `__getattr__` lazy loading.
+  - Added backward-compatible alias handling for historical typo names.
+
+### 2) Hard coupling to `src` namespace in internal imports
+- Problem: pervasive absolute `from src...` imports reduce namespace flexibility.
+- Action: progressively migrate internal imports to relative imports and define stable external namespace.
+- Status: [ ] Pending
+- Notes:
+  - This is a broad refactor touching many files and should be done in phases to avoid regressions.
+  - Root package `src/__init__.py` was modernized and now uses relative imports, but full internal migration is still pending.
+
+### 3) Public export inconsistency (`ETSFormerConfig` typo in __all__)
+- Problem: `__all__` had `ETSFormerConfig` while symbol is `ETSformerConfig`.
+- Action: fix public export and keep compatibility alias.
+- Status: [x] Completed
+- Implemented:
+  - Corrected public export to `ETSformerConfig`.
+  - Added compatibility alias `ETSFormerConfig -> ETSformerConfig` in lazy API layer.
+
+### 4) Forward contract heterogeneity across models
+- Problem: `forward` signatures differ significantly model-to-model.
+- Action: provide unified user-facing inference entry point (`predict(batch)`).
+- Status: [x] Completed
+- Implemented:
+  - Added `predict(batch, device="cpu")` in `BaseTransformerModel` supporting common batch patterns:
+    - seq2seq (`x`, `x_mark`, `y_mark`, optional `y_full`/`y`)
+    - encoder-only (`x` and optional `x_mark`)
+    - irregular TS (`x`, `x_time`, `x_mask`, `pred_time`)
+
+### 5) NST optional decoder input can crash when None
+- Problem: `decoder_input_ids` was optional in signature but used unguarded.
+- Action: explicit validation and safe fallback construction.
+- Status: [x] Completed
+- Implemented:
+  - Added fallback decoder input creation when `decoder_input_ids is None`.
+  - Added explicit length validation (`len >= pred_len`) with clear error message.
+
+### 6) Inconsistent public naming conventions
+- Problem: mixed naming style (`tPatchGNN`, `Spacetimeformer`, etc.) in API surface.
+- Action: normalize naming policy and keep aliases for backward compatibility.
+- Status: [~] In progress / partially addressed
+- Notes:
+  - Added compatibility aliases in `src/models/__init__.py`:
+    - `SpaceTimeFormer` -> `Spacetimeformer`
+    - `TPatchGNN` -> `tPatchGNN`
+    - `ITransformer` -> `iTransformer`
+  - Added model name aliases in `src/models/registry.py` for ergonomic factory usage.
+  - Full naming policy + deprecation warnings remain pending.
+
+### 7) BaseConfig mixes NLP-style generic fields with TS forecasting usage
+- Problem: confusing defaults and fields for third-party users.
+- Action: introduce a minimal forecasting-oriented base config and keep legacy optional.
+- Status: [x] Completed
+- Implemented:
+  - Added `src/config/forecast_base_config.py` with forecasting-oriented shared fields.
+  - Migrated model configs to inherit from `ForecastBaseConfig`.
+  - Kept `BaseConfig` as legacy compatibility layer.
+
+## New Infrastructure Added
+- [x] `src/models/registry.py`
+  - `MODEL_REGISTRY`, `CONFIG_REGISTRY`
+  - `get_model_class`, `get_config_class`, `create_model`, `list_models`
+- [x] `src/models/__init__.py` now exposes lazy API + registry helpers
+- [x] `src/__init__.py` now exposes stable root entry points for third-party usage:
+  - `create_model`, `get_model_class`, `get_config_class`, `list_models`
+- [x] `src/config/forecast_base_config.py` introduced for forecasting-first config design
+
+## Forecasting Scope Verification
+- [x] All model implementations currently exposed under `src/models/` are time-series forecasting models.
+- [x] No classification/NLP-only model APIs are exposed in the public model registry.
+- [~] Keep this check as a release gate for future model additions.
+
+## Tests Added
+- [x] `tests/test_public_api.py`
+  - validates root exports and factory usage
+  - validates registry aliases
+  - validates lazy API compatibility aliases
+
+## Recommended Next Steps
+1. Migrate internal imports from absolute `src.*` to relative imports package-by-package.
+2. Define naming policy (canonical names + aliases) and implement deprecation warnings.
+3. Introduce `ForecastBaseConfig` and migrate model configs incrementally.
+4. Add tests for:
+  - [x] lazy import behavior (API compatibility aliases)
+  - [x] registry factory / alias behavior
+  - [x] `BaseTransformerModel.predict()` across representative model families

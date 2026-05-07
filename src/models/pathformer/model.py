@@ -15,10 +15,10 @@ from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.pathformer.config import PathformerConfig
-from src.models.pathformer.embed import RevIN
-from src.models.pathformer.encoder import AMS
+from ...interfaces.base_model import BaseTransformerModel
+from .config import PathformerConfig
+from .embed import RevIN
+from .encoder import AMS
 
 
 class Pathformer(BaseTransformerModel):

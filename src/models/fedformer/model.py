@@ -10,13 +10,13 @@ import torch.nn as nn
 import torch.nn.functional as F
 from typing import Any, Dict, List, Optional, Tuple
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.fedformer.config import FEDformerConfig
-from src.models.fedformer.embed import (
+from ...interfaces.base_model import BaseTransformerModel
+from .config import FEDformerConfig
+from .embed import (
     DataEmbedding_wo_pos, SeriesDecomp, SeriesDecompMulti
 )
-from src.models.fedformer.encoder import Encoder, EncoderLayer, Decoder, DecoderLayer
-from src.models.fedformer.attention import (
+from .encoder import Encoder, EncoderLayer, Decoder, DecoderLayer
+from .attention import (
     FourierBlock, FourierCrossAttention,
     MultiWaveletTransform, MultiWaveletCross
 )

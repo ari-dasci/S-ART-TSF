@@ -28,7 +28,7 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
-from src.models.contiformer.ode import (
+from .ode import (
     TimeVariableODE,
     build_fc_odefunc,
 )

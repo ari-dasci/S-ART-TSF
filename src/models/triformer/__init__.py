@@ -1,13 +1,13 @@
 """Triformer model package"""
 
-from src.models.triformer.config import TriformerConfig
-from src.models.triformer.model import Triformer
-from src.models.triformer.attention import (
+from .config import TriformerConfig
+from .model import Triformer
+from .attention import (
     CustomLinear,
     WeightGenerator,
     TemporalAttention,
 )
-from src.models.triformer.encoder import TriformerLayer
+from .encoder import TriformerLayer
 
 __all__ = [
     "TriformerConfig",

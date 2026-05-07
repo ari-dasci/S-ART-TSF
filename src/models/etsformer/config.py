@@ -5,11 +5,11 @@ Paper: https://arxiv.org/abs/2202.01381
 """
 
 from dataclasses import dataclass
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
 @dataclass
-class ETSformerConfig(BaseConfig):
+class ETSformerConfig(ForecastBaseConfig):
     """
     Configuration for ETSformer model.
 

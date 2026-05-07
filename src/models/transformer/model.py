@@ -9,12 +9,12 @@ from typing import Any, Dict, List, Tuple
 import torch
 import torch.nn as nn
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.transformer.config import TransformerConfig
-from src.models.transformer.embed import DataEmbedding
-from src.models.transformer.attention import FullAttention, AttentionLayer
-from src.models.transformer.encoder import Encoder, EncoderLayer
-from src.models.transformer.decoder import Decoder, DecoderLayer
+from ...interfaces.base_model import BaseTransformerModel
+from .config import TransformerConfig
+from .embed import DataEmbedding
+from .attention import FullAttention, AttentionLayer
+from .encoder import Encoder, EncoderLayer
+from .decoder import Decoder, DecoderLayer
 
 
 class VanillaTransformer(BaseTransformerModel):

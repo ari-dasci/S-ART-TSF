@@ -5,11 +5,11 @@ Paper: https://arxiv.org/abs/2310.06625
 """
 
 from dataclasses import dataclass
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
 @dataclass
-class iTransformerConfig(BaseConfig):
+class iTransformerConfig(ForecastBaseConfig):
     """
     Configuration for iTransformer model.
 

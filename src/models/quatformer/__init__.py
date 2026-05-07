@@ -7,19 +7,19 @@ Paper: "Learning to Rotate: Quaternion Transformer for Complicated
 GitHub: https://github.com/DAMO-DI-ML/KDD2022-Quatformer
 """
 
-from src.models.quatformer.config import QuatformerConfig
-from src.models.quatformer.model import Quatformer
-from src.models.quatformer.attention import (
+from .config import QuatformerConfig
+from .model import Quatformer
+from .attention import (
     QuaternionAttention,
     LearningToRotateAttentionLayer,
     DecouplingLearningToRotateAttentionLayer,
 )
-from src.models.quatformer.embed import (
+from .embed import (
     TokenEmbedding,
     TimeFeatureEmbedding,
     DataEmbeddingWithoutPosition,
 )
-from src.models.quatformer.blocks import (
+from .blocks import (
     TrendNorm,
     SeriesDecomp,
     QuatEncoderLayer,

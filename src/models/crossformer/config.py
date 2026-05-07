@@ -12,10 +12,10 @@ Paper: "Crossformer: Transformer Utilizing Cross-Dimension Dependency
 
 from typing import Dict, Any
 
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
-class CrossformerConfig(BaseConfig):
+class CrossformerConfig(ForecastBaseConfig):
     """
     Configuration class for Crossformer.
 

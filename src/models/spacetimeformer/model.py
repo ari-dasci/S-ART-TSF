@@ -16,17 +16,17 @@ from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.spacetimeformer.config import SpacetimeformerConfig
-from src.models.spacetimeformer.embed import (
+from ...interfaces.base_model import BaseTransformerModel
+from .config import SpacetimeformerConfig
+from .embed import (
     SpacetimeformerEmbedding,
     ConvBlock,
     Normalization,
     fold_for_pred,
 )
-from src.models.spacetimeformer.attention import AttentionLayer
-from src.models.spacetimeformer.encoder import Encoder, EncoderLayer
-from src.models.spacetimeformer.decoder import Decoder, DecoderLayer
+from .attention import AttentionLayer
+from .encoder import Encoder, EncoderLayer
+from .decoder import Decoder, DecoderLayer
 
 
 class Spacetimeformer(BaseTransformerModel):

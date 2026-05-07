@@ -3,14 +3,16 @@
 from dataclasses import dataclass, asdict, field
 from typing import Dict, Any, Optional
 
+from .forecast_base_config import ForecastBaseConfig
+
 
 @dataclass
-class BaseConfig:
+class BaseConfig(ForecastBaseConfig):
     """
-    Base configuration for transformer models.
-    
-    All model-specific configs should inherit from this class
-    and add their own parameters.
+    Legacy base configuration.
+
+    New forecasting model configs should prefer ``ForecastBaseConfig``.
+    The fields below are retained for backward compatibility only.
     """
 
     # Model architecture
@@ -26,13 +28,7 @@ class BaseConfig:
     initializer_range: float = 0.02
     layer_norm_eps: float = 1e-12
 
-    # Training parameters
-    learning_rate: float = 1e-4
-    weight_decay: float = 0.01
-    warmup_steps: int = 0
-    eps: float = 1e-8
-
-    # Tokenizer and data
+    # Tokenizer and data (legacy NLP-centric field)
     vocab_size: int = 30522
 
     def to_dict(self) -> Dict[str, Any]:

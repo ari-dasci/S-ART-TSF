@@ -1,11 +1,11 @@
 """Configuration for Vanilla Transformer model"""
 
 from dataclasses import dataclass
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
 @dataclass
-class TransformerConfig(BaseConfig):
+class TransformerConfig(ForecastBaseConfig):
     """
     Configuration for the Vanilla Transformer model adapted for time series forecasting.
 

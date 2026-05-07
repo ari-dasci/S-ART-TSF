@@ -3,11 +3,11 @@
 from dataclasses import dataclass, field
 from typing import Tuple
 
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
 @dataclass
-class NonstationaryTransformerConfig(BaseConfig):
+class NonstationaryTransformerConfig(ForecastBaseConfig):
     """
     Configuration for Non-stationary Transformer.
 
@@ -43,3 +43,6 @@ class NonstationaryTransformerConfig(BaseConfig):
 
     # Output
     output_attention: bool = False
+
+    # Backbone selection
+    backbone: str = "default"

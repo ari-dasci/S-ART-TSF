@@ -4,8 +4,8 @@ import torch
 import torch.nn as nn
 from torch import Tensor
 
-from src.models.cats.attention import MultiheadCrossAttention
-from src.models.cats.modules import GEGLU, QueryAdaptiveMasking
+from .attention import MultiheadCrossAttention
+from .modules import GEGLU, QueryAdaptiveMasking
 
 
 class DecoderLayer(nn.Module):

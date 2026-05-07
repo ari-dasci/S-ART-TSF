@@ -14,10 +14,10 @@ Paper: "ContiFormer: Continuous-Time Transformer for Irregular Time Series Model
 
 from typing import Dict, Any
 
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
-class ContiFormerConfig(BaseConfig):
+class ContiFormerConfig(ForecastBaseConfig):
     """
     Configuration class for ContiFormer.
 

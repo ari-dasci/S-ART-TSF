@@ -36,11 +36,11 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.earthformer.config import EarthformerConfig
+from ...interfaces.base_model import BaseTransformerModel
+from .config import EarthformerConfig
 
 # 3D modules
-from src.models.earthformer.embed import (
+from .embed import (
     InitialEncoder,
     FinalDecoder,
     PosEmbed,
@@ -48,11 +48,11 @@ from src.models.earthformer.embed import (
     FinalDecoder1D,
     PosEmbed1D,
 )
-from src.models.earthformer.encoder import (
+from .encoder import (
     CuboidTransformerEncoder,
     WindowTransformerEncoder,
 )
-from src.models.earthformer.decoder import (
+from .decoder import (
     CuboidTransformerDecoder,
     WindowTransformerDecoder,
 )
@@ -125,7 +125,7 @@ class Earthformer(BaseTransformerModel):
         )
 
         # Compute temporal length after initial encoder
-        from src.models.earthformer.embed import PatchMerging1D
+        from .embed import PatchMerging1D
         _pm = PatchMerging1D(dim=base_units, out_dim=base_units, downsample=ds)
         T_enc = _pm.get_out_shape((seq_len, base_units))[0]
         enc_input_shape = (T_enc, base_units)

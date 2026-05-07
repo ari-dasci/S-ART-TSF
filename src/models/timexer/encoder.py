@@ -11,7 +11,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint
 
-from src.models.timexer.attention import AttentionLayer
+from .attention import AttentionLayer
 
 
 class TimeXerEncoderLayer(nn.Module):

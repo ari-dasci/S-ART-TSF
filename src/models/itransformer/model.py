@@ -26,11 +26,11 @@ from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 
-from src.data.revin import RevIN
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.itransformer.config import iTransformerConfig
-from src.models.itransformer.embed import InvertedEmbedding
-from src.models.itransformer.encoder import EncoderLayer, Encoder
+from ...data.revin import RevIN
+from ...interfaces.base_model import BaseTransformerModel
+from .config import iTransformerConfig
+from .embed import InvertedEmbedding
+from .encoder import EncoderLayer, Encoder
 
 
 class iTransformer(BaseTransformerModel):

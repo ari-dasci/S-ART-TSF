@@ -33,6 +33,30 @@ D_FF, N_TIME = 128, 4
 SCALES = [8, 4, 2, 1]
 
 
+class _DummyScaleformerBackbone(nn.Module):
+    """Simple custom backbone used for dependency-injection tests."""
+
+    def __init__(self, d_model: int, c_out: int):
+        super().__init__()
+        self.proj = nn.Linear(d_model, c_out)
+
+    def forward(self, enc_emb: torch.Tensor, dec_emb: torch.Tensor) -> torch.Tensor:
+        del enc_emb
+        return self.proj(dec_emb)
+
+
+class _DummyScaleformerTupleBackbone(nn.Module):
+    """Custom backbone that returns a tuple to validate contract handling."""
+
+    def __init__(self, d_model: int, c_out: int):
+        super().__init__()
+        self.proj = nn.Linear(d_model, c_out)
+
+    def forward(self, enc_emb: torch.Tensor, dec_emb: torch.Tensor):
+        del enc_emb
+        return self.proj(dec_emb), {"aux": None}
+
+
 def _make_config(**overrides) -> ScaleformerConfig:
     defaults = dict(
         seq_len=SEQ, label_len=LABEL, pred_len=PRED,
@@ -387,6 +411,12 @@ class TestScaleformerInit:
         assert "Scaleformer" in r
         assert "scales" in r
 
+    def test_custom_backbone_injection(self):
+        cfg = _make_config()
+        backbone = _DummyScaleformerBackbone(cfg.d_model, cfg.c_out)
+        model = Scaleformer(cfg, backbone=backbone)
+        assert model.backbone is backbone
+
 
 # =====================================================================
 #  Full Model – forward pass
@@ -457,6 +487,28 @@ class TestScaleformerForward:
         out = model(x_enc, x_mark_enc, x_dec, x_mark_dec)
         assert out.shape == (B, cfg.pred_len, cfg.c_out)
         assert not torch.isnan(out).any()
+
+    def test_custom_backbone_output_shape(self):
+        cfg = _make_config()
+        model = Scaleformer(
+            cfg,
+            backbone=_DummyScaleformerBackbone(cfg.d_model, cfg.c_out),
+        )
+        model.eval()
+        x_enc, x_mark_enc, x_dec, x_mark_dec, _ = _make_batch(cfg)
+        out = model(x_enc, x_mark_enc, x_dec, x_mark_dec)
+        assert out.shape == (B, cfg.pred_len, cfg.c_out)
+
+    def test_custom_tuple_backbone_output_shape(self):
+        cfg = _make_config()
+        model = Scaleformer(
+            cfg,
+            backbone=_DummyScaleformerTupleBackbone(cfg.d_model, cfg.c_out),
+        )
+        model.eval()
+        x_enc, x_mark_enc, x_dec, x_mark_dec, _ = _make_batch(cfg)
+        out = model(x_enc, x_mark_enc, x_dec, x_mark_dec)
+        assert out.shape == (B, cfg.pred_len, cfg.c_out)
 
 
 # =====================================================================

@@ -16,10 +16,10 @@ from typing import Any, Dict, List, Tuple
 import torch
 import torch.nn as nn
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.tpatchgnn.config import tPatchGNNConfig
-from src.models.tpatchgnn.embed import LearnableTimeEncoding
-from src.models.tpatchgnn.encoder import tPatchGNNEncoder
+from ...interfaces.base_model import BaseTransformerModel
+from .config import tPatchGNNConfig
+from .embed import LearnableTimeEncoding
+from .encoder import tPatchGNNEncoder
 
 
 class tPatchGNN(BaseTransformerModel):

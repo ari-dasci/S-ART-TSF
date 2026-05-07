@@ -16,10 +16,10 @@ from typing import Any, Dict, List, Tuple
 import torch
 import torch.nn as nn
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.timexer.config import TimeXerConfig
-from src.models.timexer.embed import EnEmbedding, ExEmbedding, FlattenHead
-from src.models.timexer.encoder import TimeXerEncoderLayer, TimeXerEncoder
+from ...interfaces.base_model import BaseTransformerModel
+from .config import TimeXerConfig
+from .embed import EnEmbedding, ExEmbedding, FlattenHead
+from .encoder import TimeXerEncoderLayer, TimeXerEncoder
 
 
 class TimeXer(BaseTransformerModel):

@@ -5,8 +5,8 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint
 
-from src.models.tpatchgnn.embed import LearnableTimeEncoding, PositionalEncoding
-from src.models.tpatchgnn.attention import GraphConv, TimeAdaptiveGSLLayer
+from .embed import LearnableTimeEncoding, PositionalEncoding
+from .attention import GraphConv, TimeAdaptiveGSLLayer
 
 
 class TTCN(nn.Module):

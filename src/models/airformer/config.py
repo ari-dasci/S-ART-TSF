@@ -13,10 +13,10 @@ Paper: "AirFormer: Predicting Nationwide Air Quality in China with Transformers"
 
 from typing import Dict, Any
 
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
-class AirFormerConfig(BaseConfig):
+class AirFormerConfig(ForecastBaseConfig):
     """
     Configuration class for AirFormer.
 

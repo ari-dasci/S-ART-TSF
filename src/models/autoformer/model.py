@@ -4,13 +4,13 @@ from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.autoformer.config import AutoformerConfig
-from src.models.autoformer.embed import DataEmbedding_wo_pos
-from src.models.autoformer.autocorrelation import AutoCorrelation, AutoCorrelationLayer
-from src.models.autoformer.encoder import Encoder, EncoderLayer
-from src.models.autoformer.decoder import Decoder, DecoderLayer
-from src.models.autoformer.decomp import series_decomp, my_Layernorm
+from ...interfaces.base_model import BaseTransformerModel
+from .config import AutoformerConfig
+from .embed import DataEmbedding_wo_pos
+from .autocorrelation import AutoCorrelation, AutoCorrelationLayer
+from .encoder import Encoder, EncoderLayer
+from .decoder import Decoder, DecoderLayer
+from .decomp import series_decomp, my_Layernorm
 
 
 class Autoformer(BaseTransformerModel):

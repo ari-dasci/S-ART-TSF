@@ -12,7 +12,7 @@ run directly on GPU tensors without a CPU round-trip.
 
 Typical usage::
 
-    from src.data.scalers import StandardScaler
+    from .scalers import StandardScaler
 
     scaler = StandardScaler()
     scaler.fit(train_array)             # np.ndarray or torch.Tensor

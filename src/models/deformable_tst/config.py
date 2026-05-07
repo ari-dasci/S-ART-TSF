@@ -2,11 +2,11 @@
 
 from dataclasses import dataclass, field
 from typing import List
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
 @dataclass
-class DeformableTSTConfig(BaseConfig):
+class DeformableTSTConfig(ForecastBaseConfig):
     """
     Configuration for DeformableTST.
 

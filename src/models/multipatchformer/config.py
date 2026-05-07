@@ -5,11 +5,11 @@ Paper: https://www.nature.com/articles/s41598-024-82417-4
 """
 
 from dataclasses import dataclass
-from src.config.base_config import BaseConfig
+from ...config.forecast_base_config import ForecastBaseConfig
 
 
 @dataclass
-class MultiPatchFormerConfig(BaseConfig):
+class MultiPatchFormerConfig(ForecastBaseConfig):
     """
     Configuration for MultiPatchFormer model.
 

@@ -4,7 +4,7 @@ import torch
 import torch.nn as nn
 
 # RevIN has been consolidated into ``src.data.revin``.
-from src.data.revin import RevIN  # noqa: F401 – re-exported for back-compat
+from ...data.revin import RevIN  # noqa: F401 – re-exported for back-compat
 
 
 # ---------------------------------------------------------------------------
