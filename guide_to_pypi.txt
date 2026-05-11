@@ -18,10 +18,11 @@
 ### 2) Hard coupling to `src` namespace in internal imports
 - Problem: pervasive absolute `from src...` imports reduce namespace flexibility.
 - Action: progressively migrate internal imports to relative imports and define stable external namespace.
-- Status: [ ] Pending
-- Notes:
-  - This is a broad refactor touching many files and should be done in phases to avoid regressions.
-  - Root package `src/__init__.py` was modernized and now uses relative imports, but full internal migration is still pending.
+- Status: [x] Completed
+- Implemented:
+  - Migrated internal imports under `src/models`, `src/interfaces`, and `src/config` away from `from src...` to package-relative imports.
+  - Verified that no internal `from src.` imports remain in the core package surface.
+  - Preserved the public external namespace through `src/__init__.py` and the lazy `src.models` API.
 
 ### 3) Public export inconsistency (`ETSFormerConfig` typo in __all__)
 - Problem: `__all__` had `ETSFormerConfig` while symbol is `ETSformerConfig`.
@@ -52,14 +53,15 @@
 ### 6) Inconsistent public naming conventions
 - Problem: mixed naming style (`tPatchGNN`, `Spacetimeformer`, etc.) in API surface.
 - Action: normalize naming policy and keep aliases for backward compatibility.
-- Status: [~] In progress / partially addressed
-- Notes:
+- Status: [x] Completed
+- Implemented:
   - Added compatibility aliases in `src/models/__init__.py`:
     - `SpaceTimeFormer` -> `Spacetimeformer`
     - `TPatchGNN` -> `tPatchGNN`
     - `ITransformer` -> `iTransformer`
+    - `ETSFormerConfig` -> `ETSformerConfig`
   - Added model name aliases in `src/models/registry.py` for ergonomic factory usage.
-  - Full naming policy + deprecation warnings remain pending.
+  - Added `DeprecationWarning` emissions on alias access so the public API keeps backward compatibility while steering users toward canonical names.
 
 ### 7) BaseConfig mixes NLP-style generic fields with TS forecasting usage
 - Problem: confusing defaults and fields for third-party users.
@@ -89,12 +91,19 @@
   - validates root exports and factory usage
   - validates registry aliases
   - validates lazy API compatibility aliases
+  - validates deprecation warnings for historical alias names
+
+## Compatibility Follow-Ups Completed
+- [x] Restored legacy config fields still required by existing public model/tests in `FEDformerConfig`.
+- [x] Restored legacy config fields still required by existing public model/tests in `InformerConfig`.
+- [x] Verified that the forecasting-oriented config migration did not break the existing public constructors for those models.
+
+## Validation
+- [x] Focused API validation: `tests/test_public_api.py`
+- [x] Focused compatibility validation: `tests/test_fedformer.py`
+- [x] Focused compatibility validation: `tests/test_informer.py`
+- [x] Full repository suite: `1500 passed`
 
 ## Recommended Next Steps
-1. Migrate internal imports from absolute `src.*` to relative imports package-by-package.
-2. Define naming policy (canonical names + aliases) and implement deprecation warnings.
-3. Introduce `ForecastBaseConfig` and migrate model configs incrementally.
-4. Add tests for:
-  - [x] lazy import behavior (API compatibility aliases)
-  - [x] registry factory / alias behavior
-  - [x] `BaseTransformerModel.predict()` across representative model families
+1. Revisar los `FutureWarning` restantes de PyTorch en carga de checkpoints y `weight_norm` antes de un release público.
+2. Añadir smoke tests de instalación/importación desde wheel o sdist si el siguiente paso es publicar en PyPI.

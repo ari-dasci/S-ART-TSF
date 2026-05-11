@@ -3,7 +3,7 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-import torch.nn.utils.weight_norm as wn
+from torch.nn.utils.parametrizations import weight_norm
 
 
 class ChannelCrossAttention(nn.Module):
@@ -24,10 +24,10 @@ class ChannelCrossAttention(nn.Module):
         d_keys = d_keys or (d_model // n_heads)
         d_values = d_values or (d_model // n_heads)
 
-        self.query_projection = wn(nn.Linear(d_model, d_keys * n_heads))
-        self.key_projection = wn(nn.Linear(d_model, d_keys * n_heads))
-        self.value_projection = wn(nn.Linear(d_model, d_values * n_heads))
-        self.out_projection = wn(nn.Linear(d_values * n_heads, d_model))
+        self.query_projection = weight_norm(nn.Linear(d_model, d_keys * n_heads))
+        self.key_projection = weight_norm(nn.Linear(d_model, d_keys * n_heads))
+        self.value_projection = weight_norm(nn.Linear(d_model, d_values * n_heads))
+        self.out_projection = weight_norm(nn.Linear(d_values * n_heads, d_model))
 
         self.n_heads = n_heads
         self.d_keys = d_keys
@@ -93,8 +93,8 @@ class LastLayer(nn.Module):
         super().__init__()
         d_keys = d_keys or (d_model // n_heads)
 
-        self.query_projection = wn(nn.Linear(d_model, d_keys * n_heads))
-        self.key_projection = wn(nn.Linear(d_model, d_keys * n_heads))
+        self.query_projection = weight_norm(nn.Linear(d_model, d_keys * n_heads))
+        self.key_projection = weight_norm(nn.Linear(d_model, d_keys * n_heads))
         self.n_heads = n_heads
         self.scale = d_keys ** -0.5
 

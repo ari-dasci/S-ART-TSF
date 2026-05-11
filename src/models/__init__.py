@@ -4,6 +4,7 @@ This module exposes model and config classes via lazy imports to avoid
 importing every submodule (and optional dependencies) at package import time.
 """
 
+import warnings
 from typing import TYPE_CHECKING
 
 from .registry import (
@@ -90,9 +91,30 @@ _COMPAT_ALIASES = {
 }
 
 
+_CANONICAL_NAME_POLICY = {
+    "ETSFormerConfig": "ETSformerConfig",
+    "SpaceTimeFormer": "Spacetimeformer",
+    "SpaceTimeFormerConfig": "SpacetimeformerConfig",
+    "TPatchGNN": "tPatchGNN",
+    "TPatchGNNConfig": "tPatchGNNConfig",
+    "ITransformer": "iTransformer",
+    "ITransformerConfig": "iTransformerConfig",
+}
+
+
 def __getattr__(name: str):
     """Lazy-load model/config classes on first access."""
     target_name = _COMPAT_ALIASES.get(name, name)
+
+    if name in _CANONICAL_NAME_POLICY:
+        warnings.warn(
+            (
+                f"'{name}' is deprecated and will be removed in a future release. "
+                f"Use '{_CANONICAL_NAME_POLICY[name]}' instead."
+            ),
+            DeprecationWarning,
+            stacklevel=2,
+        )
 
     for model_name, model_cls_name in MODEL_REGISTRY.items():
         if target_name == model_cls_name:

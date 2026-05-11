@@ -1,7 +1,9 @@
 """Public API tests for third-party usage ergonomics."""
 
+import warnings
+
 from src import BaseTransformerModel, create_model, list_models
-from src.models import ETSFormerConfig, ETSformerConfig, SpaceTimeFormer
+from src import models as public_models
 from src.models.registry import get_model_class
 from src.models.scaleformer import ScaleformerConfig
 
@@ -37,5 +39,18 @@ def test_registry_accepts_alias_names() -> None:
 
 
 def test_lazy_api_compat_aliases() -> None:
-    assert ETSFormerConfig is ETSformerConfig
-    assert SpaceTimeFormer.__name__ == "Spacetimeformer"
+    with warnings.catch_warnings(record=True):
+        warnings.simplefilter("ignore", DeprecationWarning)
+        assert public_models.ETSFormerConfig is public_models.ETSformerConfig
+        assert public_models.SpaceTimeFormer.__name__ == "Spacetimeformer"
+
+
+def test_lazy_api_compat_aliases_emit_deprecation_warnings() -> None:
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", DeprecationWarning)
+        _ = public_models.ITransformer
+        _ = public_models.TPatchGNN
+
+    messages = [str(item.message) for item in caught]
+    assert any("Use 'iTransformer' instead." in message for message in messages)
+    assert any("Use 'tPatchGNN' instead." in message for message in messages)

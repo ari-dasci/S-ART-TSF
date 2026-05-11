@@ -33,6 +33,14 @@ class InformerConfig(ForecastBaseConfig):
     freq: str = "h"  # frequency for time features
     
     # Architecture specifics
+    hidden_size: int = 512
+    num_attention_heads: int = 8
+    num_hidden_layers: int = 2
+    intermediate_size: int = 2048
+    hidden_dropout_prob: float = 0.05
+    attention_probs_dropout_prob: float = 0.1
+    hidden_act: str = "gelu"
+
     padding: int = 0
     distil: bool = True
     mix: bool = True

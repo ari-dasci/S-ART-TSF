@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import torch
 import torch.nn as nn
-import torch.nn.utils.weight_norm as wn
+from torch.nn.utils.parametrizations import weight_norm
 
 from ...interfaces.base_model import BaseTransformerModel
 from .config import BasisFormerConfig
@@ -63,10 +63,10 @@ class BasisFormer(BaseTransformerModel):
         self.MLP_sy = MLPBottleneck(head_pred, pred_len, bottle_pred)
 
         # Projections
-        self.project1 = wn(nn.Linear(seq_len, config.d_model))
-        self.project2 = wn(nn.Linear(seq_len, config.d_model))
-        self.project3 = wn(nn.Linear(pred_len, config.d_model))
-        self.project4 = wn(nn.Linear(pred_len, config.d_model))
+        self.project1 = weight_norm(nn.Linear(seq_len, config.d_model))
+        self.project2 = weight_norm(nn.Linear(seq_len, config.d_model))
+        self.project3 = weight_norm(nn.Linear(pred_len, config.d_model))
+        self.project4 = weight_norm(nn.Linear(pred_len, config.d_model))
 
         # Basis mapping MLP
         self.map_MLP = MLPBottleneck(
@@ -86,9 +86,9 @@ class BasisFormer(BaseTransformerModel):
 
         # Optional multivariate projections
         if self.is_ms:
-            self.MLP_MS = wn(nn.Linear(config.enc_in, 1))
-            self.mean_MS = wn(nn.Linear(config.enc_in, 1))
-            self.std_MS = wn(nn.Linear(config.enc_in, 1))
+            self.MLP_MS = weight_norm(nn.Linear(config.enc_in, 1))
+            self.mean_MS = weight_norm(nn.Linear(config.enc_in, 1))
+            self.std_MS = weight_norm(nn.Linear(config.enc_in, 1))
 
     # ------------------------------------------------------------------ #
     #  Repr

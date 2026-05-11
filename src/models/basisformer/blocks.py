@@ -3,7 +3,7 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-import torch.nn.utils.weight_norm as wn
+from torch.nn.utils.parametrizations import weight_norm
 
 from .attention import ChannelCrossAttention, LastLayer
 
@@ -16,16 +16,16 @@ class MLPBottleneck(nn.Module):
     ) -> None:
         super().__init__()
         self.linear1 = nn.Sequential(
-            wn(nn.Linear(input_len, bottleneck, bias=bias)),
+            weight_norm(nn.Linear(input_len, bottleneck, bias=bias)),
             nn.ReLU(),
-            wn(nn.Linear(bottleneck, bottleneck, bias=bias)),
+            weight_norm(nn.Linear(bottleneck, bottleneck, bias=bias)),
         )
         self.linear2 = nn.Sequential(
-            wn(nn.Linear(bottleneck, bottleneck)),
+            weight_norm(nn.Linear(bottleneck, bottleneck)),
             nn.ReLU(),
-            wn(nn.Linear(bottleneck, output_len)),
+            weight_norm(nn.Linear(bottleneck, output_len)),
         )
-        self.skip = wn(nn.Linear(input_len, bottleneck, bias=bias))
+        self.skip = weight_norm(nn.Linear(input_len, bottleneck, bias=bias))
         self.act = nn.ReLU()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -49,8 +49,8 @@ class BCAB(nn.Module):
 
         # Basis ← Series cross-attention
         self.cross_attention_basis = ChannelCrossAttention(d_model, n_heads, dropout=dropout)
-        self.conv1_basis = wn(nn.Linear(d_model, d_ff))
-        self.conv2_basis = wn(nn.Linear(d_ff, d_model))
+        self.conv1_basis = weight_norm(nn.Linear(d_model, d_ff))
+        self.conv2_basis = weight_norm(nn.Linear(d_ff, d_model))
         self.dropout_basis = nn.Dropout(dropout)
         self.act_basis = F.relu if activation == "relu" else F.gelu
         self.ln_basis1 = nn.LayerNorm(d_model)
@@ -58,8 +58,8 @@ class BCAB(nn.Module):
 
         # Series ← Basis cross-attention
         self.cross_attention_ts = ChannelCrossAttention(d_model, n_heads, dropout=dropout)
-        self.conv1_ts = wn(nn.Linear(d_model, d_ff))
-        self.conv2_ts = wn(nn.Linear(d_ff, d_model))
+        self.conv1_ts = weight_norm(nn.Linear(d_model, d_ff))
+        self.conv2_ts = weight_norm(nn.Linear(d_ff, d_model))
         self.dropout_ts = nn.Dropout(dropout)
         self.act_ts = F.relu if activation == "relu" else F.gelu
         self.ln_ts1 = nn.LayerNorm(d_model)

@@ -80,6 +80,24 @@ class FEDformerConfig(ForecastBaseConfig):
     """Frequency of time features: 'h' for hourly, 'd' for daily, etc."""
     
     # Model parameters
+    hidden_size: int = 768
+    """Hidden dimension used across embeddings, attention, and MLP blocks"""
+
+    num_attention_heads: int = 12
+    """Number of attention heads"""
+
+    num_hidden_layers: int = 12
+    """Number of encoder layers"""
+
+    intermediate_size: int = 3072
+    """Feed-forward hidden dimension"""
+
+    hidden_dropout_prob: float = 0.1
+    """Dropout probability for hidden states and embeddings"""
+
+    attention_probs_dropout_prob: float = 0.1
+    """Dropout probability applied inside attention blocks"""
+
     activation: str = "gelu"
     """Activation function: 'gelu', 'relu', 'sigmoid', etc."""
     
@@ -88,14 +106,6 @@ class FEDformerConfig(ForecastBaseConfig):
     
     output_attention: bool = False
     """Whether to output attention weights"""
-    
-    # Default from BaseConfig but explicitly set for clarity
-    # hidden_size: int = 768
-    # num_attention_heads: int = 12
-    # num_hidden_layers: int = 12
-    # intermediate_size: int = 3072
-    # hidden_dropout_prob: float = 0.1
-    # attention_probs_dropout_prob: float = 0.1
     
     def __post_init__(self):
         """Validate configuration parameters after initialization."""

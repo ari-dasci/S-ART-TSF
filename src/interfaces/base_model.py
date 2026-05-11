@@ -312,5 +312,5 @@ class BaseTransformerModel(nn.Module, ABC):
             model_path: Path to the saved model
             device: Device to load the model on
         """
-        checkpoint = torch.load(model_path, map_location=device)
+        checkpoint = torch.load(model_path, map_location=device, weights_only=False)
         self.load_state_dict(checkpoint['model_state_dict'])
