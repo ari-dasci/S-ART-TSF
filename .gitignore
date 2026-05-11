@@ -222,3 +222,5 @@ notas.txt
 # It is also not a library, so we don't need to worry about users needing to access it.
 ## src/models/earthformer/
 ## tests/test_earthformer.py
+
+data/
