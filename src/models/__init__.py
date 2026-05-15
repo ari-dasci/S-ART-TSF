@@ -35,7 +35,9 @@ if TYPE_CHECKING:
         NonstationaryTransformer,
         NonstationaryTransformerConfig,
     )
+    from ..models.patchtst import PatchTST, PatchTSTConfig
     from ..models.pathformer import Pathformer, PathformerConfig
+    from ..models.pyraformer import Pyraformer, PyraformerConfig
     from ..models.quatformer import Quatformer, QuatformerConfig
     from ..models.reformer import Reformer, ReformerConfig
     from ..models.scaleformer import Scaleformer, ScaleformerConfig
@@ -63,7 +65,9 @@ __all__ = [
     "iTransformer", "iTransformerConfig",
     "MultiPatchFormer", "MultiPatchFormerConfig",
     "NonstationaryTransformer", "NonstationaryTransformerConfig",
+    "PatchTST", "PatchTSTConfig",
     "Pathformer", "PathformerConfig",
+    "Pyraformer", "PyraformerConfig",
     "Quatformer", "QuatformerConfig",
     "Reformer", "ReformerConfig",
     "Scaleformer", "ScaleformerConfig",
