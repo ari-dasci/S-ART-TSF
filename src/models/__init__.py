@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from ..models.basisformer import BasisFormer, BasisFormerConfig
     from ..models.card import CARD, CARDConfig
     from ..models.cats import CATS, CATSConfig
+    from ..models.chronos2 import Chronos2, Chronos2Config
     from ..models.contiformer import ContiFormer, ContiFormerConfig
     from ..models.crossformer import Crossformer, CrossformerConfig
     from ..models.deformable_tst import DeformableTST, DeformableTSTConfig
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
     from ..models.fedformer import FEDformer, FEDformerConfig
     from ..models.informer import Informer, InformerConfig
     from ..models.itransformer import iTransformer, iTransformerConfig
+    from ..models.lag_llama import LagLlama, LagLlamaConfig
     from ..models.multipatchformer import MultiPatchFormer, MultiPatchFormerConfig
     from ..models.nonstationary_transformer import (
         NonstationaryTransformer,
@@ -55,6 +57,7 @@ __all__ = [
     "BasisFormer", "BasisFormerConfig",
     "CARD", "CARDConfig",
     "CATS", "CATSConfig",
+    "Chronos2", "Chronos2Config",
     "ContiFormer", "ContiFormerConfig",
     "Crossformer", "CrossformerConfig",
     "DeformableTST", "DeformableTSTConfig",
@@ -63,6 +66,7 @@ __all__ = [
     "FEDformer", "FEDformerConfig",
     "Informer", "InformerConfig",
     "iTransformer", "iTransformerConfig",
+    "LagLlama", "LagLlamaConfig",
     "MultiPatchFormer", "MultiPatchFormerConfig",
     "NonstationaryTransformer", "NonstationaryTransformerConfig",
     "PatchTST", "PatchTSTConfig",

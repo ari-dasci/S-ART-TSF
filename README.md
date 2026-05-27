@@ -11,6 +11,7 @@ A library of Transformer models for time series forecasting.
 | BasisFormer | ✓ | ✅ OK |
 | CARD | 52/52 | ✅ OK |
 | CATS | ✓ | ✅ OK |
+| Chronos-2 | ✓ | ✅ OK |
 | ContiFormer | 63/63 | ✅ OK |
 | Crossformer | 63/63 | ✅ OK |
 | DeformableTST | ✓ | ✅ OK |
@@ -19,6 +20,7 @@ A library of Transformer models for time series forecasting.
 | FEDformer | 38/38 | ✅ OK |
 | Informer | 25/25 | ✅ OK |
 | iTransformer | 60/60 | ✅ OK |
+| Lag-Llama | ✓ | ✅ OK |
 | MultiPatchFormer | 61/61 | ✅ OK |
 | Non-stationary Transformer | 53/53 | ✅ OK |
 | PatchTST | 45/45 | ✅ OK |
@@ -34,9 +36,9 @@ A library of Transformer models for time series forecasting.
 | Triformer | 45/45 | ✅ OK |
 | Vanilla Transformer | 47/47 | ✅ OK |
 
-**Total: 1318 tests passed.**
+**Total: 1318+ tests passed.**
 
-**Total models implemented: 27.**
+**Total models implemented: 29.**
 
 ## Quick Model Selection (Best-Case Scenarios)
 
@@ -49,6 +51,7 @@ Use the table below to match your data type and forecasting goal to the right mo
 | BasisFormer | Regular MTS | Forecasting where a learnable basis dictionary and bidirectional cross-attention optimally combine temporal patterns across channels. |
 | CARD | Regular MTS | Multivariate series where both per-channel and cross-channel temporal dependencies need dual-path modeling simultaneously. |
 | CATS | Regular MTS | Channel-independent patched forecasting with cross-attention between learnable dummy queries and input patches; query-adaptive masking for regularization. |
+| Chronos-2 | Universal MTS | Zero-shot style forecasting with Chronos-2-inspired patch tokens, quantile head, and group attention for sharing information across related series/variates. |
 | ContiFormer | Irregular MTS | Scientific or clinical data with non-uniform observation times where a continuous-time ODE backbone is justified. |
 | Crossformer | Regular MTS | High-dimensional multivariate datasets where inter-variable dependencies are time-varying (DSW cross-dimension attention). |
 | DeformableTST | Regular MTS | Variable-length inputs or heterogeneous temporal patterns; deformable attention learns sparse sampling offsets without fixed patching. |
@@ -57,6 +60,7 @@ Use the table below to match your data type and forecasting goal to the right mo
 | FEDformer | Regular MTS | Long periodic sequences where frequency-domain sparse attention reduces memory while preserving spectral structure. |
 | Informer | Regular MTS | Long-input encoder-decoder forecasting (seq_len ≥ 720) under moderate memory budget via ProbSparse attention. |
 | iTransformer | Regular MTS | Large number of highly correlated variables; inverted tokenization makes cross-variate attention O(N²) instead of O(L²). |
+| Lag-Llama | Universal MTS | Probabilistic lag-conditioned forecasting with decoder-only causal modeling; strong when lag structure and uncertainty quantification matter. |
 | MultiPatchFormer | Regular MTS | Multi-scale multivariate patterns with semi-autoregressive decoding; suits mid-scale datasets without time marks. |
 | Non-stationary Transformer | Regular MTS | Financial, economic, or sensor data with distribution drift where standard normalisation destroys non-stationary structure. |
 | PatchTST | Regular MTS | Versatile long-horizon multivariate baseline; channel-independent patch tokenization with optional RevIN and decomposition. |
@@ -72,7 +76,7 @@ Use the table below to match your data type and forecasting goal to the right mo
 | Triformer | Regular MTS | Very long multivariate sequences under strict VRAM budgets; O(L) complexity with factorized variable-specific attention. |
 | Vanilla Transformer | Regular MTS | Clean encoder-decoder seq2seq baselines, ablation studies, or educational setups with full O(L²) attention and no inductive bias. |
 
-> **Data type legend:** *Regular MTS* — regularly sampled multivariate time series; *Irregular MTS* — non-uniform timestamps or partial observations; *Spatio-temporal* — graph/node-based spatial structure with temporal dynamics; *ST Grid* — 2-D spatial grids [H×W] with temporal dimension.
+> **Data type legend:** *Regular MTS* — regularly sampled multivariate time series; *Universal MTS* — univariate/multivariate/covariate-informed tasks handled in one architecture; *Irregular MTS* — non-uniform timestamps or partial observations; *Spatio-temporal* — graph/node-based spatial structure with temporal dynamics; *ST Grid* — 2-D spatial grids [H×W] with temporal dimension.
 
 ### Suggested Model Batteries
 
@@ -82,7 +86,8 @@ Select a battery matching your problem type. Models are listed from recommended 
 |---|---|
 | **Long-horizon regular MTS (general)** | PatchTST → iTransformer → FEDformer → CATS |
 | **Non-stationary / distribution-shift data** | Non-stationary Transformer → Autoformer → Scaleformer → Quatformer |
-| **Exogenous / known-future covariates** | TimeXer → TFT → Informer |
+| **Exogenous / known-future covariates** | Chronos-2 → TimeXer → TFT → Informer |
+| **Probabilistic forecasts with calibrated intervals** | Lag-Llama → Chronos-2 → TFT |
 | **Interpretability required** | TFT → ETSformer → Autoformer |
 | **Irregularly sampled / missing data** | t-PatchGNN → ContiFormer |
 | **Spatio-temporal sensor networks** | AirFormer → Spacetimeformer → Triformer |
@@ -94,6 +99,16 @@ Select a battery matching your problem type. Models are listed from recommended 
 ## Input/Output Format by Model
 
 All models follow the `BaseTransformerModel` interface and are trained/evaluated with `train_step(batch, optimizer, loss_fn)` and `eval_step(batch, loss_fn)`.
+
+### Unified API (Recommended)
+
+To keep usage consistent across heterogeneous architectures, prefer this contract:
+
+1. Training: `model.train_step(batch, optimizer, loss_fn, device=...)`
+2. Evaluation: `model.eval_step(batch, loss_fn, device=...)`
+3. Inference: `model.predict(batch, device=...)`
+
+`predict(batch)` is the unified entry point that adapts common batch formats to each model family (encoder-only, seq2seq, and irregular-time-series variants).
 
 ### Encoder-Decoder Models (Seq2Seq)
 
@@ -124,12 +139,14 @@ These models only need the input sequence and produce the forecast directly:
 | **AirFormer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
 | **CARD** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
 | **CATS** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
+| **Chronos-2** | `forward(x_enc, x_mark_enc?, x_future_covariates?, group_ids?, return_quantiles?)` | `{'x': [B, T, C], 'y': [B, pred_len, C], 'x_mark': optional, 'future_covariates': optional}` |
 | **ContiFormer** | `forward(x_enc, t)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 | **Crossformer** | `forward(x_enc)` | `{'x': [B, T, D], 'y': [B, pred_len, D]}` |
 | **DeformableTST** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 | **Earthformer** | `forward(x)` | `{'x': ..., 'y': ...}` (see notes) |
 | **ETSformer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 | **iTransformer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
+| **Lag-Llama** | `forward(x_enc, return_quantiles?)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 | **MultiPatchFormer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 | **PatchTST** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
 | **Pathformer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
@@ -164,6 +181,18 @@ Models that handle non-uniform observations with timestamps and masks:
 - **RevIN** for instance normalization + z-score within patching.
 - Key parameters: `patch_len`, `stride`, `d_model`, `n_heads`, `n_layers`, `qam_start`, `qam_end`.
 - **Does not require time marks or decoder input**: encoder-only model.
+
+### Chronos-2
+- [Paper](https://arxiv.org/abs/2510.15821) — *Chronos-2: From Univariate to Universal Forecasting* (Abdul Fatir Ansari et al., 2025).
+- [Reference repository](https://github.com/amazon-science/chronos-forecasting).
+- **Implementation fidelity:** this library includes a **Chronos-2-inspired implementation**, not a strict 1:1 reproduction of Amazon's official `chronos-forecasting` codebase.
+- What is kept faithful: patch-token pipeline, time/value/mask patch features, temporal attention + group attention, and direct quantile forecasting head.
+- What is intentionally adapted to this library: local `BaseTransformerModel` API (`train_step/eval_step/predict`), lightweight module split, and dependency-free workflow focused on local/easy usage.
+- Implements a **Chronos-2-inspired architecture** with patch tokenization, temporal self-attention, and **group attention** to share information among related series.
+- Uses patch-level token features `[time_encoding, values, validity_mask]`, aligned with the Chronos-2 design principle for robust handling of missing/irregular values.
+- Produces **multi-quantile forecasts** (`quantiles=(0.1, 0.5, 0.9)` by default) and returns median (or quantile mean fallback) as the point forecast.
+- Supports optional future covariates through query-token conditioning and optional pinball loss regularization during training.
+- Key parameters: `input_patch_size`, `input_patch_stride`, `output_patch_size`, `max_output_patches`, `quantiles`, `use_group_attention`, `use_revin`.
 
 ### DeformableTST
 - [Paper](https://proceedings.neurips.cc/paper_files/paper/2024/file/a0b1082fc7823c4c68abcab4fa850e9c-Paper-Conference.pdf) — *DeformableTST: Transformer for Time Series Forecasting with Deformable Attention* (Luo et al., NeurIPS 2024).
@@ -257,6 +286,16 @@ Models that handle non-uniform observations with timestamps and masks:
 - Inverted embedding: `Linear(seq_len, d_model)` maps full lookback window of each variate to a token.
 - Final projection: `Linear(d_model, pred_len)` generates forecast directly per variate.
 - Lightweight and efficient: attention complexity is `O(N²)` where N = number of variates (typically small).
+
+### Lag-Llama
+- [Paper](https://arxiv.org/abs/2310.08278) — *Lag-Llama: Towards Foundation Models for Probabilistic Time Series Forecasting* (Kashif Rasul et al., 2024).
+- [Reference repository](https://github.com/time-series-foundation-models/lag-llama).
+- **Implementation fidelity:** this library includes a **Lag-Llama-inspired implementation**, not a strict 1:1 reproduction of the official codebase.
+- Core ideas preserved: lagged target covariates, causal decoder-only Transformer blocks, RMSNorm + RoPE-ready attention, and probabilistic quantile outputs.
+- Adapted to local API: unified `BaseTransformerModel` flow (`train_step/eval_step/predict`) with lightweight dependencies and direct multivariate handling.
+- Produces quantile forecasts (`quantiles=(0.1, 0.5, 0.9)` by default) and uses median as point forecast when `0.5` is included.
+- Key parameters: `lags_seq`, `n_layer`, `n_head`, `n_embd_per_head`, `scaling`, `quantiles`, `use_pinball_loss`.
+- **Does not require decoder input or time marks**: encoder-only API with autoregressive horizon generation.
 
 ### MultiPatchFormer
 - [Paper](https://www.nature.com/articles/s41598-024-82417-4) — *A multiscale model for multivariate time series forecasting* (Vahid Naghashi et al., 2025).
