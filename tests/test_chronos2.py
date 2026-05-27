@@ -195,6 +195,21 @@ class TestChronos2Model:
         total = sum(p.numel() for p in model.parameters())
         assert total > 0
 
+    def test_state_dict_roundtrip(self, config):
+        model = Chronos2(config)
+        model.eval()
+        x = torch.randn(2, 96, 7)
+        with torch.no_grad():
+            out_before = model(x)
+
+        reloaded = Chronos2(config)
+        reloaded.load_state_dict(model.state_dict())
+        reloaded.eval()
+        with torch.no_grad():
+            out_after = reloaded(x)
+
+        assert torch.allclose(out_before, out_after, atol=1e-6, rtol=1e-5)
+
 
 class TestChronos2TrainStep:
     """Test training step."""

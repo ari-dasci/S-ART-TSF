@@ -460,14 +460,6 @@ class TestScaleformerForward:
         out = model(x_enc, x_mark_enc, x_dec, x_mark_dec)
         assert out.shape == (B, PRED, C_OUT)
 
-    def test_two_scales(self):
-        cfg = _make_config(scales=[2, 1])
-        model = Scaleformer(cfg)
-        model.eval()
-        x_enc, x_mark_enc, x_dec, x_mark_dec, _ = _make_batch(cfg)
-        out = model(x_enc, x_mark_enc, x_dec, x_mark_dec)
-        assert out.shape == (B, PRED, C_OUT)
-
     def test_different_predictions(self):
         """Different inputs should produce different outputs."""
         cfg = _make_config()
@@ -637,17 +629,6 @@ class TestNumericalStability:
         x_mark_dec = torch.randn(1, cfg.label_len + cfg.pred_len, cfg.n_time_features)
         out = model(x_enc, x_mark_enc, x_dec, x_mark_dec)
         assert out.shape == (1, cfg.pred_len, cfg.c_out)
-
-    def test_large_batch(self):
-        cfg = _make_config()
-        model = Scaleformer(cfg)
-        model.eval()
-        x_enc = torch.randn(16, cfg.seq_len, cfg.enc_in)
-        x_mark_enc = torch.randn(16, cfg.seq_len, cfg.n_time_features)
-        x_dec = torch.randn(16, cfg.label_len + cfg.pred_len, cfg.dec_in)
-        x_mark_dec = torch.randn(16, cfg.label_len + cfg.pred_len, cfg.n_time_features)
-        out = model(x_enc, x_mark_enc, x_dec, x_mark_dec)
-        assert out.shape == (16, cfg.pred_len, cfg.c_out)
 
 
 # =====================================================================

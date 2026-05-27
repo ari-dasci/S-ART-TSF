@@ -130,6 +130,28 @@ class TestLagLlamaModel:
         with pytest.raises(ValueError):
             _ = model(x)
 
+    def test_zero_input_no_nan(self, model):
+        x = torch.zeros(2, 64, 5)
+        model.eval()
+        with torch.no_grad():
+            out = model(x)
+        ModelValidator.validate_no_nan_inf(out)
+
+    def test_state_dict_roundtrip(self, config):
+        model = LagLlama(config)
+        model.eval()
+        x = torch.randn(2, 64, 5)
+        with torch.no_grad():
+            out_before = model(x)
+
+        reloaded = LagLlama(config)
+        reloaded.load_state_dict(model.state_dict())
+        reloaded.eval()
+        with torch.no_grad():
+            out_after = reloaded(x)
+
+        assert torch.allclose(out_before, out_after, atol=1e-6, rtol=1e-5)
+
 
 class TestLagLlamaTrainEval:
     """Test train_step and eval_step interfaces."""

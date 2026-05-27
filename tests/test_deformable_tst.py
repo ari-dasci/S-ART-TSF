@@ -265,6 +265,21 @@ class TestDeformableTSTModel:
             out = model(x)
         assert out.shape == (2, 24, 7)
 
+    def test_state_dict_roundtrip(self, config):
+        model = DeformableTST(config)
+        model.eval()
+        x = torch.randn(2, 96, 7)
+        with torch.no_grad():
+            out_before = model(x)
+
+        reloaded = DeformableTST(config)
+        reloaded.load_state_dict(model.state_dict())
+        reloaded.eval()
+        with torch.no_grad():
+            out_after = reloaded(x)
+
+        assert torch.allclose(out_before, out_after, atol=1e-6, rtol=1e-5)
+
 
 class TestDeformableTSTTrainStep:
     """Test training step."""
