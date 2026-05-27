@@ -13,6 +13,7 @@ A library of Transformer models for time series forecasting.
 - [Implemented Models](#implemented-models)
 - [Quick Model Selection (Best-Case Scenarios)](#quick-model-selection-best-case-scenarios)
 - [Input/Output Format by Model](#inputoutput-format-by-model)
+- [Terminology Glossary](docs/glossary.md)
 - [Model-Specific Notes and Peculiarities](#model-specific-notes-and-peculiarities)
 - [Extended Model Notes Document](docs/model_notes.md)
 - [Installation](#installation)

@@ -1,5 +1,8 @@
 ## Model-Specific Notes and Peculiarities
 
+High-level best-case scenarios are summarized in [README.md](../README.md) under Quick Model Selection. This document focuses on technical notes, papers, and reference repositories.
+Recurring terminology and abbreviations are defined in [glossary.md](glossary.md).
+
 ### AirFormer
 - [Paper](https://ojs.aaai.org/index.php/AAAI/article/view/26676) — *AirFormer: Predicting Nationwide Air Quality in China with Transformers* (Yuxuan Liang et al., 2023).
 - [Reference repository](https://github.com/yoshall/AirFormer).
