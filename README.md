@@ -54,7 +54,7 @@ A library of Transformer models for time series forecasting.
 | Triformer | 45/45 | ✅ OK |
 | Vanilla Transformer | 47/47 | ✅ OK |
 
-**Total: 1409+ tests passed.**
+**Total: 1553+ tests passed.**
 
 **Total models implemented: 29.**
 
@@ -118,76 +118,73 @@ Select a battery matching your problem type. Models are listed from recommended 
 
 ## Input/Output Format by Model
 
-All models follow the `BaseTransformerModel` interface and are trained/evaluated with `train_step(batch, optimizer, loss_fn)` and `eval_step(batch, loss_fn)`.
+All models follow the same high-level API:
 
-### Unified API (Recommended)
+1. Build a configuration object.
+2. Instantiate the model with that configuration.
+3. Train with `fit(...)`.
+4. Infer with `predict(ForecastInput(...))`.
 
-To keep usage consistent across heterogeneous architectures, prefer this contract:
+### Canonical API (Recommended)
 
-1. Training: `model.train_step(batch, optimizer, loss_fn, device=...)`
-2. Evaluation: `model.eval_step(batch, loss_fn, device=...)`
-3. Inference: `model.predict(batch, device=...)`
+```python
+from src import ForecastInput, TrainingConfig
+from src.models.informer import Informer, InformerConfig
 
-`predict(batch)` is the unified entry point that adapts common batch formats to each model family (encoder-only, seq2seq, and irregular-time-series variants).
+config = InformerConfig()
+model = Informer(config)
 
-### Encoder-Decoder Models (Seq2Seq)
+train_batch = {
+    "x": x_train,
+    "y": y_train,
+    "x_mark": x_mark_train,
+    "y_mark": y_mark_train,
+}
 
-These models receive encoder and decoder input (with `label_len` as overlap):
+model.fit(
+    train_batch,
+    training=TrainingConfig(epochs=1, batch_size=32, device="cuda"),
+)
 
-| Model | forward() | Batch (train/eval) |
-|-------|-----------|-------------------|
-| **Autoformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
-| **BasisFormer** | `forward(x_enc, x_mark_enc)` | `{'x': ..., 'x_mark': ..., 'y': ...}` |
-| **FEDformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
-| **Informer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
-| **Non-stationary Transformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
-| **Pyraformer** | `forward(x_enc, x_mark, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
-| **Quatformer** | `forward(x_enc, x_mark_enc, x_dec?, x_mark_dec?)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
-| **Scaleformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
-| **Spacetimeformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
-| **TFT** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec, static=...)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
-| **Vanilla Transformer** | `forward(x_enc, x_mark_enc, x_dec, x_mark_dec)` | `{'x': ..., 'x_mark': ..., 'y': ..., 'y_full': ..., 'y_mark': ...}` |
+out = model.predict(
+    ForecastInput(
+        x=x_test,
+        x_mark=x_mark_test,
+        y_mark=y_mark_test,
+    )
+)
+pred = out.prediction
+```
 
-> **Note:** For these models, `y_full` is the concatenation of `[last label_len steps of x, zeros(pred_len)]` used as decoder input. `x_mark` and `y_mark` are timestamps/temporal features.
+### ForecastInput Fields
 
-### Encoder-Only Models
+`ForecastInput` provides one standardized container for all model families.
 
-These models only need the input sequence and produce the forecast directly:
+- Required: `x`
+- Common optional fields: `x_mark`, `y`, `y_mark`, `y_full`
+- Special-case optional fields:
+  - `static` for TFT-style static covariates
+  - `t` for continuous-time models (ContiFormer)
+  - `x_time`, `x_mask`, `pred_time` for irregular-series models (t-PatchGNN)
+  - `return_quantiles` for probabilistic outputs (Lag-Llama, Chronos-2)
+  - `return_all_scales` for multi-scale outputs (Scaleformer)
 
-| Model | forward() | Batch (train/eval) |
-|-------|-----------|-------------------|
-| **AirFormer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
-| **CARD** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
-| **CATS** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
-| **Chronos-2** | `forward(x_enc, x_mark_enc?, x_future_covariates?, group_ids?, return_quantiles?)` | `{'x': [B, T, C], 'y': [B, pred_len, C], 'x_mark': optional, 'future_covariates': optional}` |
-| **ContiFormer** | `forward(x_enc, t)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
-| **Crossformer** | `forward(x_enc)` | `{'x': [B, T, D], 'y': [B, pred_len, D]}` |
-| **DeformableTST** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
-| **Earthformer** | `forward(x)` | `{'x': ..., 'y': ...}` (see notes) |
-| **ETSformer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
-| **iTransformer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
-| **MultiPatchFormer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
-| **PatchTST** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
-| **Pathformer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
-| **Reformer** | `forward(x_enc)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
-| **TimeXer** | `forward(x_enc, x_mark_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, C], 'x_mark': [B, T, d_mark]}` |
-| **Triformer** | `forward(x_enc)` | `{'x': [B, T, N], 'y': [B, pred_len, N]}` |
+### ForecastOutput Fields
 
-### Decoder-Only Models (Autoregressive)
+`predict()` always returns `ForecastOutput`.
 
-These models use causal decoder-only generation and do not require explicit decoder inputs in the batch API:
+- `prediction`: point forecast tensor (always present)
+- `quantiles`: optional quantile tensor
+- `auxiliary_losses`: optional dict for auxiliary terms
+- `multi_scale_outputs`: optional list for per-scale outputs
+- `metadata`: optional extra information
 
-| Model | forward() | Batch (train/eval) |
-|-------|-----------|-------------------|
-| **Lag-Llama** | `forward(x_enc, return_quantiles?)` | `{'x': [B, T, C], 'y': [B, pred_len, C]}` |
+### Family Notes
 
-### Models for Irregular Time Series
-
-Models that handle non-uniform observations with timestamps and masks:
-
-| Model | forward() | Batch (train/eval) |
-|-------|-----------|-------------------|
-| **t-PatchGNN** | `forward(x, x_time, x_mask, pred_time)` | `{'x': [B, M, L, N], 'x_time': [B, M, L, N], 'x_mask': [B, M, L, N], 'pred_time': [B, pred_len], 'y': [B, pred_len, N]}` |
+- Seq2Seq models usually consume `x + x_mark + y_mark` and internally build decoder inputs when needed.
+- Encoder-only models usually require only `x` (some also use `x_mark`).
+- Irregular-time models require `x_time`, `x_mask`, and `pred_time`.
+- Probabilistic models can return both point forecast and quantiles via `return_quantiles=True`.
 
 ## Model-Specific Notes and Peculiarities
 
@@ -221,6 +218,9 @@ python -m pytest tests/test_informer.py -v
 ## Quick Example
 
 ```python
+import torch
+
+from src import ForecastInput, TrainingConfig
 from src.models.informer import Informer, InformerConfig
 
 config = InformerConfig(
@@ -232,7 +232,27 @@ config = InformerConfig(
     c_out=7,
 )
 model = Informer(config)
-print(model)
+
+train_batch = {
+    "x": torch.randn(8, 96, 7),
+    "y": torch.randn(8, 24, 7),
+    "x_mark": torch.randn(8, 96, 4),
+    "y_mark": torch.randn(8, 72, 4),
+}
+
+model.fit(
+    train_batch,
+    training=TrainingConfig(epochs=1, batch_size=4, device="cpu"),
+)
+
+output = model.predict(
+    ForecastInput(
+        x=torch.randn(2, 96, 7),
+        x_mark=torch.randn(2, 96, 4),
+        y_mark=torch.randn(2, 72, 4),
+    )
+)
+print(output.prediction.shape)
 ```
 
 See the `examples/` folder for detailed notebooks with examples of each model.
