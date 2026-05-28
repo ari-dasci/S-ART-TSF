@@ -1,43 +1,35 @@
-"""Tests for BaseTransformerModel.predict unified inference helper."""
+"""Tests for the canonical predict() API across all registered models."""
 
 from __future__ import annotations
 
+import inspect
 from typing import Any, Dict, Tuple
 
+import pytest
 import torch
 import torch.nn as nn
 
+from src import ForecastInput, ForecastOutput, create_model
 from src.interfaces.base_model import BaseTransformerModel
-from src.models.cats import CATS, CATSConfig
-from src.models.nonstationary_transformer import (
-    NonstationaryTransformer,
-    NonstationaryTransformerConfig,
-)
-from tests.test_utils import DataGenerator
+from src.models.registry import get_config_class, list_models
 
 
-class _DummyIrregularModel(BaseTransformerModel):
-    """Minimal irregular-time model to validate predict() routing."""
+class _DummyQuantileModel(BaseTransformerModel):
+    """Minimal flexible model to validate quantile output normalization."""
 
     def __init__(self) -> None:
-        super().__init__({"seq_len": 12, "pred_len": 5, "enc_in": 3})
+        super().__init__({"seq_len": 8, "pred_len": 3, "enc_in": 2})
 
     def _validate_config(self) -> None:
         return
 
-    def forward(
-        self,
-        x: torch.Tensor,
-        x_time: torch.Tensor,
-        x_mask: torch.Tensor,
-        pred_time: torch.Tensor,
-        **kwargs: Any,
-    ) -> torch.Tensor:
-        del x_time, x_mask, kwargs
-        b = x.shape[0]
-        pred_len = pred_time.shape[1]
-        c = x.shape[-1]
-        return torch.zeros(b, pred_len, c, device=x.device, dtype=x.dtype)
+    def forward(self, *args: Any, **kwargs: Any) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        x_enc = kwargs["x_enc"]
+        point = torch.zeros(x_enc.size(0), 3, x_enc.size(-1), device=x_enc.device)
+        quantiles = torch.zeros(x_enc.size(0), 3, 3, x_enc.size(-1), device=x_enc.device)
+        if kwargs.get("return_quantiles", False):
+            return point, quantiles
+        return point
 
     def train_step(
         self,
@@ -59,66 +51,139 @@ class _DummyIrregularModel(BaseTransformerModel):
         return 0.0, {}
 
 
-def test_predict_seq2seq_nonstationary() -> None:
-    cfg = NonstationaryTransformerConfig(
-        seq_len=96,
-        label_len=48,
-        pred_len=24,
-        enc_in=7,
-        dec_in=7,
-        c_out=7,
-        d_model=64,
-        n_heads=4,
-        e_layers=1,
-        d_layers=1,
-        d_ff=128,
-        dropout=0.0,
-        p_hidden_dims=(32, 32),
-        p_hidden_layers=2,
-    )
-    model = NonstationaryTransformer(cfg)
-    batch = DataGenerator.generate_dummy_data(
-        batch_size=2,
-        seq_len=96,
-        label_len=48,
-        pred_len=24,
-        n_features=7,
-        n_time_features=4,
-    )
+def test_predict_normalizes_quantile_outputs() -> None:
+    model = _DummyQuantileModel()
+    out = model.predict(ForecastInput(x=torch.randn(2, 8, 2), return_quantiles=True))
 
-    out = model.predict(batch)
-    assert out.shape == (2, 24, 7)
+    assert out.prediction.shape == (2, 3, 2)
+    assert out.quantiles is not None
+    assert out.quantiles.shape == (2, 3, 3, 2)
 
 
-def test_predict_encoder_only_cats() -> None:
-    cfg = CATSConfig(
-        seq_len=96,
-        pred_len=24,
-        enc_in=7,
-        c_out=7,
-        patch_len=24,
-        stride=24,
-        d_model=64,
-        n_heads=8,
-        n_layers=1,
-        d_ff=128,
-        dropout=0.0,
-        attn_dropout=0.0,
-    )
-    model = CATS(cfg)
-
-    batch = {"x": torch.randn(2, 96, 7)}
-    out = model.predict(batch)
-    assert out.shape == (2, 24, 7)
-
-
-def test_predict_irregular_format() -> None:
-    model = _DummyIrregularModel()
-    batch = {
-        "x": torch.randn(2, 3, 12, 4),
-        "x_time": torch.randn(2, 3, 12, 4),
-        "x_mask": torch.ones(2, 3, 12, 4),
-        "pred_time": torch.randn(2, 5),
+def _small_config_kwargs() -> dict[str, Any]:
+    """Return compact config values shared across model families."""
+    return {
+        "seq_len": 24,
+        "label_len": 12,
+        "pred_len": 6,
+        "enc_in": 3,
+        "dec_in": 3,
+        "c_out": 3,
+        "d_model": 32,
+        "d_inner": 64,
+        "d_ff": 64,
+        "n_heads": 4,
+        "n_head": 2,
+        "e_layers": 1,
+        "d_layers": 1,
+        "n_layers": 1,
+        "n_layer": 1,
+        "n_embd_per_head": 8,
+        "d_ff_multiple_of": 16,
+        "dropout": 0.0,
+        "n_time_features": 4,
+        "d_mark": 4,
+        "n_static": 0,
+        "patch_len": 4,
+        "stride": 2,
+        "input_patch_size": 4,
+        "input_patch_stride": 2,
+        "output_patch_size": 2,
+        "max_output_patches": 8,
+        "n_patches": 2,
+        "te_dim": 6,
+        "node_dim": 4,
+        "tf_layers": 1,
+        "hop": 1,
+        "scales": [2, 1],
+        "scale_factor": 2,
+        "lags_seq": (1, 2),
+        "quantiles": (0.1, 0.5, 0.9),
     }
-    out = model.predict(batch)
-    assert out.shape == (2, 5, 4)
+
+
+def _build_model(model_name: str) -> BaseTransformerModel:
+    cfg_cls = get_config_class(model_name)
+
+    # Some models have strict internal constraints where compact generic
+    # overrides are not always valid. Fall back to defaults or custom-safe
+    # overrides for those cases.
+    if model_name == "deformable_tst":
+        return create_model(model_name, cfg_cls())
+    if model_name == "multipatchformer":
+        return create_model(model_name, cfg_cls(pred_len=8))
+    if model_name == "pathformer":
+        return create_model(model_name, cfg_cls(seq_len=96, pred_len=24))
+
+    sig = inspect.signature(cfg_cls)
+    kwargs_pool = _small_config_kwargs()
+
+    accepted: dict[str, Any] = {}
+    for key, value in kwargs_pool.items():
+        if key in sig.parameters:
+            accepted[key] = value
+
+    config = cfg_cls(**accepted)
+    return create_model(model_name, config)
+
+
+def _build_predict_input(model_name: str, model: BaseTransformerModel) -> ForecastInput:
+    cfg = getattr(model, "config_obj", model.config)
+    bsz = 2
+    seq_len = int(getattr(cfg, "seq_len", 24))
+    pred_len = int(getattr(cfg, "pred_len", 6))
+    label_len = int(getattr(cfg, "label_len", 12))
+    enc_in = int(getattr(cfg, "enc_in", getattr(cfg, "c_out", 3)))
+    n_time = int(getattr(cfg, "n_time_features", getattr(cfg, "d_mark", 4)))
+
+    if model_name == "tpatchgnn":
+        n_patches = int(getattr(cfg, "n_patches", 2))
+        return ForecastInput(
+            x=torch.randn(bsz, n_patches, seq_len, enc_in),
+            x_time=torch.rand(bsz, n_patches, seq_len, enc_in),
+            x_mask=torch.ones(bsz, n_patches, seq_len, enc_in),
+            pred_time=torch.rand(bsz, pred_len),
+        )
+
+    x = torch.randn(bsz, seq_len, enc_in)
+
+    if model_name in {"lag_llama", "chronos2"}:
+        return ForecastInput(x=x, return_quantiles=True)
+
+    if model_name == "contiformer":
+        t = torch.linspace(0, 1, seq_len).unsqueeze(0).expand(bsz, -1)
+        return ForecastInput(x=x, t=t)
+
+    if model_name == "timexer":
+        return ForecastInput(x=x, x_mark=torch.randn(bsz, seq_len, n_time))
+
+    y_mark_len = label_len + pred_len
+    static = None
+    if model_name == "tft" and getattr(cfg, "n_static", 0) > 0:
+        static = torch.randn(bsz, int(getattr(cfg, "n_static", 0)))
+
+    return ForecastInput(
+        x=x,
+        x_mark=torch.randn(bsz, seq_len, n_time),
+        y_mark=torch.randn(bsz, y_mark_len, n_time),
+        static=static,
+    )
+
+
+@pytest.mark.parametrize("model_name", list_models())
+def test_predict_all_canonical_models(model_name: str) -> None:
+    model = _build_model(model_name)
+    model.eval()
+
+    inputs = _build_predict_input(model_name, model)
+    out = model.predict(inputs)
+
+    assert isinstance(out, ForecastOutput), f"{model_name}: predict() must return ForecastOutput"
+    assert torch.is_tensor(out.prediction), f"{model_name}: prediction must be a tensor"
+    assert out.prediction.shape[0] == inputs.batch_size, f"{model_name}: wrong batch dimension"
+
+    pred_len = int(getattr(getattr(model, "config_obj", model.config), "pred_len", 0))
+    if pred_len > 0 and out.prediction.ndim >= 2:
+        assert out.prediction.shape[1] == pred_len, (
+            f"{model_name}: expected pred_len={pred_len}, got {out.prediction.shape[1]}"
+        )

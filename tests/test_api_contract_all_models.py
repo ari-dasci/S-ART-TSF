@@ -35,6 +35,13 @@ def test_all_registered_models_expose_unified_step_methods() -> None:
         )
 
 
+def test_all_registered_models_expose_public_fit_predict_methods() -> None:
+    for model_name in list_models():
+        model_cls = get_model_class(model_name)
+        assert hasattr(model_cls, "fit"), f"{model_name}: missing fit() public API"
+        assert hasattr(model_cls, "predict"), f"{model_name}: missing predict() public API"
+
+
 def test_all_registered_configs_are_instantiable_with_defaults() -> None:
     for model_name in list_models():
         config_cls = get_config_class(model_name)

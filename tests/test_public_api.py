@@ -2,7 +2,14 @@
 
 import warnings
 
-from src import BaseTransformerModel, create_model, list_models
+from src import (
+    BaseTransformerModel,
+    ForecastInput,
+    ForecastOutput,
+    TrainingConfig,
+    create_model,
+    list_models,
+)
 from src import models as public_models
 from src.models.registry import get_model_class
 from src.models.scaleformer import ScaleformerConfig
@@ -30,6 +37,12 @@ def test_root_exports_factory_helpers() -> None:
         ),
     )
     assert isinstance(model, BaseTransformerModel)
+
+
+def test_root_exports_canonical_forecasting_api() -> None:
+    assert ForecastInput.__name__ == "ForecastInput"
+    assert ForecastOutput.__name__ == "ForecastOutput"
+    assert TrainingConfig.__name__ == "TrainingConfig"
 
 
 def test_registry_accepts_alias_names() -> None:

@@ -1,9 +1,13 @@
 """Base class for all transformer models"""
 
 from abc import ABC, abstractmethod
+from collections.abc import Iterable, Iterator, Mapping
+import inspect
 from typing import Any, Dict, List, Tuple
 import torch
 import torch.nn as nn
+
+from .forecasting import ForecastInput, ForecastOutput, TrainingConfig
 
 
 class BaseTransformerModel(nn.Module, ABC):
@@ -24,6 +28,7 @@ class BaseTransformerModel(nn.Module, ABC):
         """
         super().__init__()
         self.config = config
+        self.history_: dict[str, list[float]] = {"train_loss": [], "val_loss": []}
         self._validate_config()
 
     @abstractmethod
@@ -91,71 +96,377 @@ class BaseTransformerModel(nn.Module, ABC):
         """Get the model configuration."""
         return self.config
 
+    def fit(
+        self,
+        train_data: Any,
+        val_data: Any = None,
+        *,
+        training: TrainingConfig | Mapping[str, Any] | None = None,
+        optimizer: torch.optim.Optimizer | None = None,
+        loss_fn: nn.Module | None = None,
+    ) -> "BaseTransformerModel":
+        """Train the model through a stable high-level API."""
+        training_cfg = TrainingConfig.from_value(training)
+        optimizer = optimizer or self._build_default_optimizer(training_cfg)
+        loss_fn = loss_fn or nn.MSELoss()
+
+        history: dict[str, list[float]] = {"train_loss": [], "val_loss": []}
+
+        for _ in range(training_cfg.epochs):
+            train_losses = [
+                float(
+                    self.train_step(
+                        batch,
+                        optimizer,
+                        loss_fn,
+                        device=training_cfg.device,
+                    )
+                )
+                for batch in self._iterate_batches(train_data, training_cfg.batch_size)
+            ]
+            if not train_losses:
+                raise ValueError("fit() received no training batches.")
+            history["train_loss"].append(sum(train_losses) / len(train_losses))
+
+            if val_data is not None:
+                val_losses = [
+                    float(self.eval_step(batch, loss_fn, device=training_cfg.device)[0])
+                    for batch in self._iterate_batches(val_data, training_cfg.batch_size)
+                ]
+                if not val_losses:
+                    raise ValueError("fit() received no validation batches.")
+                history["val_loss"].append(sum(val_losses) / len(val_losses))
+
+        self.history_ = history
+        return self
+
     def predict(
         self,
-        batch: Dict[str, torch.Tensor],
-        device: str = "cpu",
-    ) -> torch.Tensor | Tuple[torch.Tensor, Any]:
-        """Unified inference helper for common batch formats.
-
-        Supported patterns:
-        - Seq2Seq: ``x``, ``x_mark``, ``y_mark`` (+ optional ``y_full``/``y``)
-        - Encoder-only: ``x`` (+ optional ``x_mark``)
-        - Irregular (tPatchGNN-style): ``x``, ``x_time``, ``x_mask``, ``pred_time``
-        """
+        batch: ForecastInput | Mapping[str, Any],
+        device: str | torch.device = "cpu",
+    ) -> ForecastOutput:
+        """Run inference through the canonical forecasting API."""
+        inputs = ForecastInput.from_value(batch)
         was_training = self.training
         self.eval()
         self.to(device)
 
-        def _move(t: Any) -> Any:
-            if torch.is_tensor(t):
-                return t.float().to(device)
-            return t
-
-        batch_dev = {k: _move(v) for k, v in batch.items()}
-
         with torch.no_grad():
-            # Irregular TS format (tPatchGNN-like)
-            if all(k in batch_dev for k in ("x", "x_time", "x_mask", "pred_time")):
-                output = self.forward(
-                    batch_dev["x"],
-                    batch_dev["x_time"],
-                    batch_dev["x_mask"],
-                    batch_dev["pred_time"],
-                )
-            # Seq2Seq format
-            elif all(k in batch_dev for k in ("x", "x_mark", "y_mark")):
-                x = batch_dev["x"]
-                x_mark = batch_dev["x_mark"]
-                y_mark = batch_dev["y_mark"]
-
-                dec_inp = batch_dev.get("y_full")
-                if dec_inp is None:
-                    y = batch_dev.get("y")
-                    label_len = self._get_config_value("label_len")
-                    pred_len = self._get_config_value("pred_len")
-                    if y is None or label_len is None or pred_len is None:
-                        raise ValueError(
-                            "Missing decoder input. Provide 'y_full' or {'y', 'label_len', 'pred_len'}."
-                        )
-                    dec_zeros = torch.zeros(
-                        y.size(0), pred_len, y.size(-1), device=x.device, dtype=x.dtype
-                    )
-                    dec_inp = torch.cat([x[:, -label_len:, :], dec_zeros], dim=1)
-
-                output = self.forward(x, x_mark, dec_inp, y_mark)
-            # Encoder-only with time features
-            elif all(k in batch_dev for k in ("x", "x_mark")):
-                output = self.forward(batch_dev["x"], batch_dev["x_mark"])
-            # Pure encoder-only
-            elif "x" in batch_dev:
-                output = self.forward(batch_dev["x"])
-            else:
-                raise ValueError("Unsupported batch format for predict().")
+            forward_kwargs = self._build_predict_kwargs(inputs, device)
+            output = self.forward(**forward_kwargs)
+            normalized_output = self._normalize_predict_output(output, inputs)
 
         if was_training:
             self.train()
-        return output
+        return normalized_output
+
+    def _build_default_optimizer(
+        self,
+        training: TrainingConfig,
+    ) -> torch.optim.Optimizer:
+        """Create a reasonable default optimizer for fit()."""
+        lr = training.lr
+        if lr is None:
+            lr = self._get_config_value("learning_rate", 1e-3)
+        weight_decay = training.weight_decay
+        if weight_decay is None:
+            weight_decay = self._get_config_value("weight_decay", 0.0)
+        return torch.optim.Adam(self.parameters(), lr=lr, weight_decay=weight_decay)
+
+    def _iterate_batches(
+        self,
+        data: Any,
+        batch_size: int | None,
+    ) -> Iterator[Any]:
+        """Yield batches for fit(), optionally slicing in-memory tensors."""
+        if self._is_single_batch_like(data):
+            yield from self._slice_single_batch(data, batch_size)
+            return
+
+        if not isinstance(data, Iterable):
+            raise TypeError(
+                "fit() expects a batch, ForecastInput, mapping, tuple/list, or an iterable of batches."
+            )
+
+        for batch in data:
+            yield self._prepare_step_batch(batch)
+
+    @staticmethod
+    def _is_single_batch_like(value: Any) -> bool:
+        """Return whether a value should be treated as one batch."""
+        return isinstance(value, (ForecastInput, Mapping, tuple, list))
+
+    def _slice_single_batch(
+        self,
+        batch: Any,
+        batch_size: int | None,
+    ) -> Iterator[Any]:
+        """Split a single in-memory batch when requested."""
+        if batch_size is None:
+            yield self._prepare_step_batch(batch)
+            return
+
+        total = self._infer_batch_size(batch)
+        if total is None or total <= batch_size:
+            yield self._prepare_step_batch(batch)
+            return
+
+        for start in range(0, total, batch_size):
+            stop = min(start + batch_size, total)
+            yield self._prepare_step_batch(self._slice_batch(batch, start, stop))
+
+    def _prepare_step_batch(self, batch: Any) -> Any:
+        """Normalize a fit/eval batch without changing model-specific semantics."""
+        if isinstance(batch, ForecastInput):
+            return batch.to_batch()
+        if isinstance(batch, Mapping):
+            return dict(batch)
+        if isinstance(batch, list):
+            return tuple(batch)
+        return batch
+
+    def _infer_batch_size(self, batch: Any) -> int | None:
+        """Infer the leading batch dimension when possible."""
+        if isinstance(batch, ForecastInput):
+            return batch.batch_size
+        if isinstance(batch, Mapping):
+            for value in batch.values():
+                if torch.is_tensor(value) and value.ndim > 0:
+                    return int(value.shape[0])
+            return None
+        if isinstance(batch, (tuple, list)):
+            for value in batch:
+                if torch.is_tensor(value) and value.ndim > 0:
+                    return int(value.shape[0])
+        return None
+
+    def _slice_batch(self, batch: Any, start: int, stop: int) -> Any:
+        """Slice batch tensors along the leading dimension."""
+        if isinstance(batch, ForecastInput):
+            return batch.slice(start, stop)
+        if isinstance(batch, Mapping):
+            total = self._infer_batch_size(batch)
+            sliced: dict[str, Any] = {}
+            for key, value in batch.items():
+                if torch.is_tensor(value) and value.ndim > 0 and total is not None and value.shape[0] == total:
+                    sliced[key] = value[start:stop]
+                else:
+                    sliced[key] = value
+            return sliced
+        if isinstance(batch, (tuple, list)):
+            total = self._infer_batch_size(batch)
+            values: list[Any] = []
+            for value in batch:
+                if torch.is_tensor(value) and value.ndim > 0 and total is not None and value.shape[0] == total:
+                    values.append(value[start:stop])
+                else:
+                    values.append(value)
+            return tuple(values)
+        return batch
+
+    def _build_predict_kwargs(
+        self,
+        inputs: ForecastInput,
+        device: str | torch.device,
+    ) -> dict[str, Any]:
+        """Translate canonical input fields into a model-specific forward() call."""
+        batch = inputs.to_batch(include_requests=True)
+        batch_dev = {
+            key: self._move_predict_value(key, value, device)
+            for key, value in batch.items()
+        }
+
+        signature = inspect.signature(self.forward)
+        params = signature.parameters
+        accepts_var_keyword = any(
+            param.kind == inspect.Parameter.VAR_KEYWORD for param in params.values()
+        )
+        has_var_positional = any(
+            param.kind == inspect.Parameter.VAR_POSITIONAL for param in params.values()
+        )
+
+        if self._forward_wants_decoder_input(params) and batch_dev.get("y_full") is None:
+            dec_inp = self._build_decoder_input(batch_dev)
+            if dec_inp is not None:
+                batch_dev["y_full"] = dec_inp
+
+        forward_kwargs: dict[str, Any] = {}
+        field_aliases = {
+            "x": ("x_enc", "input_ids", "x"),
+            "x_mark": ("x_mark_enc", "input_marks", "x_mark"),
+            "y_full": ("x_dec", "decoder_input_ids", "y_full"),
+            "y_mark": ("x_mark_dec", "decoder_input_marks", "y_mark"),
+            "static": ("static",),
+            "t": ("t",),
+            "x_time": ("x_time",),
+            "x_mask": ("x_mask",),
+            "pred_time": ("pred_time",),
+            "x_future_covariates": ("x_future_covariates",),
+            "group_ids": ("group_ids",),
+            "return_quantiles": ("return_quantiles",),
+            "return_all_scales": ("return_all_scales",),
+        }
+
+        flexible_aliases = {
+            "x": "x_enc",
+            "x_mark": "x_mark_enc",
+            "y_full": "x_dec",
+            "y_mark": "x_mark_dec",
+            "static": "static",
+            "t": "t",
+            "x_time": "x_time",
+            "x_mask": "x_mask",
+            "pred_time": "pred_time",
+            "x_future_covariates": "x_future_covariates",
+            "group_ids": "group_ids",
+            "return_quantiles": "return_quantiles",
+            "return_all_scales": "return_all_scales",
+        }
+
+        for field_name, aliases in field_aliases.items():
+            if field_name not in batch_dev:
+                continue
+
+            param_name: str | None = None
+            for alias in aliases:
+                if alias in params:
+                    param_name = alias
+                    break
+
+            if param_name is None and has_var_positional:
+                param_name = flexible_aliases[field_name]
+            elif param_name is None and accepts_var_keyword:
+                param_name = aliases[0]
+
+            if param_name is not None:
+                forward_kwargs[param_name] = batch_dev[field_name]
+
+        self._validate_predict_kwargs(params, forward_kwargs)
+        return forward_kwargs
+
+    @staticmethod
+    def _move_predict_value(
+        key: str,
+        value: Any,
+        device: str | torch.device,
+    ) -> Any:
+        """Move predict() inputs to device while preserving integer semantics."""
+        if torch.is_tensor(value):
+            moved = value.to(device)
+            if key == "group_ids":
+                return moved.long()
+            return moved.float()
+        return value
+
+    def _forward_wants_decoder_input(
+        self,
+        params: Mapping[str, inspect.Parameter],
+    ) -> bool:
+        """Return whether forward() exposes explicit decoder-input parameters."""
+        decoder_param_names = {"x_dec", "decoder_input_ids", "x_mark_dec", "decoder_input_marks"}
+        return any(name in params for name in decoder_param_names)
+
+    def _build_decoder_input(self, batch: Mapping[str, Any]) -> torch.Tensor | None:
+        """Construct a decoder input from x and config when possible."""
+        x = batch.get("x")
+        if not torch.is_tensor(x):
+            return None
+        label_len = self._get_config_value("label_len")
+        pred_len = self._get_config_value("pred_len")
+        if label_len is None or pred_len is None:
+            return None
+
+        dec_zeros = torch.zeros(
+            x.size(0),
+            pred_len,
+            x.size(-1),
+            device=x.device,
+            dtype=x.dtype,
+        )
+        return torch.cat([x[:, -label_len:, :], dec_zeros], dim=1)
+
+    def _validate_predict_kwargs(
+        self,
+        params: Mapping[str, inspect.Parameter],
+        forward_kwargs: Mapping[str, Any],
+    ) -> None:
+        """Raise a clear error when required predict() inputs are missing."""
+        canonical_names = {
+            "x_enc": "x",
+            "input_ids": "x",
+            "x": "x",
+            "x_mark_enc": "x_mark",
+            "input_marks": "x_mark",
+            "x_mark": "x_mark",
+            "x_dec": "y_full",
+            "decoder_input_ids": "y_full",
+            "x_mark_dec": "y_mark",
+            "decoder_input_marks": "y_mark",
+            "static": "static",
+            "t": "t",
+            "x_time": "x_time",
+            "x_mask": "x_mask",
+            "pred_time": "pred_time",
+        }
+
+        for name, param in params.items():
+            if param.kind in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD):
+                continue
+            if param.default is not inspect.Parameter.empty:
+                continue
+            if name in forward_kwargs:
+                continue
+            required_field = canonical_names.get(name, name)
+            raise ValueError(
+                f"Missing required input '{required_field}' for {self.__class__.__name__}.predict()."
+            )
+
+    def _normalize_predict_output(
+        self,
+        output: Any,
+        inputs: ForecastInput,
+    ) -> ForecastOutput:
+        """Convert model-specific outputs into a canonical ForecastOutput."""
+        if isinstance(output, ForecastOutput):
+            return output
+
+        if torch.is_tensor(output):
+            return ForecastOutput(prediction=output)
+
+        if isinstance(output, list) and output and all(torch.is_tensor(item) for item in output):
+            return ForecastOutput(
+                prediction=output[-1],
+                multi_scale_outputs=list(output),
+            )
+
+        if isinstance(output, tuple) and output and torch.is_tensor(output[0]):
+            prediction = output[0]
+            quantiles: torch.Tensor | None = None
+            auxiliary_losses: dict[str, torch.Tensor] = {}
+            metadata: dict[str, Any] = {}
+
+            if len(output) >= 2 and torch.is_tensor(output[1]) and inputs.return_quantiles:
+                quantiles = output[1]
+                extras = output[2:]
+            else:
+                extras = output[1:]
+
+            for index, extra in enumerate(extras, start=1):
+                if torch.is_tensor(extra):
+                    auxiliary_losses[f"aux_{index}"] = extra
+                else:
+                    metadata[f"extra_{index}"] = extra
+
+            return ForecastOutput(
+                prediction=prediction,
+                quantiles=quantiles,
+                auxiliary_losses=auxiliary_losses,
+                metadata=metadata,
+            )
+
+        raise TypeError(
+            f"Unsupported predict() output type for {self.__class__.__name__}: {type(output).__name__}."
+        )
 
     # ------------------------------------------------------------------
     # Representation helpers
