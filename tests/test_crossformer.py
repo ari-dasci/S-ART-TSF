@@ -607,8 +607,8 @@ class TestCrossformerModel:
             d_model=32, d_ff=64, n_heads=2,
         )
         batch = {
-            'input': torch.randn(4, 96, 7),
-            'target': torch.randn(4, 24, 7),
+            'x': torch.randn(4, 96, 7),
+            'y': torch.randn(4, 24, 7),
         }
         optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
         loss_fn = nn.MSELoss()
@@ -623,8 +623,8 @@ class TestCrossformerModel:
             d_model=32, d_ff=64, n_heads=2,
         )
         batch = {
-            'input': torch.randn(4, 96, 7),
-            'target': torch.randn(4, 24, 7),
+            'x': torch.randn(4, 96, 7),
+            'y': torch.randn(4, 24, 7),
         }
         loss_fn = nn.MSELoss()
         loss, metrics = model.eval_step(batch, loss_fn)
@@ -680,8 +680,8 @@ class TestCrossformerModel:
             d_model=32, d_ff=64, n_heads=2, e_layers=1,
         )
         batch = {
-            'input': torch.randn(4, 48, 3),
-            'target': torch.randn(4, 24, 3),
+            'x': torch.randn(4, 48, 3),
+            'y': torch.randn(4, 24, 3),
         }
         optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
         loss_fn = nn.MSELoss()

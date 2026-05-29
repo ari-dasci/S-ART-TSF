@@ -131,3 +131,68 @@ def test_fit_real_seq2seq_model_smoke() -> None:
 
     assert len(model.history_["train_loss"]) == 1
     assert len(model.history_["val_loss"]) == 1
+
+
+# ---------------------------------------------------------------------------
+# Regression tests: canonical dict {x, y} accepted by previously-broken models
+# ---------------------------------------------------------------------------
+
+import pytest
+
+_B, _T, _C, _P = 2, 48, 7, 12  # batch, seq_len, channels, pred_len
+_SIMPLE_BATCH = {
+    "x": torch.randn(_B, _T, _C),
+    "y": torch.randn(_B, _P, _C),
+}
+_TRAINING = TrainingConfig(epochs=1, batch_size=None, device="cpu")
+
+
+def test_fit_patchtst_canonical_dict() -> None:
+    from src.models.patchtst import PatchTST, PatchTSTConfig
+    m = PatchTST(PatchTSTConfig(seq_len=_T, pred_len=_P, enc_in=_C, c_out=_C))
+    m.fit(_SIMPLE_BATCH, training=_TRAINING)
+    assert len(m.history_["train_loss"]) == 1
+
+
+def test_fit_reformer_canonical_dict() -> None:
+    from src.models.reformer import Reformer, ReformerConfig
+    m = Reformer(ReformerConfig(seq_len=_T, pred_len=_P, enc_in=_C, c_out=_C))
+    m.fit(_SIMPLE_BATCH, training=_TRAINING)
+    assert len(m.history_["train_loss"]) == 1
+
+
+def test_fit_crossformer_canonical_dict() -> None:
+    from src.models.crossformer import Crossformer, CrossformerConfig
+    m = Crossformer(CrossformerConfig(seq_len=_T, pred_len=_P, enc_in=_C))
+    m.fit(_SIMPLE_BATCH, training=_TRAINING)
+    assert len(m.history_["train_loss"]) == 1
+
+
+def test_fit_fedformer_canonical_dict() -> None:
+    from src.models.fedformer import FEDformer, FEDformerConfig
+    m = FEDformer(FEDformerConfig(seq_len=_T, pred_len=_P, enc_in=_C, c_out=_C, label_len=8))
+    m.fit(_SIMPLE_BATCH, training=_TRAINING)
+    assert len(m.history_["train_loss"]) == 1
+
+
+def test_fit_fedformer_with_x_mark() -> None:
+    from src.models.fedformer import FEDformer, FEDformerConfig
+    batch = {**_SIMPLE_BATCH, "x_mark": torch.randn(_B, _T, 4)}
+    m = FEDformer(FEDformerConfig(seq_len=_T, pred_len=_P, enc_in=_C, c_out=_C, label_len=8))
+    m.fit(batch, training=_TRAINING)
+    assert len(m.history_["train_loss"]) == 1
+
+
+def test_fit_pyraformer_canonical_dict() -> None:
+    from src.models.pyraformer import Pyraformer, PyraformerConfig
+    m = Pyraformer(PyraformerConfig(seq_len=_T, pred_len=_P, enc_in=_C, c_out=_C, decoder_type="FC"))
+    m.fit(_SIMPLE_BATCH, training=_TRAINING)
+    assert len(m.history_["train_loss"]) == 1
+
+
+def test_fit_tpatchgnn_canonical_dict() -> None:
+    """tpatchgnn with n_patches=1 should accept standard (B, T, N) input."""
+    from src.models.tpatchgnn import tPatchGNN, tPatchGNNConfig
+    m = tPatchGNN(tPatchGNNConfig(seq_len=_T, pred_len=_P, enc_in=_C, c_out=_C, n_patches=1))
+    m.fit(_SIMPLE_BATCH, training=_TRAINING)
+    assert len(m.history_["train_loss"]) == 1

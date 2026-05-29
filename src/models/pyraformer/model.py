@@ -7,7 +7,7 @@ Reference: https://github.com/ant-research/Pyraformer (ICLR 2022)
 Paper: Pyraformer: Low-Complexity Pyramidal Attention for Long-Range Time Series Modeling and Forecasting
 """
 
-from typing import Any, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 import torch
 import torch.nn as nn
 from ...interfaces.base_model import BaseTransformerModel
@@ -295,74 +295,109 @@ class Pyraformer(BaseTransformerModel):
         
         return predictions
     
-    def train_step(self, batch: tuple, optimizer: torch.optim.Optimizer,
-                   loss_fn: nn.Module, device: torch.device) -> float:
+    def _unpack_batch(self, batch):
+        """Accept canonical dict {x, y, x_mark?} or legacy 7-tuple format.
+
+        Returns (x_enc, x_mark_enc, x_dec, x_mark_dec, y).
+        Decoder inputs are built from the encoder data when not supplied.
+        """
+        if isinstance(batch, dict):
+            x_enc = batch["x"]
+            y = batch["y"]
+            x_mark_enc = batch.get("x_mark", None)
+        elif isinstance(batch, (tuple, list)) and len(batch) >= 7:
+            # Legacy format: (x_enc, x_mark_enc, x_dec, x_mark_dec, y, mean, std)
+            x_enc, x_mark_enc, x_dec_given, x_mark_dec_given, y = (
+                batch[0], batch[1], batch[2], batch[3], batch[4]
+            )
+            return x_enc, x_mark_enc, x_dec_given, x_mark_dec_given, y
+        elif isinstance(batch, (tuple, list)) and len(batch) >= 2:
+            x_enc, y = batch[0], batch[-1]
+            x_mark_enc = batch[1] if len(batch) >= 3 else None
+        else:
+            raise ValueError(f"Unexpected pyraformer batch format: {type(batch)}")
+
+        # Build x_dec / x_mark_dec for attention decoder when not supplied by caller
+        if self.config.decoder_type == 'attention':
+            x_dec = x_enc[:, -self.config.pred_len:, :] if x_enc is not None else None
+            if x_mark_enc is not None:
+                x_mark_dec = x_mark_enc[:, -self.config.pred_len:, :]
+            else:
+                x_mark_dec = None
+        else:
+            x_dec = None
+            x_mark_dec = None
+
+        return x_enc, x_mark_enc, x_dec, x_mark_dec, y
+
+    def train_step(self, batch, optimizer: torch.optim.Optimizer,
+                   loss_fn: nn.Module, device: str = "cpu") -> float:
         """
         Training step for Pyraformer.
-        
-        Args:
-            batch: Tuple of (x_enc, x_mark_enc, x_dec, x_mark_dec, y, mean, std)
-            optimizer: Optimizer instance
-            loss_fn: Loss function
-            device: Device to use
-            
+
+        Accepts canonical dict ``{x, y, x_mark?}`` from ``fit()`` as well as
+        the legacy 7-tuple format.
+
         Returns:
             loss: Batch loss value
         """
         self.train()
         self.to(device)
-        
-        x_enc, x_mark_enc, x_dec, x_mark_dec, y, mean, std = batch
+
+        x_enc, x_mark_enc, x_dec, x_mark_dec, y = self._unpack_batch(batch)
         x_enc = x_enc.to(device).float()
-        x_mark_enc = x_mark_enc.to(device).float()
-        x_dec = x_dec.to(device).float()
-        x_mark_dec = x_mark_dec.to(device).float()
         y = y.to(device).float()
-        
+        if x_mark_enc is not None:
+            x_mark_enc = x_mark_enc.to(device).float()
+        else:
+            x_mark_enc = torch.zeros(
+                x_enc.shape[0], x_enc.shape[1], 4, device=device, dtype=torch.float32
+            )
+        if x_dec is not None:
+            x_dec = x_dec.to(device).float()
+        if x_mark_dec is not None:
+            x_mark_dec = x_mark_dec.to(device).float()
+
         optimizer.zero_grad()
-        
-        # Forward pass
         predictions = self.forward(x_enc, x_mark_enc, x_dec, x_mark_dec)
-        
-        # Compute loss
         loss = loss_fn(predictions, y)
-        
-        # Backward pass
         loss.backward()
         torch.nn.utils.clip_grad_norm_(self.parameters(), max_norm=1.0)
         optimizer.step()
-        
         return loss.item()
-    
-    def eval_step(self, batch: tuple, loss_fn: nn.Module,
-                  device: torch.device) -> tuple:
+
+    def eval_step(self, batch, loss_fn: nn.Module,
+                  device: str = "cpu") -> Tuple[float, Dict[str, Any]]:
         """
         Evaluation step for Pyraformer.
-        
-        Args:
-            batch: Tuple of (x_enc, x_mark_enc, x_dec, x_mark_dec, y, mean, std)
-            loss_fn: Loss function
-            device: Device to use
-            
+
+        Accepts canonical dict ``{x, y, x_mark?}`` from ``fit()`` as well as
+        the legacy 7-tuple format.
+
         Returns:
-            (predictions, loss, mse, mae): Predictions, loss, MSE, and MAE
+            Tuple of (loss_value, metrics_dict).
         """
         self.eval()
         self.to(device)
-        
-        x_enc, x_mark_enc, x_dec, x_mark_dec, y, mean, std = batch
+
+        x_enc, x_mark_enc, x_dec, x_mark_dec, y = self._unpack_batch(batch)
         x_enc = x_enc.to(device).float()
-        x_mark_enc = x_mark_enc.to(device).float()
-        x_dec = x_dec.to(device).float()
-        x_mark_dec = x_mark_dec.to(device).float()
         y = y.to(device).float()
-        
+        if x_mark_enc is not None:
+            x_mark_enc = x_mark_enc.to(device).float()
+        else:
+            x_mark_enc = torch.zeros(
+                x_enc.shape[0], x_enc.shape[1], 4, device=device, dtype=torch.float32
+            )
+        if x_dec is not None:
+            x_dec = x_dec.to(device).float()
+        if x_mark_dec is not None:
+            x_mark_dec = x_mark_dec.to(device).float()
+
         with torch.no_grad():
             predictions = self.forward(x_enc, x_mark_enc, x_dec, x_mark_dec)
             loss = loss_fn(predictions, y)
-        
-        # Compute metrics
+
         mse = nn.MSELoss()(predictions, y).item()
         mae = nn.L1Loss()(predictions, y).item()
-        
-        return predictions, loss.item(), mse, mae
+        return loss.item(), {"mse": mse, "mae": mae}

@@ -148,6 +148,65 @@ class tPatchGNN(BaseTransformerModel):
 
     # -------------------------------------------------------- train / eval
 
+    def _prepare_irregular_batch(
+        self, batch: Dict[str, torch.Tensor], device: str
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Normalise a batch for the forward pass.
+
+        Accepts the canonical ``{x, y}`` dict from ``fit()`` **or** the full
+        irregular format ``{x, x_time, x_mask, pred_time, y}``.
+
+        When the irregular keys are absent the method synthesises sensible
+        defaults so that the canonical API is usable out of the box:
+
+        * ``x`` with shape ``(B, seq_len, N)`` is reshaped to
+          ``(B, n_patches, patch_len, N)`` (requires ``seq_len == n_patches * patch_len``).
+        * ``x_time`` – uniform timestamps in ``[0, 1]`` matching the input shape.
+        * ``x_mask``  – all-ones (fully observed).
+        * ``pred_time`` – uniform timestamps in ``(1, 2]`` of length ``pred_len``.
+        """
+        n_patches = self.config.n_patches
+        pred_len = self.config.pred_len
+
+        x_raw = batch["x"].float().to(device)
+        y = batch["y"].float().to(device)
+
+        # ---- reshape canonical (B, T, N) → (B, M, L, N) ----
+        if x_raw.ndim == 3:
+            B, T, N = x_raw.shape
+            if T % n_patches != 0:
+                raise ValueError(
+                    f"tpatchgnn: seq_len ({T}) must be divisible by n_patches "
+                    f"({n_patches}) to use the canonical API."
+                )
+            patch_len = T // n_patches
+            x = x_raw.view(B, n_patches, patch_len, N)
+        else:
+            # Already in (B, M, L, N) form (custom data loader)
+            x = x_raw
+            B = x.shape[0]
+            N = x.shape[-1]
+            patch_len = x.shape[2]
+
+        if "x_time" in batch:
+            x_time = batch["x_time"].float().to(device)
+        else:
+            x_time = torch.linspace(0.0, 1.0, patch_len, device=device)
+            x_time = x_time.view(1, 1, patch_len, 1).expand(B, n_patches, patch_len, N)
+
+        if "x_mask" in batch:
+            x_mask = batch["x_mask"].float().to(device)
+        else:
+            x_mask = torch.ones_like(x)
+
+        if "pred_time" in batch:
+            pred_time = batch["pred_time"].float().to(device)
+        else:
+            pred_time = torch.linspace(1.0, 2.0, pred_len, device=device)
+            pred_time = pred_time.unsqueeze(0).expand(B, -1)
+
+        return x, x_time, x_mask, pred_time, y
+
     def train_step(
         self,
         batch: Dict[str, torch.Tensor],
@@ -158,29 +217,18 @@ class tPatchGNN(BaseTransformerModel):
         """
         Single training step.
 
-        Expected batch format::
-
-            {
-                'x':         (B, M, L, N),
-                'x_time':    (B, M, L, N),
-                'x_mask':    (B, M, L, N),
-                'pred_time': (B, pred_len),
-                'y':         (B, pred_len, c_out),
-            }
+        Accepts the canonical ``{x, y}`` dict from ``fit()`` or the full
+        irregular format ``{x, x_time, x_mask, pred_time, y}``.
+        When irregular keys are absent, sensible defaults are generated.
         """
         self.train()
         self.to(device)
 
-        x = batch["x"].float().to(device)
-        x_time = batch["x_time"].float().to(device)
-        x_mask = batch["x_mask"].float().to(device)
-        pred_time = batch["pred_time"].float().to(device)
-        y = batch["y"].float().to(device)
-
-        outputs = self.forward(x, x_time, x_mask, pred_time)
-        loss = loss_fn(outputs, y)
+        x, x_time, x_mask, pred_time, y = self._prepare_irregular_batch(batch, device)
 
         optimizer.zero_grad()
+        outputs = self.forward(x, x_time, x_mask, pred_time)
+        loss = loss_fn(outputs, y)
         loss.backward()
         optimizer.step()
         return loss.item()
@@ -191,16 +239,17 @@ class tPatchGNN(BaseTransformerModel):
         loss_fn: nn.Module,
         device: str = "cpu",
     ) -> Tuple[float, Dict[str, Any]]:
+        """
+        Single evaluation step.
+
+        Accepts the canonical ``{x, y}`` dict from ``fit()`` or the full
+        irregular format ``{x, x_time, x_mask, pred_time, y}``.
+        """
         self.eval()
         self.to(device)
 
         with torch.no_grad():
-            x = batch["x"].float().to(device)
-            x_time = batch["x_time"].float().to(device)
-            x_mask = batch["x_mask"].float().to(device)
-            pred_time = batch["pred_time"].float().to(device)
-            y = batch["y"].float().to(device)
-
+            x, x_time, x_mask, pred_time, y = self._prepare_irregular_batch(batch, device)
             outputs = self.forward(x, x_time, x_mask, pred_time)
             loss = loss_fn(outputs, y)
             metrics = {

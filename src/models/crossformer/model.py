@@ -235,8 +235,8 @@ class Crossformer(BaseTransformerModel):
             Scalar loss value.
         """
         self.train()
-        x = batch["input"].to(device)
-        y = batch["target"].to(device)
+        x = batch["x"].to(device)
+        y = batch["y"].to(device)
 
         optimizer.zero_grad()
         pred = self.forward(x)
@@ -263,8 +263,8 @@ class Crossformer(BaseTransformerModel):
         """
         self.eval()
         with torch.no_grad():
-            x = batch["input"].to(device)
-            y = batch["target"].to(device)
+            x = batch["x"].to(device)
+            y = batch["y"].to(device)
             pred = self.forward(x)
             loss = loss_fn(pred, y)
         return loss.item(), {"predictions": pred}

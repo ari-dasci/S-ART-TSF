@@ -280,16 +280,16 @@ class TestPyraformerTraining:
             torch.ones(4, config.c_out),
             torch.ones(4, config.c_out)
         )
-        
-        predictions, loss, mse, mae = model.eval_step(batch, loss_fn, device)
-        
-        assert predictions.shape == (4, config.pred_len, config.c_out)
-        assert isinstance(loss, float)
-        assert isinstance(mse, float)
-        assert isinstance(mae, float)
-        assert mse >= 0
-        assert mae >= 0
 
+        # eval_step now returns canonical (loss: float, metrics: dict)
+        loss_val, metrics = model.eval_step(batch, loss_fn, device)
+
+        assert isinstance(loss_val, float)
+        assert isinstance(metrics, dict)
+        assert "mse" in metrics
+        assert "mae" in metrics
+        assert metrics["mse"] >= 0
+        assert metrics["mae"] >= 0
 
 class TestPyraformerFeatures:
     """Test Pyraformer feature support."""

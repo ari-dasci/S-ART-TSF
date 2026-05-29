@@ -303,10 +303,20 @@ class FEDformer(BaseTransformerModel):
         x_dec = torch.cat([x[:, -self.label_len:, :], 
                           torch.zeros(x.shape[0], self.pred_len, x.shape[2], 
                                     device=device)], dim=1)
-        
+
+        # Build decoder temporal marks to match x_dec shape (label_len + pred_len)
+        if x_mark is not None:
+            x_mark_dec = torch.cat(
+                [x_mark[:, -self.label_len:, :],
+                 torch.zeros(x.shape[0], self.pred_len, x_mark.shape[2], device=device)],
+                dim=1,
+            )
+        else:
+            x_mark_dec = None
+
         # Forward pass
         optimizer.zero_grad()
-        pred = self.forward(x, x_mark, x_dec, x_mark)
+        pred = self.forward(x, x_mark, x_dec, x_mark_dec)
         
         # Compute loss
         loss = loss_fn(pred, y)
@@ -344,9 +354,19 @@ class FEDformer(BaseTransformerModel):
             x_dec = torch.cat([x[:, -self.label_len:, :],
                               torch.zeros(x.shape[0], self.pred_len, x.shape[2],
                                         device=device)], dim=1)
-            
+
+            # Build decoder temporal marks to match x_dec shape
+            if x_mark is not None:
+                x_mark_dec = torch.cat(
+                    [x_mark[:, -self.label_len:, :],
+                     torch.zeros(x.shape[0], self.pred_len, x_mark.shape[2], device=device)],
+                    dim=1,
+                )
+            else:
+                x_mark_dec = None
+
             # Forward pass
-            pred = self.forward(x, x_mark, x_dec, x_mark)
+            pred = self.forward(x, x_mark, x_dec, x_mark_dec)
             
             # Compute loss
             loss = loss_fn(pred, y)

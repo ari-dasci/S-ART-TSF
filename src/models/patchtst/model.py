@@ -178,104 +178,83 @@ class PatchTST(BaseTransformerModel):
         
         return predictions
     
+    @staticmethod
+    def _unpack_batch(
+        batch,
+    ) -> Tuple[torch.Tensor, "Optional[torch.Tensor]", torch.Tensor]:
+        """Accept canonical dict {x, y, x_mark?} or legacy tuple formats."""
+        if isinstance(batch, dict):
+            x_enc = batch["x"]
+            y = batch["y"]
+            x_mark_enc = batch.get("x_mark", None)
+            return x_enc, x_mark_enc, y
+        # Legacy tuple / list
+        if len(batch) == 2:
+            return batch[0], None, batch[1]
+        if len(batch) >= 3:
+            return batch[0], batch[1], batch[2]
+        raise ValueError(f"Unexpected batch format with {len(batch)} elements")
+
     def train_step(
         self,
-        batch: Tuple[torch.Tensor, ...],
+        batch,
         optimizer: torch.optim.Optimizer,
         loss_fn: nn.Module,
-        device: torch.device
+        device: str = "cpu",
     ) -> float:
         """
         Training step for PatchTST.
-        
-        Args:
-            batch: Tuple of (x_enc, y) or extended tuple with temporal marks
-            optimizer: Optimizer instance
-            loss_fn: Loss function
-            device: Device to use
-            
+
+        Accepts canonical dict ``{x, y, x_mark?}`` from ``fit()`` as well as
+        legacy tuple formats ``(x_enc, y)`` or ``(x_enc, x_mark_enc, y)``.
+
         Returns:
             loss: Batch loss value
         """
         self.train()
         self.to(device)
-        
-        # Handle different batch formats
-        if len(batch) == 2:
-            x_enc, y = batch
-            x_mark_enc = None
-        elif len(batch) >= 3:
-            x_enc, x_mark_enc, y = batch[0], batch[1], batch[2]
-        else:
-            raise ValueError(f"Unexpected batch format with {len(batch)} elements")
-        
+
+        x_enc, x_mark_enc, y = self._unpack_batch(batch)
         x_enc = x_enc.to(device).float()
         y = y.to(device).float()
-        
+
         optimizer.zero_grad()
-        
-        # Forward pass
         predictions = self.forward(x_enc, x_mark_enc)
-        
-        # Compute loss
         loss = loss_fn(predictions, y)
-        
-        # Backward pass
         loss.backward()
-        
-        # Gradient clipping for stability
         torch.nn.utils.clip_grad_norm_(self.parameters(), max_norm=1.0)
-        
         optimizer.step()
-        
         return loss.item()
     
     def eval_step(
         self,
-        batch: Tuple[torch.Tensor, ...],
+        batch,
         loss_fn: nn.Module,
-        device: torch.device
+        device: str = "cpu",
     ) -> Tuple[float, Dict[str, Any]]:
         """
         Evaluation step for PatchTST.
-        
-        Args:
-            batch: Tuple of (x_enc, y) or extended tuple with temporal marks
-            loss_fn: Loss function
-            device: Device to use
-            
+
+        Accepts canonical dict ``{x, y, x_mark?}`` from ``fit()`` as well as
+        legacy tuple formats.
+
         Returns:
             (loss, metrics): Loss value and metrics dictionary
         """
         self.eval()
         self.to(device)
-        
-        # Handle different batch formats
-        if len(batch) == 2:
-            x_enc, y = batch
-            x_mark_enc = None
-        elif len(batch) >= 3:
-            x_enc, x_mark_enc, y = batch[0], batch[1], batch[2]
-        else:
-            raise ValueError(f"Unexpected batch format with {len(batch)} elements")
-        
+
+        x_enc, x_mark_enc, y = self._unpack_batch(batch)
         x_enc = x_enc.to(device).float()
         y = y.to(device).float()
-        
+
         with torch.no_grad():
             predictions = self.forward(x_enc, x_mark_enc)
             loss = loss_fn(predictions, y)
-        
-        # Compute metrics
+
         mse = nn.MSELoss()(predictions, y).item()
         mae = nn.L1Loss()(predictions, y).item()
-        
-        metrics = {
-            'mse': mse,
-            'mae': mae,
-        }
-        
-        return loss.item(), metrics
+        return loss.item(), {"mse": mse, "mae": mae}
     
     def get_predictions(self, x_enc: torch.Tensor,
                        device: torch.device = 'cpu') -> torch.Tensor:

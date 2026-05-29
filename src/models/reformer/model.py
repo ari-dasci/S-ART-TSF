@@ -135,16 +135,21 @@ class Reformer(BaseTransformerModel):
 
     # --------------------------------------------------------- train / eval
 
+    @staticmethod
+    def _unpack_batch(batch):
+        """Accept canonical dict {x, y} or legacy tuple formats."""
+        if isinstance(batch, dict):
+            return batch["x"], batch["y"]
+        if len(batch) == 2:
+            return batch[0], batch[1]
+        if len(batch) >= 3:
+            return batch[0], batch[2]
+        raise ValueError(f"Unexpected batch format: {len(batch)} elements")
+
     def train_step(self, batch, optimizer, loss_fn, device='cpu') -> float:
         self.train()
         self.to(device)
-        if len(batch) == 2:
-            x_enc, y = batch
-        elif len(batch) >= 3:
-            x_enc, _, y = batch[0], batch[1], batch[2]
-        else:
-            raise ValueError(f"Unexpected batch format: {len(batch)} elements")
-
+        x_enc, y = self._unpack_batch(batch)
         x_enc = x_enc.to(device).float()
         y = y.to(device).float()
 
@@ -159,13 +164,7 @@ class Reformer(BaseTransformerModel):
     def eval_step(self, batch, loss_fn, device='cpu') -> Tuple[float, Dict[str, Any]]:
         self.eval()
         self.to(device)
-        if len(batch) == 2:
-            x_enc, y = batch
-        elif len(batch) >= 3:
-            x_enc, _, y = batch[0], batch[1], batch[2]
-        else:
-            raise ValueError(f"Unexpected batch format: {len(batch)} elements")
-
+        x_enc, y = self._unpack_batch(batch)
         x_enc = x_enc.to(device).float()
         y = y.to(device).float()
 
