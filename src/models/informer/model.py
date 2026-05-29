@@ -231,21 +231,30 @@ class Informer(BaseTransformerModel):
         y = batch['y'].float().to(device)
         y_mark = batch['y_mark'].float().to(device)
         
-        # Prepare decoder input: concat label_len from y with zero-padding
-        batch_y = batch.get('y_full', y)  # Full sequence if available
-        
-        if self.config.get('padding', 0) == 0:
-            dec_inp = torch.zeros(
-                [batch_y.shape[0], self.pred_len, batch_y.shape[-1]]
-            ).float().to(device)
+        # Prepare decoder input with canonical fallback when y_full is absent.
+        batch_y = batch.get('y_full')
+        if batch_y is not None:
+            batch_y = batch_y.float().to(device)
+
+        if batch_y is not None and batch_y.shape[1] >= self.label_len:
+            dec_seed = batch_y[:, :self.label_len, :]
         else:
-            dec_inp = torch.ones(
-                [batch_y.shape[0], self.pred_len, batch_y.shape[-1]]
-            ).float().to(device)
-        
-        dec_inp = torch.cat(
-            [batch_y[:, :self.label_len, :], dec_inp], dim=1
-        ).float().to(device)
+            dec_seed = x[:, -self.label_len:, :]
+
+        if self.config.get('padding', 0) == 0:
+            dec_tail = torch.zeros(
+                [x.shape[0], self.pred_len, x.shape[-1]],
+                device=device,
+                dtype=x.dtype,
+            )
+        else:
+            dec_tail = torch.ones(
+                [x.shape[0], self.pred_len, x.shape[-1]],
+                device=device,
+                dtype=x.dtype,
+            )
+
+        dec_inp = torch.cat([dec_seed, dec_tail], dim=1)
         
         # Forward pass
         outputs = self.forward(x, x_mark, dec_inp, y_mark)
@@ -284,21 +293,30 @@ class Informer(BaseTransformerModel):
             y = batch['y'].float().to(device)
             y_mark = batch['y_mark'].float().to(device)
             
-            # Prepare decoder input
-            batch_y = batch.get('y_full', y)
-            
-            if self.config.get('padding', 0) == 0:
-                dec_inp = torch.zeros(
-                    [batch_y.shape[0], self.pred_len, batch_y.shape[-1]]
-                ).float().to(device)
+            # Prepare decoder input with canonical fallback when y_full is absent.
+            batch_y = batch.get('y_full')
+            if batch_y is not None:
+                batch_y = batch_y.float().to(device)
+
+            if batch_y is not None and batch_y.shape[1] >= self.label_len:
+                dec_seed = batch_y[:, :self.label_len, :]
             else:
-                dec_inp = torch.ones(
-                    [batch_y.shape[0], self.pred_len, batch_y.shape[-1]]
-                ).float().to(device)
-            
-            dec_inp = torch.cat(
-                [batch_y[:, :self.label_len, :], dec_inp], dim=1
-            ).float().to(device)
+                dec_seed = x[:, -self.label_len:, :]
+
+            if self.config.get('padding', 0) == 0:
+                dec_tail = torch.zeros(
+                    [x.shape[0], self.pred_len, x.shape[-1]],
+                    device=device,
+                    dtype=x.dtype,
+                )
+            else:
+                dec_tail = torch.ones(
+                    [x.shape[0], self.pred_len, x.shape[-1]],
+                    device=device,
+                    dtype=x.dtype,
+                )
+
+            dec_inp = torch.cat([dec_seed, dec_tail], dim=1)
             
             # Forward pass
             outputs = self.forward(x, x_mark, dec_inp, y_mark)
