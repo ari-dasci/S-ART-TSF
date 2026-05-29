@@ -632,8 +632,8 @@ class TestCrossformerModel:
         assert 'predictions' in metrics
         assert metrics['predictions'].shape == (4, 24, 7)
 
-    def test_train_step_legacy_keys(self):
-        """Test train_step accepts legacy input/target batch keys."""
+    def test_train_step_rejects_legacy_keys(self):
+        """Test train_step rejects legacy input/target batch keys."""
         model = self._make_model(
             seq_len=96, pred_len=24, enc_in=7,
             d_model=32, d_ff=64, n_heads=2,
@@ -644,12 +644,11 @@ class TestCrossformerModel:
         }
         optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
         loss_fn = nn.MSELoss()
-        loss = model.train_step(batch, optimizer, loss_fn)
-        assert isinstance(loss, float)
-        assert loss > 0
+        with pytest.raises(KeyError):
+            model.train_step(batch, optimizer, loss_fn)
 
-    def test_eval_step_legacy_keys(self):
-        """Test eval_step accepts legacy input/target batch keys."""
+    def test_eval_step_rejects_legacy_keys(self):
+        """Test eval_step rejects legacy input/target batch keys."""
         model = self._make_model(
             seq_len=96, pred_len=24, enc_in=7,
             d_model=32, d_ff=64, n_heads=2,
@@ -659,10 +658,8 @@ class TestCrossformerModel:
             'target': torch.randn(4, 24, 7),
         }
         loss_fn = nn.MSELoss()
-        loss, metrics = model.eval_step(batch, loss_fn)
-        assert isinstance(loss, float)
-        assert 'predictions' in metrics
-        assert metrics['predictions'].shape == (4, 24, 7)
+        with pytest.raises(KeyError):
+            model.eval_step(batch, loss_fn)
 
     def test_config_from_dict(self):
         """Test model accepts dict config."""

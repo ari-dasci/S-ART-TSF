@@ -388,7 +388,7 @@ class TestPatchTSTModel:
         
         x_enc = torch.randn(batch_size, seq_len, enc_in)
         y = torch.randn(batch_size, pred_len, c_out)
-        batch = (x_enc, y)
+        batch = {'x': x_enc, 'y': y}
         
         optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
         loss_fn = nn.MSELoss()
@@ -409,7 +409,7 @@ class TestPatchTSTModel:
         
         x_enc = torch.randn(batch_size, seq_len, enc_in)
         y = torch.randn(batch_size, pred_len, c_out)
-        batch = (x_enc, y)
+        batch = {'x': x_enc, 'y': y}
         
         loss_fn = nn.MSELoss()
         
@@ -419,6 +419,21 @@ class TestPatchTSTModel:
         assert isinstance(metrics, dict)
         assert 'mse' in metrics
         assert 'mae' in metrics
+
+    def test_model_train_step_rejects_legacy_tuple_batch(self):
+        """Test train_step rejects legacy tuple batch format."""
+        config = PatchTSTConfig(seq_len=96, pred_len=24, enc_in=7, c_out=7)
+        model = PatchTST(config)
+
+        x_enc = torch.randn(4, 96, 7)
+        y = torch.randn(4, 24, 7)
+        legacy_batch = (x_enc, y)
+
+        optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+        loss_fn = nn.MSELoss()
+
+        with pytest.raises(TypeError):
+            model.train_step(legacy_batch, optimizer, loss_fn, device='cpu')
     
     def test_model_get_predictions(self):
         """Test get_predictions method."""
@@ -493,7 +508,7 @@ class TestNumericalStability:
         for _ in range(5):
             x_enc = torch.randn(4, 96, 7)
             y = torch.randn(4, 24, 7)
-            batch = (x_enc, y)
+            batch = {'x': x_enc, 'y': y}
             
             loss = model.train_step(batch, optimizer, loss_fn, device='cpu')
             

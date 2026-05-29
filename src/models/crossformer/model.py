@@ -216,28 +216,9 @@ class Crossformer(BaseTransformerModel):
     # Training / evaluation
     # ------------------------------------------------------------------
 
-    @staticmethod
-    def _unpack_batch(batch: Dict[str, torch.Tensor] | Tuple[torch.Tensor, ...] | List[torch.Tensor]) -> Tuple[torch.Tensor, torch.Tensor]:
-        """Extract ``(x, y)`` from canonical or legacy batch formats."""
-        if isinstance(batch, dict):
-            if "x" in batch and "y" in batch:
-                return batch["x"], batch["y"]
-            if "input" in batch and "target" in batch:
-                return batch["input"], batch["target"]
-            raise KeyError(
-                "Crossformer batch must provide ('x', 'y') or legacy ('input', 'target')."
-            )
-
-        if isinstance(batch, (tuple, list)) and len(batch) >= 2:
-            return batch[0], batch[1]
-
-        raise TypeError(
-            "Crossformer batch must be a dict or tuple/list with at least 2 tensors."
-        )
-
     def train_step(
         self,
-        batch: Dict[str, torch.Tensor] | Tuple[torch.Tensor, ...] | List[torch.Tensor],
+        batch: Dict[str, torch.Tensor],
         optimizer: torch.optim.Optimizer,
         loss_fn: nn.Module,
         device: str = "cpu",
@@ -245,8 +226,7 @@ class Crossformer(BaseTransformerModel):
         """Perform a single training step.
 
         Args:
-            batch: Canonical batch (``x``, ``y``), legacy batch
-                (``input``, ``target``), or tuple/list ``(x, y, ...)``.
+            batch: Canonical batch with keys ``x`` and ``y``.
             optimizer: Optimizer instance.
             loss_fn: Loss function.
             device: Device string.
@@ -255,9 +235,8 @@ class Crossformer(BaseTransformerModel):
             Scalar loss value.
         """
         self.train()
-        x, y = self._unpack_batch(batch)
-        x = x.to(device)
-        y = y.to(device)
+        x = batch["x"].to(device)
+        y = batch["y"].to(device)
 
         optimizer.zero_grad()
         pred = self.forward(x)
@@ -268,15 +247,14 @@ class Crossformer(BaseTransformerModel):
 
     def eval_step(
         self,
-        batch: Dict[str, torch.Tensor] | Tuple[torch.Tensor, ...] | List[torch.Tensor],
+        batch: Dict[str, torch.Tensor],
         loss_fn: nn.Module,
         device: str = "cpu",
     ) -> Tuple[float, Dict[str, Any]]:
         """Perform a single evaluation step.
 
         Args:
-            batch: Canonical batch (``x``, ``y``), legacy batch
-                (``input``, ``target``), or tuple/list ``(x, y, ...)``.
+            batch: Canonical batch with keys ``x`` and ``y``.
             loss_fn: Loss function.
             device: Device string.
 
@@ -285,9 +263,8 @@ class Crossformer(BaseTransformerModel):
         """
         self.eval()
         with torch.no_grad():
-            x, y = self._unpack_batch(batch)
-            x = x.to(device)
-            y = y.to(device)
+            x = batch["x"].to(device)
+            y = batch["y"].to(device)
             pred = self.forward(x)
             loss = loss_fn(pred, y)
         return loss.item(), {"predictions": pred}

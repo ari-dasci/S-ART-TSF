@@ -178,26 +178,9 @@ class PatchTST(BaseTransformerModel):
         
         return predictions
     
-    @staticmethod
-    def _unpack_batch(
-        batch,
-    ) -> Tuple[torch.Tensor, "Optional[torch.Tensor]", torch.Tensor]:
-        """Accept canonical dict {x, y, x_mark?} or legacy tuple formats."""
-        if isinstance(batch, dict):
-            x_enc = batch["x"]
-            y = batch["y"]
-            x_mark_enc = batch.get("x_mark", None)
-            return x_enc, x_mark_enc, y
-        # Legacy tuple / list
-        if len(batch) == 2:
-            return batch[0], None, batch[1]
-        if len(batch) >= 3:
-            return batch[0], batch[1], batch[2]
-        raise ValueError(f"Unexpected batch format with {len(batch)} elements")
-
     def train_step(
         self,
-        batch,
+        batch: Dict[str, torch.Tensor],
         optimizer: torch.optim.Optimizer,
         loss_fn: nn.Module,
         device: str = "cpu",
@@ -205,8 +188,7 @@ class PatchTST(BaseTransformerModel):
         """
         Training step for PatchTST.
 
-        Accepts canonical dict ``{x, y, x_mark?}`` from ``fit()`` as well as
-        legacy tuple formats ``(x_enc, y)`` or ``(x_enc, x_mark_enc, y)``.
+        Expects canonical dict ``{x, y, x_mark?}`` from ``fit()``.
 
         Returns:
             loss: Batch loss value
@@ -214,7 +196,9 @@ class PatchTST(BaseTransformerModel):
         self.train()
         self.to(device)
 
-        x_enc, x_mark_enc, y = self._unpack_batch(batch)
+        x_enc = batch["x"]
+        y = batch["y"]
+        x_mark_enc = batch.get("x_mark", None)
         x_enc = x_enc.to(device).float()
         y = y.to(device).float()
 
@@ -228,15 +212,14 @@ class PatchTST(BaseTransformerModel):
     
     def eval_step(
         self,
-        batch,
+        batch: Dict[str, torch.Tensor],
         loss_fn: nn.Module,
         device: str = "cpu",
     ) -> Tuple[float, Dict[str, Any]]:
         """
         Evaluation step for PatchTST.
 
-        Accepts canonical dict ``{x, y, x_mark?}`` from ``fit()`` as well as
-        legacy tuple formats.
+        Expects canonical dict ``{x, y, x_mark?}`` from ``fit()``.
 
         Returns:
             (loss, metrics): Loss value and metrics dictionary
@@ -244,7 +227,9 @@ class PatchTST(BaseTransformerModel):
         self.eval()
         self.to(device)
 
-        x_enc, x_mark_enc, y = self._unpack_batch(batch)
+        x_enc = batch["x"]
+        y = batch["y"]
+        x_mark_enc = batch.get("x_mark", None)
         x_enc = x_enc.to(device).float()
         y = y.to(device).float()
 
