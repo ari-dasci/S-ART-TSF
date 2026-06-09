@@ -262,7 +262,7 @@ class LagLlama(BaseTransformerModel):
         batch: Dict[str, torch.Tensor],
         loss_fn: nn.Module,
         device: str = "cpu",
-    ) -> Tuple[float, torch.Tensor]:
+    ) -> Tuple[float, Dict[str, Any]]:
         self.eval()
         self.to(device)
 
@@ -273,4 +273,8 @@ class LagLlama(BaseTransformerModel):
             point = self.forward(x)
             loss = loss_fn(point, y)
 
-        return float(loss.item()), point
+        metrics = {
+            "mse": loss.item(),
+            "mae": torch.mean(torch.abs(point - y)).item(),
+        }
+        return float(loss.item()), metrics

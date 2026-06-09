@@ -263,9 +263,11 @@ class TemporalFusionTransformer(BaseTransformerModel):
         c = self.config
 
         x = batch["x"].float().to(device)
-        x_mark = batch["x_mark"].float().to(device)
+        _xm = batch.get("x_mark")
+        x_mark = _xm.float().to(device) if _xm is not None else None
         y = batch["y"].float().to(device)
-        y_mark = batch["y_mark"].float().to(device)
+        _ym = batch.get("y_mark")
+        y_mark = _ym.float().to(device) if _ym is not None else None
 
         # Build decoder input (not used by TFT internally, but needed for API)
         y_full = batch.get("y_full")
@@ -302,9 +304,11 @@ class TemporalFusionTransformer(BaseTransformerModel):
 
         with torch.no_grad():
             x = batch["x"].float().to(device)
-            x_mark = batch["x_mark"].float().to(device)
+            _xm = batch.get("x_mark")
+            x_mark = _xm.float().to(device) if _xm is not None else None
             y = batch["y"].float().to(device)
-            y_mark = batch["y_mark"].float().to(device)
+            _ym = batch.get("y_mark")
+            y_mark = _ym.float().to(device) if _ym is not None else None
 
             y_full = batch.get("y_full")
             if y_full is not None:

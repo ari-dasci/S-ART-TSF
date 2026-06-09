@@ -34,14 +34,10 @@ class Encoder(nn.Module):
         self.decoder_type = config.decoder_type
         
         # Create encoder mask and size info
-        if config.decoder_type == 'attention':
-            self.mask, self.all_size = get_mask(
-                config.seq_len, config.window_size, config.inner_size, 'cpu'
-            )
-        else:
-            self.mask, self.all_size = get_mask(
-                config.seq_len + 1, config.window_size, config.inner_size, 'cpu'
-            )
+        # Use seq_len for both decoder types — conv_layers processes seq_len tokens
+        self.mask, self.all_size = get_mask(
+            config.seq_len, config.window_size, config.inner_size, 'cpu'
+        )
         
         self.indexes = refer_points(self.all_size, config.window_size, 'cpu')
         
@@ -85,14 +81,17 @@ class Encoder(nn.Module):
         """
         # Embedding
         seq_enc = self.embedding(x_enc, x_mark_enc)
-        
-        # Note: Removed pyramidal attention mask for simplified version
-        # Full pyramidal attention requires careful mask construction
-        
-        # Apply encoder layers (without mask)
+
+        # Build multi-scale pyramid representation
+        seq_enc = self.conv_layers(seq_enc)  # (B, total_pyramid_len, d_model)
+
+        # Apply PAM in every encoder layer; only use mask if sizes match
+        mask = self.mask.unsqueeze(0).to(seq_enc.device)  # (1, total_len, total_len)
+        if mask.size(1) != seq_enc.size(1):
+            mask = None  # edge case: seq_len too small for full pyramid
         for layer in self.layers:
-            seq_enc, _ = layer(seq_enc, slf_attn_mask=None)
-        
+            seq_enc, _ = layer(seq_enc, slf_attn_mask=mask)
+
         return seq_enc
 
 

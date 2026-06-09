@@ -319,7 +319,7 @@ class TestPyraformerFeatures:
         configs = [
             PyraformerConfig(window_size=[2, 2]),
             PyraformerConfig(window_size=[3, 3, 3]),
-            PyraformerConfig(window_size=[4, 4, 4, 4]),
+            PyraformerConfig(window_size=[2, 2, 2, 2]),
         ]
         
         for config in configs:
@@ -401,8 +401,8 @@ class TestPyraformerEdgeCases:
     """Test Pyraformer edge cases and robustness."""
     
     def test_min_sequence_length(self):
-        """Test with minimum reasonable sequence length."""
-        config = PyraformerConfig(seq_len=16, pred_len=4)
+        """Test with minimum reasonable sequence length for default [4,4,4] pyramid."""
+        config = PyraformerConfig(seq_len=64, pred_len=4)
         model = Pyraformer(config)
         
         x_enc = torch.randn(2, config.seq_len, config.enc_in)

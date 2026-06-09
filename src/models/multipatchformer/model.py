@@ -96,13 +96,14 @@ class MultiPatchFormer(BaseTransformerModel):
         )
 
         # ---- Channel encoder (single layer, channel-wise) ----
+        # Channels have no temporal order — causal masking is nonsensical here
         self.channel_encoder = EncoderLayer(
             d_model=config.d_model,
             n_heads=config.n_heads,
             d_ff=config.d_ff,
             dropout=config.dropout,
             channel_wise=True,
-            use_causal=config.use_causal,
+            use_causal=False,
         )
 
         # ---- Semi-autoregressive decoder ----

@@ -260,7 +260,11 @@ class Quatformer(BaseTransformerModel):
 
         if isinstance(batch, dict):
             x_enc = batch["x"].float().to(device)
-            x_mark_enc = batch["x_mark"].float().to(device)
+            _xm = batch.get("x_mark")
+            d_mark = self._get_config_value("d_mark", 4)
+            x_mark_enc = (_xm.float().to(device) if _xm is not None
+                          else torch.zeros(x_enc.shape[0], x_enc.shape[1], d_mark,
+                                           device=device, dtype=x_enc.dtype))
             y = batch["y"].float().to(device)
             x_dec = batch.get("x_dec")
             x_mark_dec = batch.get("x_mark_dec")
@@ -294,7 +298,11 @@ class Quatformer(BaseTransformerModel):
 
         if isinstance(batch, dict):
             x_enc = batch["x"].float().to(device)
-            x_mark_enc = batch["x_mark"].float().to(device)
+            _xm = batch.get("x_mark")
+            d_mark = self._get_config_value("d_mark", 4)
+            x_mark_enc = (_xm.float().to(device) if _xm is not None
+                          else torch.zeros(x_enc.shape[0], x_enc.shape[1], d_mark,
+                                           device=device, dtype=x_enc.dtype))
             y = batch["y"].float().to(device)
             x_dec = batch.get("x_dec")
             x_mark_dec = batch.get("x_mark_dec")

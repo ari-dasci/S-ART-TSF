@@ -182,6 +182,11 @@ class Autoformer(BaseTransformerModel):
         """
         # Decomposition initialization
         mean = torch.mean(input_ids, dim=1).unsqueeze(1).repeat(1, self.pred_len, 1)
+        if decoder_input_ids is None:
+            decoder_input_ids = torch.zeros(
+                input_ids.shape[0], self.label_len + self.pred_len, input_ids.shape[2],
+                device=input_ids.device, dtype=input_ids.dtype,
+            )
         zeros = torch.zeros([decoder_input_ids.shape[0], self.pred_len, decoder_input_ids.shape[2]], device=input_ids.device)
         
         seasonal_init, trend_init = self.decomp(input_ids)
@@ -240,10 +245,12 @@ class Autoformer(BaseTransformerModel):
         """
         # Extract and move data to device
         x = batch['x'].float().to(device)
-        x_mark = batch['x_mark'].float().to(device)
+        _xm = batch.get('x_mark')
+        x_mark = _xm.float().to(device) if _xm is not None else None
         y = batch['y'].float().to(device)
-        y_mark = batch['y_mark'].float().to(device)
-        
+        _ym = batch.get('y_mark')
+        y_mark = _ym.float().to(device) if _ym is not None else None
+
         # Prepare decoder input
         batch_y = batch.get('y_full', y)
         
@@ -289,10 +296,12 @@ class Autoformer(BaseTransformerModel):
         with torch.no_grad():
             # Extract and move data to device
             x = batch['x'].float().to(device)
-            x_mark = batch['x_mark'].float().to(device)
+            _xm = batch.get('x_mark')
+            x_mark = _xm.float().to(device) if _xm is not None else None
             y = batch['y'].float().to(device)
-            y_mark = batch['y_mark'].float().to(device)
-            
+            _ym = batch.get('y_mark')
+            y_mark = _ym.float().to(device) if _ym is not None else None
+
             # Prepare decoder input
             batch_y = batch.get('y_full', y)
             

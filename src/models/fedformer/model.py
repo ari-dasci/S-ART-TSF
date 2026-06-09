@@ -236,7 +236,7 @@ class FEDformer(BaseTransformerModel):
         batch_size = x_enc.shape[0]
         
         # Series decomposition to separate trend and seasonal
-        seasonal_init, trend_init = self.decomp(x_enc)
+        trend_init, seasonal_init = self.decomp(x_enc)
         
         # Prepare trend component for decoder
         # Use mean of trend for future periods

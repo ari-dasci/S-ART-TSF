@@ -55,7 +55,7 @@ class TestEarthformerConfig:
         assert cfg.pred_len == 96
         assert cfg.enc_in == 7
         assert cfg.c_out == 7
-        assert cfg.data_mode == "auto"
+        assert cfg.data_mode == "1d"
         assert cfg.input_height == 1
         assert cfg.input_width == 1
         assert cfg.base_units == 64
@@ -112,15 +112,14 @@ class TestEarthformerConfig:
         assert cfg.enc_in == 3
 
     def test_auto_mode_1d(self):
-        """Test auto mode resolves to 1d when H=W=1."""
-        cfg = EarthformerConfig(input_height=1, input_width=1)
-        assert cfg.data_mode == "auto"
-        # The model decides at build time
+        """Test explicit 1d mode."""
+        cfg = EarthformerConfig(input_height=1, input_width=1, data_mode="1d")
+        assert cfg.data_mode == "1d"
 
     def test_auto_mode_3d(self):
-        """Test auto mode resolves to 3d when H,W > 1."""
-        cfg = EarthformerConfig(input_height=8, input_width=8)
-        assert cfg.data_mode == "auto"
+        """Test explicit 3d mode."""
+        cfg = EarthformerConfig(input_height=8, input_width=8, data_mode="3d")
+        assert cfg.data_mode == "3d"
 
 
 # ====================================================================

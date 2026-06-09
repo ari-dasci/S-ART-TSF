@@ -34,8 +34,8 @@ class TestPatchTSTConfig:
         assert config.pred_len == 24
         assert config.patch_len == 16
         assert config.stride == 8
-        assert config.d_model == 768
-        assert config.n_heads == 12
+        assert config.d_model == 256
+        assert config.n_heads == 8
         assert config.n_layers == 3
         assert config.enc_in == 7
         assert config.c_out == 7

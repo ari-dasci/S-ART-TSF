@@ -352,9 +352,11 @@ class NonstationaryTransformer(BaseTransformerModel):
             'y_mark': (B, label_len+pred_len, T)
         """
         x = batch["x"].float().to(device)
-        x_mark = batch["x_mark"].float().to(device)
+        _xm = batch.get("x_mark")
+        x_mark = _xm.float().to(device) if _xm is not None else None
         y = batch["y"].float().to(device)
-        y_mark = batch["y_mark"].float().to(device)
+        _ym = batch.get("y_mark")
+        y_mark = _ym.float().to(device) if _ym is not None else None
 
         batch_y = batch.get("y_full", y)
         dec_inp = torch.zeros(
@@ -382,9 +384,11 @@ class NonstationaryTransformer(BaseTransformerModel):
     ) -> Tuple[float, Dict[str, Any]]:
         with torch.no_grad():
             x = batch["x"].float().to(device)
-            x_mark = batch["x_mark"].float().to(device)
+            _xm = batch.get("x_mark")
+            x_mark = _xm.float().to(device) if _xm is not None else None
             y = batch["y"].float().to(device)
-            y_mark = batch["y_mark"].float().to(device)
+            _ym = batch.get("y_mark")
+            y_mark = _ym.float().to(device) if _ym is not None else None
 
             batch_y = batch.get("y_full", y)
             dec_inp = torch.zeros(

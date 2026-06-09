@@ -65,17 +65,13 @@ class TriformerLayer(nn.Module):
             [nn.Linear(mem_dim, channels) for _ in range(cuts)]
         )
 
-        # Gating networks for inter-patch carry-over
+        # Gating networks for inter-patch carry-over (single linear per paper)
         self.out_net1 = nn.Sequential(
-            nn.Linear(channels, channels ** 2),
-            nn.Tanh(),
-            nn.Linear(channels ** 2, channels),
+            nn.Linear(channels, channels),
             nn.Tanh(),
         )
         self.out_net2 = nn.Sequential(
-            nn.Linear(channels, channels ** 2),
-            nn.Tanh(),
-            nn.Linear(channels ** 2, channels),
+            nn.Linear(channels, channels),
             nn.Sigmoid(),
         )
 

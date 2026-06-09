@@ -196,7 +196,7 @@ class TestLagLlamaTrainEval:
             pred_len=16,
             n_features=5,
         )
-        loss, preds = model.eval_step(batch, loss_fn, device="cpu")
+        loss, metrics = model.eval_step(batch, loss_fn, device="cpu")
         assert isinstance(loss, float)
-        assert preds.shape == (2, 16, 5)
-        ModelValidator.validate_no_nan_inf(preds)
+        assert isinstance(metrics, dict)
+        assert "mse" in metrics and "mae" in metrics

@@ -5,6 +5,7 @@ This module implements efficient Fourier-based and Wavelet-based attention mecha
 used in the FEDformer model for efficient frequency-domain sequence modeling.
 """
 
+import random
 import torch
 import torch.nn as nn
 import torch.fft
@@ -60,11 +61,16 @@ class FourierBlock(nn.Module):
         # FFT: (B, C, L) -> (B, C, L//2+1)
         x_fft = torch.fft.rfft(x.transpose(1, 2), dim=-1)
         
-        # Select modes
-        modes = min(self.modes, x_fft.shape[-1])
-        x_fft = x_fft[:, :, :modes]  # (B, C, modes)
-        
-        # Create complex weights
+        # Select modes — random during training (paper's stochastic regularisation)
+        n_fft = x_fft.shape[-1]
+        if self.mode_select == 'random' and self.training and n_fft > 1:
+            index = sorted(random.sample(range(1, n_fft), min(self.modes, n_fft - 1)))
+        else:
+            index = list(range(min(self.modes, n_fft)))
+        modes = len(index)
+        x_fft = x_fft[:, :, index]  # (B, C, modes)
+
+        # Create complex weights (sequential weight slots, not keyed by freq index)
         w = torch.complex(self.weight_real[:modes], self.weight_imag[:modes])  # (modes, C_in, C_out)
         
         # Vectorized multiplication using einsum
@@ -75,11 +81,12 @@ class FourierBlock(nn.Module):
         freq_bins = L // 2 + 1
         out_full = torch.zeros(B, self.out_channels, freq_bins,
                               dtype=torch.complex64, device=x.device)
-        out_full[:, :, :modes] = out_fft
-        
+        idx_t = torch.tensor(index, device=x.device)
+        out_full[:, :, idx_t] = out_fft
+
         # IFFT: (B, C_out, freq) -> (B, C_out, L)
         out_time = torch.fft.irfft(out_full, n=L, dim=-1)
-        
+
         # Transpose back: (B, C_out, L) -> (B, L, C_out)
         out = out_time.transpose(1, 2)
         out = self.dropout(out)
@@ -151,12 +158,17 @@ class FourierCrossAttention(nn.Module):
         x_fft = torch.fft.rfft(x.transpose(1, 2), dim=-1)
         cross_fft = torch.fft.rfft(cross.transpose(1, 2), dim=-1)
         
-        # Select modes
-        modes = min(self.modes, x_fft.shape[-1], cross_fft.shape[-1])
-        x_fft = x_fft[:, :, :modes]  # (B, C, modes)
-        cross_fft = cross_fft[:, :, :modes]  # (B, C, modes)
-        
-        # Create complex weights
+        # Select modes — random during training (paper's stochastic regularisation)
+        n_fft = min(x_fft.shape[-1], cross_fft.shape[-1])
+        if self.training and n_fft > 1:
+            index = sorted(random.sample(range(1, n_fft), min(self.modes, n_fft - 1)))
+        else:
+            index = list(range(min(self.modes, n_fft)))
+        modes = len(index)
+        x_fft = x_fft[:, :, index]
+        cross_fft = cross_fft[:, :, index]
+
+        # Create complex weights (sequential weight slots)
         w_q = torch.complex(self.weight_q_real[:modes], self.weight_q_imag[:modes])
         w_k = torch.complex(self.weight_k_real[:modes], self.weight_k_imag[:modes])
         w_v = torch.complex(self.weight_v_real[:modes], self.weight_v_imag[:modes])
@@ -182,8 +194,9 @@ class FourierCrossAttention(nn.Module):
         freq_bins = L_q // 2 + 1
         out_full = torch.zeros(B, self.out_channels, freq_bins,
                               dtype=torch.complex64, device=x.device)
-        out_full[:, :, :modes] = out
-        
+        idx_t = torch.tensor(index, device=x.device)
+        out_full[:, :, idx_t] = out
+
         # Inverse FFT
         out_time = torch.fft.irfft(out_full, n=L_q, dim=-1)  # (B, C_out, L_q)
         

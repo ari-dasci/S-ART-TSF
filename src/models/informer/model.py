@@ -227,9 +227,11 @@ class Informer(BaseTransformerModel):
         """
         # Extract and move data to device
         x = batch['x'].float().to(device)
-        x_mark = batch['x_mark'].float().to(device)
+        _xm = batch.get('x_mark')
+        x_mark = _xm.float().to(device) if _xm is not None else None
         y = batch['y'].float().to(device)
-        y_mark = batch['y_mark'].float().to(device)
+        _ym = batch.get('y_mark')
+        y_mark = _ym.float().to(device) if _ym is not None else None
         
         # Prepare decoder input with canonical fallback when y_full is absent.
         batch_y = batch.get('y_full')
@@ -289,9 +291,11 @@ class Informer(BaseTransformerModel):
         with torch.no_grad():
             # Extract and move data to device
             x = batch['x'].float().to(device)
-            x_mark = batch['x_mark'].float().to(device)
+            _xm = batch.get('x_mark')
+            x_mark = _xm.float().to(device) if _xm is not None else None
             y = batch['y'].float().to(device)
-            y_mark = batch['y_mark'].float().to(device)
+            _ym = batch.get('y_mark')
+            y_mark = _ym.float().to(device) if _ym is not None else None
             
             # Prepare decoder input with canonical fallback when y_full is absent.
             batch_y = batch.get('y_full')

@@ -293,7 +293,7 @@ class Bottleneck_Construct(nn.Module):
         return nn.Sequential(
             nn.Conv1d(in_channels=c_in, out_channels=c_in,
                      kernel_size=window_size, stride=window_size),
-            nn.BatchNorm1d(c_in),
+            nn.GroupNorm(1, c_in),
             nn.ELU()
         )
     
@@ -307,13 +307,16 @@ class Bottleneck_Construct(nn.Module):
         """
         # Down-project
         x = self.down(x)  # (batch, seq_len, d_bottleneck)
-        
+
         all_inputs = []
         x_perm = x.permute(0, 2, 1)  # (batch, d_bottleneck, seq_len)
         all_inputs.append(x_perm)
-        
-        # Apply conv layers
+
+        # Apply conv layers; stop if input is shorter than kernel
         for layer in self.conv_layers:
+            kernel_size = layer[0].kernel_size[0]
+            if x_perm.size(2) < kernel_size:
+                break
             x_perm = layer(x_perm)
             all_inputs.append(x_perm)
         

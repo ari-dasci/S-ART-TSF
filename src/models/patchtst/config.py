@@ -39,18 +39,18 @@ class PatchTSTConfig:
     padding_patch: str = 'end'
     """Padding strategy: 'end', 'start', or None."""
     
-    # Model architecture
-    d_model: int = 768
+    # Model architecture — defaults tuned for 8 GB VRAM; original paper uses d_model=128
+    d_model: int = 256
     """Dimension of the model (embedding dimension)."""
-    
-    n_heads: int = 12
+
+    n_heads: int = 8
     """Number of attention heads."""
-    
+
     n_layers: int = 3
     """Number of Transformer encoder layers."""
-    
-    d_ff: int = 3072
-    """Dimension of feed-forward networks (usually 4 * d_model)."""
+
+    d_ff: int = 512
+    """Dimension of feed-forward networks."""
     
     dropout: float = 0.1
     """Dropout probability."""

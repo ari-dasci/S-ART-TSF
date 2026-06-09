@@ -18,7 +18,6 @@ from .modules import (
     SeriesDecomposition, Transpose
 )
 from .encoder import TransformerEncoder
-from .decoder import PatchTSTDecoder
 
 
 class PatchTST(BaseTransformerModel):
@@ -84,16 +83,16 @@ class PatchTST(BaseTransformerModel):
             subtract_last=config.subtract_last
         )
         
-        # Patch embedding
+        # Channel-independent patch embedding (in_channels=1 per the paper)
         self.patch_embedding = PatchEmbedding(
             patch_len=config.patch_len,
             d_model=config.d_model,
-            in_channels=config.enc_in,
+            in_channels=1,
             stride=config.stride,
             padding_patch=config.padding_patch,
             dropout=config.dropout
         )
-        
+
         # Positional embedding
         self.positional_embedding = PositionalEmbedding(
             d_model=config.d_model,
@@ -101,7 +100,7 @@ class PatchTST(BaseTransformerModel):
             pos_encoding=config.pe,
             trainable=config.learn_pe
         )
-        
+
         # Transformer encoder
         self.encoder = TransformerEncoder(
             d_model=config.d_model,
@@ -113,20 +112,12 @@ class PatchTST(BaseTransformerModel):
             norm_type='LayerNorm',
             pre_norm=True
         )
-        
-        # Prediction decoder
-        self.decoder = PatchTSTDecoder(
-            d_model=config.d_model,
-            n_patches=config.n_patches,
-            pred_len=config.pred_len,
-            c_out=config.c_out,
-            dropout=config.dropout,
-            head_dropout=config.head_dropout,
-            individual=config.individual
+
+        # CI prediction head: maps flattened patch representation → pred_len per channel
+        self.ci_head = nn.Sequential(
+            nn.Dropout(config.head_dropout),
+            nn.Linear(config.n_patches * config.d_model, config.pred_len),
         )
-        
-        # Transpose utility for dimension permutations
-        self.transpose = Transpose()
     
     def forward(self, x_enc: torch.Tensor,
                 x_mark_enc: Optional[torch.Tensor] = None) -> torch.Tensor:
@@ -140,42 +131,46 @@ class PatchTST(BaseTransformerModel):
         Returns:
             predictions: Forecasted values (batch, pred_len, c_out)
         """
-        batch_size = x_enc.shape[0]
-        
+        B, L, C = x_enc.shape
+
         # Optional series decomposition
         if self.config.decomposition:
             residual, trend = self.decomposition(x_enc)
-            # Forecast residual part
             x = residual
         else:
             x = x_enc
-        
-        # RevIN normalization
+
+        # RevIN normalization: (B, L, C)
         x = self.revin(x, 'norm')
-        
-        # Patch embedding: (batch, seq_len, enc_in) -> (batch, n_patches, d_model)
+
+        # Channel independence: treat each channel as an independent sample
+        x = x.permute(0, 2, 1).reshape(B * C, L, 1)  # (B*C, L, 1)
+
+        # Patch embedding: (B*C, L, 1) -> (B*C, n_patches, d_model)
         x = self.patch_embedding(x)
-        
-        # Positional embedding: (batch, n_patches, d_model) -> (batch, n_patches, d_model)
-        x = self.positional_embedding(x)
-        
-        # Transformer encoder: (batch, n_patches, d_model) -> (batch, n_patches, d_model)
-        x = self.encoder(x)
-        
-        # Prediction head: (batch, n_patches, d_model) -> (batch, pred_len, c_out)
-        predictions = self.decoder(x)
-        
+
+        # Positional embedding
+        x = self.positional_embedding(x)  # (B*C, n_patches, d_model)
+
+        # Transformer encoder
+        x = self.encoder(x)  # (B*C, n_patches, d_model)
+
+        # CI head: flatten + project per channel
+        x = x.reshape(B * C, -1)  # (B*C, n_patches * d_model)
+        predictions = self.ci_head(x)  # (B*C, pred_len)
+
+        # Reshape back: (B*C, pred_len) -> (B, pred_len, C)
+        predictions = predictions.reshape(B, C, self.config.pred_len).permute(0, 2, 1)
+
         # RevIN denormalization
         predictions = self.revin(predictions, 'denorm')
-        
-        # If decomposition was used, add back trend component
+
+        # Add back trend if decomposition was used
         if self.config.decomposition:
-            # For trend: repeat last value or zero-pad to prediction horizon
-            # Simple approach: use last trend value
-            trend_last = trend[:, -1:, :]  # (batch, 1, enc_in)
+            trend_last = trend[:, -1:, :]
             trend_forecast = trend_last.repeat(1, self.config.pred_len, 1)
             predictions = predictions + trend_forecast
-        
+
         return predictions
     
     def train_step(

@@ -189,8 +189,7 @@ class QuatDecoderLayer(nn.Module):
         new_x_2, _, omegas_pen_2, thetas_pen_2 = self.cross_attention(
             x, cross, cross, attn_mask=cross_mask, is_training=is_training,
         )
-        x = self.norm2(x)
-        x = x + self.dropout(new_x_2)
+        x = self.norm2(x + self.dropout(new_x_2))
 
         y = x
         y = self.dropout(self.activation(self.conv1(y.transpose(-1, 1))))

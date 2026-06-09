@@ -64,7 +64,7 @@ class EarthformerConfig(ForecastBaseConfig):
         enc_in: int = 7,
         c_out: int = 7,
         # ------ mode ------
-        data_mode: str = "auto",
+        data_mode: str = "1d",
         input_height: int = 1,
         input_width: int = 1,
         # ------ core transformer ------

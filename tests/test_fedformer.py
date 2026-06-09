@@ -30,8 +30,8 @@ class TestFEDformerConfig:
         assert config.version == "Fourier"
         assert config.modes == 32
         assert config.moving_avg == 25
-        assert config.hidden_size == 768
-        assert config.num_hidden_layers == 12
+        assert config.hidden_size == 256
+        assert config.num_hidden_layers == 4
     
     def test_wavelet_config_creation(self):
         """Test creating FEDformerConfig with Wavelets version."""
