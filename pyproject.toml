@@ -1,0 +1,44 @@
+[project]
+name = "s-transformers-lib"
+version = "0.1.0"
+description = "Unified sklearn-style API for 29 state-of-the-art transformer models for time-series forecasting."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "JJavier98" }]
+
+dependencies = [
+    # Deep learning
+    "torch>=2.5",
+    # Architecture building blocks
+    "einops>=0.7",
+    "reformer-pytorch>=1.4",
+    "axial-positional-embedding>=0.3",
+    "local-attention>=1.9",
+    "pytorch-lightning>=2.0",
+    "torchmetrics>=1.2",
+    # Numeric & data
+    "numpy>=1.24",
+    "pandas>=1.5",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+# The package lives under src/ without a src-layout wrapper.
+packages = ["src"]
+
+# ---------------------------------------------------------------------------
+# UV
+# ---------------------------------------------------------------------------
+[tool.uv]
+extra-index-url = ["https://download.pytorch.org/whl/cu124"]
+
+# ---------------------------------------------------------------------------
+# Pytest
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
