@@ -4,13 +4,14 @@ A library of Transformer models for time series forecasting.
 
 ## Overview
 
-- 29 Transformer models implemented for time series forecasting.
-- Unified training/evaluation/inference interface across model families.
+- 31 models for time series forecasting: 29 task-specific Transformers trained from scratch + 2 pretrained foundation models (Chronos-Bolt, Lag-Llama).
+- Unified training/evaluation/inference interface across all model families — pretrained models expose the same `fit → predict` API; `fit()` is simply a no-op.
 - Detailed model-level API contracts, usage notes, and test status.
 
 ## Quick Navigation
 
 - [Implemented Models](#implemented-models)
+- [Foundation Models (Zero-Shot, Pretrained)](#foundation-models-zero-shot-pretrained)
 - [Quick Model Selection (Best-Case Scenarios)](#quick-model-selection-best-case-scenarios)
 - [Input/Output Format by Model](#inputoutput-format-by-model)
 - [Terminology Glossary](docs/glossary.md)
@@ -30,6 +31,7 @@ A library of Transformer models for time series forecasting.
 | CARD | 52/52 | ✅ OK |
 | CATS | 20/20 | ✅ OK |
 | Chronos-2 | 20/20 | ✅ OK |
+| **Chronos-Bolt** *(pretrained)* | — | ✅ OK |
 | ContiFormer | 63/63 | ✅ OK |
 | Crossformer | 63/63 | ✅ OK |
 | DeformableTST | 24/24 | ✅ OK |
@@ -39,6 +41,7 @@ A library of Transformer models for time series forecasting.
 | Informer | 25/25 | ✅ OK |
 | iTransformer | 52/52 | ✅ OK |
 | Lag-Llama | 16/16 | ✅ OK |
+| **Lag-Llama Pretrained** *(pretrained)* | — | ✅ OK |
 | MultiPatchFormer | 54/54 | ✅ OK |
 | Non-stationary Transformer | 49/49 | ✅ OK |
 | PatchTST | 45/45 | ✅ OK |
@@ -56,9 +59,51 @@ A library of Transformer models for time series forecasting.
 
 **Total: 1553+ tests passed.**
 
-**Total models implemented: 29.**
+**Total models: 31** (29 trained from scratch + 2 pretrained foundation models).
+
+> Pretrained models (marked *pretrained*) do not have dedicated unit tests for training because `fit()` is a no-op. Integration is validated through the benchmark pipeline.
 
 Testing and contribution standards are documented in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Foundation Models (Zero-Shot, Pretrained)
+
+Two official pretrained foundation models are included as baselines. They follow **exactly the same API** as the task-specific models: `fit()` → `predict()`. The only difference is that `fit()` is a no-op — no gradient update ever happens. Weights are downloaded automatically from HuggingFace on the first `predict()` call; no API key is required.
+
+| Model | Registry key | Source | Size | Notes |
+|-------|-------------|--------|------|-------|
+| **Chronos-Bolt** | `chronos_bolt` | `amazon/chronos-bolt-small` | ~21 M params | Parallel decoding. Multi-channel via per-channel univariate inference. |
+| **Lag-Llama Pretrained** | `lag_llama_pretrained` | `time-series-foundation-models/Lag-Llama` | ~3 M params | Autoregressive decoding (~pred_len× slower). Intrinsically univariate. |
+
+### Usage — identical to any other model
+
+```python
+from src.models import create_model
+from src.interfaces import ForecastInput, TrainingConfig
+import torch
+
+# Works for both foundation models and task-specific models.
+model = create_model("chronos_bolt", {"pred_len": 96, "seq_len": 512})
+
+# fit() is a no-op for pretrained models — safe to call, does nothing.
+model.fit(train_loader, training=TrainingConfig(epochs=1, device="cuda"))
+
+output = model.predict(ForecastInput(x=x_tensor), device="cuda")
+pred = output.prediction  # shape (B, pred_len, C)
+```
+
+### Weight caching
+
+Weights are stored in `~/.cache/huggingface/hub/` by default. To redirect the cache (e.g. on a shared cluster filesystem):
+
+```bash
+export HF_HOME=/path/to/shared/.hf_cache
+```
+
+Set this variable before running any script that calls `predict()` on a pretrained model. The weights are downloaded only once per machine.
+
+### Scaling contract
+
+Foundation models operate on **original-value** data internally (they were pre-trained on real-world scales). When used inside the benchmark pipeline, the engine injects the dataset scaler via a `_benchmark_scaler` attribute, and the model handles the inverse/forward transform automatically. If you use these models standalone without a pre-fitted scaler, pass data in its natural (unscaled) range.
 
 ## Quick Model Selection (Best-Case Scenarios)
 
@@ -72,6 +117,7 @@ Use the table below to match your data type and forecasting goal to the right mo
 | CARD | Regular MTS | Multivariate series where both per-channel and cross-channel temporal dependencies need dual-path modeling simultaneously. |
 | CATS | Regular MTS | Channel-independent patched forecasting with cross-attention between learnable dummy queries and input patches; query-adaptive masking for regularization. |
 | Chronos-2 | Universal MTS | Zero-shot style forecasting with Chronos-2-inspired patch tokens, quantile head, and group attention for sharing information across related series/variates. |
+| **Chronos-Bolt** *(pretrained)* | Universal MTS | **Zero-shot baseline** — no training required. Official Amazon pretrained model; strong univariate point forecast out of the box with parallel decoding. |
 | ContiFormer | Irregular MTS | Scientific or clinical data with non-uniform observation times where a continuous-time ODE backbone is justified. |
 | Crossformer | Regular MTS | High-dimensional multivariate datasets where inter-variable dependencies are time-varying (DSW cross-dimension attention). |
 | DeformableTST | Regular MTS | Variable-length inputs or heterogeneous temporal patterns; deformable attention learns sparse sampling offsets without fixed patching. |
@@ -81,6 +127,7 @@ Use the table below to match your data type and forecasting goal to the right mo
 | Informer | Regular MTS | Long-input encoder-decoder forecasting (seq_len ≥ 720) under moderate memory budget via ProbSparse attention. |
 | iTransformer | Regular MTS | Large number of highly correlated variables; inverted tokenization makes cross-variate attention O(N²) instead of O(L²). |
 | Lag-Llama | Universal MTS | Probabilistic lag-conditioned forecasting with decoder-only causal modeling; strong when lag structure and uncertainty quantification matter. |
+| **Lag-Llama Pretrained** *(pretrained)* | Univariate | **Zero-shot baseline** — no training required. Official pretrained weights; autoregressive decoding, best for short-horizon univariate series. Slow at long horizons (pred_len sequential passes). |
 | MultiPatchFormer | Regular MTS | Multi-scale multivariate patterns with semi-autoregressive decoding; suits mid-scale datasets without time marks. |
 | Non-stationary Transformer | Regular MTS | Financial, economic, or sensor data with distribution drift where standard normalisation destroys non-stationary structure. |
 | PatchTST | Regular MTS | Versatile long-horizon multivariate baseline; channel-independent patch tokenization with optional RevIN and decomposition. |
