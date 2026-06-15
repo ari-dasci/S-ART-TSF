@@ -251,9 +251,12 @@ class Autoformer(BaseTransformerModel):
         _ym = batch.get('y_mark')
         y_mark = _ym.float().to(device) if _ym is not None else None
 
-        # Prepare decoder input
-        batch_y = batch.get('y_full', y)
-        
+        # Prepare decoder input. ``y_full`` (label_len + pred_len decoder
+        # context) may be supplied by the dataloader; it must be moved to the
+        # compute device just like the other batch tensors, otherwise the
+        # torch.cat below mixes a CPU tensor with the CUDA ``dec_inp``.
+        batch_y = batch.get('y_full', y).float().to(device)
+
         # Use zeros for decoder input (standard practice for Autoformer)
         dec_inp = torch.zeros(
             [batch_y.shape[0], self.pred_len, batch_y.shape[-1]]
@@ -302,9 +305,10 @@ class Autoformer(BaseTransformerModel):
             _ym = batch.get('y_mark')
             y_mark = _ym.float().to(device) if _ym is not None else None
 
-            # Prepare decoder input
-            batch_y = batch.get('y_full', y)
-            
+            # Prepare decoder input. ``y_full`` must be on the compute device
+            # before the torch.cat below (see train_step for details).
+            batch_y = batch.get('y_full', y).float().to(device)
+
             dec_inp = torch.zeros(
                 [batch_y.shape[0], self.pred_len, batch_y.shape[-1]]
             ).float().to(device)
