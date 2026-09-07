@@ -2,8 +2,8 @@
 
 import inspect
 
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.registry import get_config_class, get_model_class, list_models
+from s_transformers_lib.interfaces.base_model import BaseTransformerModel
+from s_transformers_lib.models.registry import get_config_class, get_model_class, list_models
 
 
 def test_all_registered_models_subclass_base_transformer_model() -> None:

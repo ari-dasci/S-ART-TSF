@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from src.models.contiformer import (
+from s_transformers_lib.models.contiformer import (
     ContiFormer,
     ContiFormerConfig,
     ConcatLinear,
@@ -326,7 +326,7 @@ class TestEncoderLayer:
     @staticmethod
     def _make_args():
         """Create ODE args dict."""
-        from src.models.contiformer.model import _AttrDict
+        from s_transformers_lib.models.contiformer.model import _AttrDict
         return _AttrDict(
             actfn="softplus", layer_type="concat", zero_init=True,
             atol=1e-2, rtol=1e-2, method="euler",
@@ -368,7 +368,7 @@ class TestEncoder:
     @staticmethod
     def _make_args():
         """Create ODE args dict."""
-        from src.models.contiformer.model import _AttrDict
+        from s_transformers_lib.models.contiformer.model import _AttrDict
         return _AttrDict(
             actfn="softplus", layer_type="concat", zero_init=True,
             atol=1e-2, rtol=1e-2, method="euler",
@@ -461,7 +461,7 @@ class TestContiFormerInitialization:
 
     def test_missing_required_config_key(self):
         """Test that _validate_config raises ValueError for missing keys."""
-        from src.interfaces.base_model import BaseTransformerModel
+        from s_transformers_lib.interfaces.base_model import BaseTransformerModel
         with pytest.raises(ValueError, match="Missing required parameter"):
             BaseTransformerModel.__init__(
                 ContiFormer.__new__(ContiFormer),
@@ -782,9 +782,9 @@ class TestModelConsistency:
         assert cfg['d_model'] == 16
 
     def test_import_from_top_level(self):
-        """Test that ContiFormer can be imported from src.models."""
-        from src.models import ContiFormer as CF
-        from src.models import ContiFormerConfig as CFC
+        """Test that ContiFormer can be imported from s_transformers_lib.models."""
+        from s_transformers_lib.models import ContiFormer as CF
+        from s_transformers_lib.models import ContiFormerConfig as CFC
         assert CF is ContiFormer
         assert CFC is ContiFormerConfig
 

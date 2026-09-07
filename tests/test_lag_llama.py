@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from src.models.lag_llama import (
+from s_transformers_lib.models.lag_llama import (
     LagLlama,
     LagLlamaConfig,
     RMSNorm,

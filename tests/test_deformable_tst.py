@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from src.models.deformable_tst import (
+from s_transformers_lib.models.deformable_tst import (
     DeformableTST,
     DeformableTSTConfig,
     DAttentionBaseline,

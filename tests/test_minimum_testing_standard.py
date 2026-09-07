@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from src.models.registry import list_models
+from s_transformers_lib.models.registry import list_models
 
 
 def _load_test_names(path: Path) -> list[str]:

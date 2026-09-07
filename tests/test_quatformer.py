@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from src.models.quatformer import (
+from s_transformers_lib.models.quatformer import (
     Quatformer,
     QuatformerConfig,
     QuaternionAttention,

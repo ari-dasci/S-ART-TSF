@@ -10,11 +10,11 @@ import pytest
 import torch
 import torch.nn as nn
 
-from src.models.tft.config import TFTConfig
-from src.models.tft.model import TemporalFusionTransformer as TFT
-from src.models.tft.embed import GatedLinearUnit, GateAddNorm, GatedResidualNetwork
-from src.models.tft.attention import InterpretableMultiHeadAttention
-from src.models.tft.encoder import VariableSelectionNetwork, StaticCovariateEncoder
+from s_transformers_lib.models.tft.config import TFTConfig
+from s_transformers_lib.models.tft.model import TemporalFusionTransformer as TFT
+from s_transformers_lib.models.tft.embed import GatedLinearUnit, GateAddNorm, GatedResidualNetwork
+from s_transformers_lib.models.tft.attention import InterpretableMultiHeadAttention
+from s_transformers_lib.models.tft.encoder import VariableSelectionNetwork, StaticCovariateEncoder
 
 
 # =====================================================================

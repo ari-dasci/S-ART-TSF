@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from src.models.cats import (
+from s_transformers_lib.models.cats import (
     CATS,
     CATSConfig,
     MultiheadCrossAttention,

@@ -10,7 +10,7 @@ import torch
 import numpy as np
 from typing import Dict
 
-from src.models.fedformer import FEDformer, FEDformerConfig
+from s_transformers_lib.models.fedformer import FEDformer, FEDformerConfig
 from tests.test_utils import DataGenerator, ModelValidator, PerformanceMetrics
 
 

@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from src.models.chronos2 import (
+from s_transformers_lib.models.chronos2 import (
     Chronos2,
     Chronos2Config,
     Chronos2TimeSelfAttention,

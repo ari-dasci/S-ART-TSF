@@ -99,7 +99,7 @@ MODEL_ALIASES: dict[str, str] = {
 
 
 def _module_name(model_key: str) -> str:
-    return f"src.models.{model_key}"
+    return f"s_transformers_lib.models.{model_key}"
 
 
 def _load_symbol(model_key: str, symbol_name: str) -> Any:
