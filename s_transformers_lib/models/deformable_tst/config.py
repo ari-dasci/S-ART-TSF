@@ -74,3 +74,21 @@ class DeformableTSTConfig(ForecastBaseConfig):
     revin: bool = True
     revin_affine: bool = True
     revin_subtract_last: bool = True
+
+
+# --- Agentic capability declaration (Component 1). Authoritative per-model
+# characterization, read by s_transformers_lib.capabilities via the generated
+# capabilities.yaml cache. Derived from model evidence (config label_len,
+# forward signature, Group-A time-mark access), NOT from the ranking project. ---
+from ...interfaces.capabilities import ModelCapabilities  # noqa: E402
+
+CAPABILITIES = ModelCapabilities(
+    supports_regular_mts=True,
+    supports_univariate=True,
+    requires_time_marks=False,
+    requires_exogenous=False,
+    requires_irregular_times=False,
+    requires_spatial_structure=False,
+    is_pretrained_zeroshot=False,
+    family="encoder_only",
+)
