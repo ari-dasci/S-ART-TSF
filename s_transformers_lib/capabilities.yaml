@@ -1,9 +1,9 @@
 # Intrinsic model capabilities for s-transformers-lib (Component 1 / P1).
-# EXTRACTED from the transformer-ts-ranking capability matrix, which was
-# validated empirically by the benchmark. On adoption in the library, these
-# should be DECLARED in each model's config.py (design doc §4); this bundled
-# YAML is the portable interim source. Verify `is_pretrained_zeroshot` and
-# `family` per model when distributing.
+# Seeded from the transformer-ts-ranking capability matrix; `family` corrected
+# against config evidence: models whose config lacks `label_len` are encoder_only,
+# not seq2seq (fixed the bootstrap-heuristic mislabels basisformer/cats/
+# deformable_tst/patchtst/reformer). On adoption, declare these in each model's
+# config.py and re-verify is_pretrained_zeroshot/family per model.
 airformer:
   family: encoder_only
   is_pretrained_zeroshot: false
@@ -23,7 +23,7 @@ autoformer:
   supports_regular_mts: true
   supports_univariate: false
 basisformer:
-  family: seq2seq
+  family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
   requires_irregular_times: false
@@ -41,7 +41,7 @@ card:
   supports_regular_mts: true
   supports_univariate: false
 cats:
-  family: seq2seq
+  family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
   requires_irregular_times: false
@@ -86,7 +86,7 @@ crossformer:
   supports_regular_mts: true
   supports_univariate: false
 deformable_tst:
-  family: seq2seq
+  family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
   requires_irregular_times: false
@@ -176,7 +176,7 @@ nonstationary_transformer:
   supports_regular_mts: true
   supports_univariate: false
 patchtst:
-  family: seq2seq
+  family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
   requires_irregular_times: false
@@ -212,7 +212,7 @@ quatformer:
   supports_regular_mts: true
   supports_univariate: false
 reformer:
-  family: seq2seq
+  family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
   requires_irregular_times: false
