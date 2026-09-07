@@ -10,11 +10,11 @@ import pytest
 import torch
 import torch.nn as nn
 
-from src.models.tpatchgnn.config import tPatchGNNConfig
-from src.models.tpatchgnn.model import tPatchGNN
-from src.models.tpatchgnn.embed import LearnableTimeEncoding, PositionalEncoding
-from src.models.tpatchgnn.attention import NConv, GraphConv, TimeAdaptiveGSLLayer
-from src.models.tpatchgnn.encoder import TTCN, tPatchGNNEncoder
+from s_transformers_lib.models.tpatchgnn.config import tPatchGNNConfig
+from s_transformers_lib.models.tpatchgnn.model import tPatchGNN
+from s_transformers_lib.models.tpatchgnn.embed import LearnableTimeEncoding, PositionalEncoding
+from s_transformers_lib.models.tpatchgnn.attention import NConv, GraphConv, TimeAdaptiveGSLLayer
+from s_transformers_lib.models.tpatchgnn.encoder import TTCN, tPatchGNNEncoder
 
 
 # =====================================================================

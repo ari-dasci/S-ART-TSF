@@ -19,8 +19,8 @@ import numpy as np
 from pathlib import Path
 
 # Import Pyraformer components
-from src.models.pyraformer.config import PyraformerConfig
-from src.models.pyraformer.model import Pyraformer
+from s_transformers_lib.models.pyraformer.config import PyraformerConfig
+from s_transformers_lib.models.pyraformer.model import Pyraformer
 
 
 class TestPyraformerConfig:

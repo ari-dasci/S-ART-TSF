@@ -4,13 +4,13 @@ import pytest
 import torch
 import torch.nn as nn
 
-from src.models.etsformer import ETSformer, ETSformerConfig
-from src.models.etsformer.modules import ETSEmbedding, Feedforward
-from src.models.etsformer.exponential_smoothing import ExponentialSmoothing, conv1d_fft
-from src.models.etsformer.encoder import (
+from s_transformers_lib.models.etsformer import ETSformer, ETSformerConfig
+from s_transformers_lib.models.etsformer.modules import ETSEmbedding, Feedforward
+from s_transformers_lib.models.etsformer.exponential_smoothing import ExponentialSmoothing, conv1d_fft
+from s_transformers_lib.models.etsformer.encoder import (
     GrowthLayer, FourierLayer, LevelLayer, EncoderLayer, Encoder,
 )
-from src.models.etsformer.decoder import DampingLayer, DecoderLayer, Decoder
+from s_transformers_lib.models.etsformer.decoder import DampingLayer, DecoderLayer, Decoder
 from tests.test_utils import DataGenerator, ModelValidator
 
 

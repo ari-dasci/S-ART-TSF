@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from src.models.crossformer import (
+from s_transformers_lib.models.crossformer import (
     Crossformer,
     CrossformerConfig,
     DSWEmbedding,
@@ -674,7 +674,7 @@ class TestCrossformerModel:
 
     def test_validate_config_missing_key(self):
         """Test _validate_config raises on missing key."""
-        from src.interfaces.base_model import BaseTransformerModel
+        from s_transformers_lib.interfaces.base_model import BaseTransformerModel
         with pytest.raises(ValueError, match="Missing required parameter"):
             BaseTransformerModel.__init__(
                 Crossformer.__new__(Crossformer),

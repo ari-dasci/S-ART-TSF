@@ -4,16 +4,16 @@ import pytest
 import torch
 import torch.nn as nn
 
-from src.models.transformer import VanillaTransformer, TransformerConfig
-from src.models.transformer.embed import (
+from s_transformers_lib.models.transformer import VanillaTransformer, TransformerConfig
+from s_transformers_lib.models.transformer.embed import (
     DataEmbedding,
     PositionalEmbedding,
     TokenEmbedding,
     TimeFeatureEmbedding,
 )
-from src.models.transformer.attention import FullAttention, AttentionLayer
-from src.models.transformer.encoder import EncoderLayer, Encoder
-from src.models.transformer.decoder import DecoderLayer, Decoder
+from s_transformers_lib.models.transformer.attention import FullAttention, AttentionLayer
+from s_transformers_lib.models.transformer.encoder import EncoderLayer, Encoder
+from s_transformers_lib.models.transformer.decoder import DecoderLayer, Decoder
 from tests.test_utils import DataGenerator, ModelValidator
 
 

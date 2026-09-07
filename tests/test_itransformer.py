@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from src.models.itransformer import (
+from s_transformers_lib.models.itransformer import (
     iTransformer, iTransformerConfig,
     InvertedEmbedding, MultiHeadAttention, FeedForward,
     EncoderLayer, Encoder,

@@ -7,9 +7,9 @@ from typing import Any, Dict, Tuple
 import torch
 import torch.nn as nn
 
-from src import ForecastInput, TrainingConfig
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.nonstationary_transformer import (
+from s_transformers_lib import ForecastInput, TrainingConfig
+from s_transformers_lib.interfaces.base_model import BaseTransformerModel
+from s_transformers_lib.models.nonstationary_transformer import (
     NonstationaryTransformer,
     NonstationaryTransformerConfig,
 )
@@ -148,35 +148,35 @@ _TRAINING = TrainingConfig(epochs=1, batch_size=None, device="cpu")
 
 
 def test_fit_patchtst_canonical_dict() -> None:
-    from src.models.patchtst import PatchTST, PatchTSTConfig
+    from s_transformers_lib.models.patchtst import PatchTST, PatchTSTConfig
     m = PatchTST(PatchTSTConfig(seq_len=_T, pred_len=_P, enc_in=_C, c_out=_C))
     m.fit(_SIMPLE_BATCH, training=_TRAINING)
     assert len(m.history_["train_loss"]) == 1
 
 
 def test_fit_reformer_canonical_dict() -> None:
-    from src.models.reformer import Reformer, ReformerConfig
+    from s_transformers_lib.models.reformer import Reformer, ReformerConfig
     m = Reformer(ReformerConfig(seq_len=_T, pred_len=_P, enc_in=_C, c_out=_C))
     m.fit(_SIMPLE_BATCH, training=_TRAINING)
     assert len(m.history_["train_loss"]) == 1
 
 
 def test_fit_crossformer_canonical_dict() -> None:
-    from src.models.crossformer import Crossformer, CrossformerConfig
+    from s_transformers_lib.models.crossformer import Crossformer, CrossformerConfig
     m = Crossformer(CrossformerConfig(seq_len=_T, pred_len=_P, enc_in=_C))
     m.fit(_SIMPLE_BATCH, training=_TRAINING)
     assert len(m.history_["train_loss"]) == 1
 
 
 def test_fit_fedformer_canonical_dict() -> None:
-    from src.models.fedformer import FEDformer, FEDformerConfig
+    from s_transformers_lib.models.fedformer import FEDformer, FEDformerConfig
     m = FEDformer(FEDformerConfig(seq_len=_T, pred_len=_P, enc_in=_C, c_out=_C, label_len=8))
     m.fit(_SIMPLE_BATCH, training=_TRAINING)
     assert len(m.history_["train_loss"]) == 1
 
 
 def test_fit_fedformer_with_x_mark() -> None:
-    from src.models.fedformer import FEDformer, FEDformerConfig
+    from s_transformers_lib.models.fedformer import FEDformer, FEDformerConfig
     batch = {**_SIMPLE_BATCH, "x_mark": torch.randn(_B, _T, 4)}
     m = FEDformer(FEDformerConfig(seq_len=_T, pred_len=_P, enc_in=_C, c_out=_C, label_len=8))
     m.fit(batch, training=_TRAINING)
@@ -184,7 +184,7 @@ def test_fit_fedformer_with_x_mark() -> None:
 
 
 def test_fit_pyraformer_canonical_dict() -> None:
-    from src.models.pyraformer import Pyraformer, PyraformerConfig
+    from s_transformers_lib.models.pyraformer import Pyraformer, PyraformerConfig
     m = Pyraformer(PyraformerConfig(seq_len=_T, pred_len=_P, enc_in=_C, c_out=_C, decoder_type="FC"))
     m.fit(_SIMPLE_BATCH, training=_TRAINING)
     assert len(m.history_["train_loss"]) == 1
@@ -192,7 +192,7 @@ def test_fit_pyraformer_canonical_dict() -> None:
 
 def test_fit_tpatchgnn_canonical_dict() -> None:
     """tpatchgnn with n_patches=1 should accept standard (B, T, N) input."""
-    from src.models.tpatchgnn import tPatchGNN, tPatchGNNConfig
+    from s_transformers_lib.models.tpatchgnn import tPatchGNN, tPatchGNNConfig
     m = tPatchGNN(tPatchGNNConfig(seq_len=_T, pred_len=_P, enc_in=_C, c_out=_C, n_patches=1))
     m.fit(_SIMPLE_BATCH, training=_TRAINING)
     assert len(m.history_["train_loss"]) == 1

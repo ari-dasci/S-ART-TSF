@@ -9,9 +9,9 @@ import pytest
 import torch
 import torch.nn as nn
 
-from src import ForecastInput, ForecastOutput, create_model
-from src.interfaces.base_model import BaseTransformerModel
-from src.models.registry import get_config_class, list_models
+from s_transformers_lib import ForecastInput, ForecastOutput, create_model
+from s_transformers_lib.interfaces.base_model import BaseTransformerModel
+from s_transformers_lib.models.registry import get_config_class, list_models
 
 
 class _DummyQuantileModel(BaseTransformerModel):

@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from src.models.informer import Informer, InformerConfig
+from s_transformers_lib.models.informer import Informer, InformerConfig
 from tests.test_utils import DataGenerator, ModelValidator, PerformanceMetrics
 
 
@@ -380,7 +380,7 @@ class TestInformerEmbeddings:
     
     def test_data_embedding_output_shape(self):
         """Test DataEmbedding output shape"""
-        from src.models.informer import DataEmbedding
+        from s_transformers_lib.models.informer import DataEmbedding
         
         embed = DataEmbedding(
             c_in=7,
@@ -399,7 +399,7 @@ class TestInformerEmbeddings:
     
     def test_different_embed_types(self):
         """Test different embedding types"""
-        from src.models.informer import DataEmbedding
+        from s_transformers_lib.models.informer import DataEmbedding
         
         for embed_type in ['timeF', 'fixed']:
             embed = DataEmbedding(

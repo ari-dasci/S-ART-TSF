@@ -2,7 +2,7 @@
 
 import warnings
 
-from src import (
+from s_transformers_lib import (
     BaseTransformerModel,
     ForecastInput,
     ForecastOutput,
@@ -10,9 +10,9 @@ from src import (
     create_model,
     list_models,
 )
-from src import models as public_models
-from src.models.registry import get_model_class
-from src.models.scaleformer import ScaleformerConfig
+from s_transformers_lib import models as public_models
+from s_transformers_lib.models.registry import get_model_class
+from s_transformers_lib.models.scaleformer import ScaleformerConfig
 
 
 def test_root_exports_factory_helpers() -> None:

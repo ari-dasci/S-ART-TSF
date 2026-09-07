@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from src.models.airformer import (
+from s_transformers_lib.models.airformer import (
     AirFormer,
     AirFormerConfig,
     TokenEmbedding,
@@ -192,7 +192,7 @@ class TestAirFormerInitialization:
 
     def test_missing_required_config_key(self):
         """Test that _validate_config raises ValueError for missing keys."""
-        from src.interfaces.base_model import BaseTransformerModel
+        from s_transformers_lib.interfaces.base_model import BaseTransformerModel
         with pytest.raises(ValueError, match="Missing required parameter"):
             BaseTransformerModel.__init__(
                 AirFormer.__new__(AirFormer),
