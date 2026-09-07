@@ -1,8 +1,9 @@
 """Unit tests for the zero-shot Toto 2.0 pretrained wrapper.
 
 These tests exercise the wrapper's logic (config, capabilities, tensor layout
-conversion and quantile selection) WITHOUT the optional ``toto-ts`` dependency
-or any weight download: the pretrained model is replaced by a light stub.
+conversion and quantile selection) WITHOUT the optional ``toto-2`` package
+(Python 3.12+) or any weight download: the pretrained model is replaced by a
+light stub.
 """
 
 import dataclasses
@@ -50,7 +51,7 @@ class TestToto2Registration:
         assert get_config_class("toto2") is Toto2Config
 
     def test_create_model_builds_without_toto_package(self):
-        # Construction must not require the optional toto-ts dependency
+        # Construction must not require the optional toto-2 package (lazy import).
         # (the import is lazy, only on the first predict).
         model = create_model("toto2", config=Toto2Config(seq_len=128, pred_len=24, enc_in=2, c_out=2))
         assert isinstance(model, Toto2)
@@ -73,7 +74,7 @@ class _StubToto:
 class TestToto2Predict:
     def test_run_pretrained_predict_layout_and_median(self):
         model = create_model("toto2", config=Toto2Config(seq_len=64, pred_len=16, enc_in=3, c_out=3))
-        # Inject the stub so no toto-ts / weights are needed.
+        # Inject the stub so no toto-2 package / weights / Python 3.12 are needed.
         model._toto = _StubToto()
         model._ensure_model = lambda device: None  # type: ignore[method-assign]
 

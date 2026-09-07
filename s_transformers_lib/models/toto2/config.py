@@ -11,8 +11,10 @@ class Toto2Config(ForecastBaseConfig):
     """Configuration for the zero-shot Toto 2.0 pretrained wrapper.
 
     This is NOT a re-implementation: the wrapper delegates all inference to the
-    official ``toto-ts`` package (``toto2.Toto2Model``) and loads weights from
+    official ``toto-2`` package (importable module ``toto2``; install the
+    umbrella package with ``pip install toto-models``) and loads weights from
     HuggingFace at runtime via ``from_pretrained`` (``PyTorchModelHubMixin``).
+    Requires Python >=3.12 in a dedicated environment (see the package README).
 
     The model runs zero-shot: ``fit()`` is a no-op and no gradient updates are
     performed. Training hyperparameters inherited from ForecastBaseConfig are

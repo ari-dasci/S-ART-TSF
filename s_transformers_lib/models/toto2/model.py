@@ -1,9 +1,9 @@
 """Zero-shot Toto 2.0 pretrained model wrapper.
 
 Loads the official Datadog Toto 2.0 weights from HuggingFace (e.g.
-``Datadog/Toto-2.0-22m``) via the ``toto-ts`` package and wraps them in the
-unified benchmark API. This is NOT a re-implementation — it delegates inference
-to ``toto2.Toto2Model``.
+``Datadog/Toto-2.0-22m``) via the ``toto-2`` package (importable module ``toto2``)
+and wraps them in the unified benchmark API. This is NOT a re-implementation —
+it delegates inference to ``toto2.Toto2Model``.
 
 Inherits all zero-shot boilerplate (no-op ``fit``, scaler round-trip,
 ``ForecastInput``/``ForecastOutput`` handling) from ``PretrainedZeroShotModel``;
@@ -16,7 +16,9 @@ Toto 2.0 specifics (verified against DataDog/toto @ toto2):
   forecast jointly (no per-channel loop).
 - ``forecast(...)`` returns quantiles of shape ``(9, batch, n_variates, horizon)``
   for levels [0.1..0.9]; the point forecast is the 0.5 quantile (index 4).
-- Requires the optional ``toto-ts`` dependency (``pip install toto-ts``); the
+- Requires Python >=3.12 and the optional ``toto-2`` package
+  (``pip install toto-models``; NOT ``toto-ts``, which is Toto 1.0). Run this
+  model from a dedicated Python 3.12+ environment (see README). The
   import is lazy so the rest of the library works without it.
 """
 
@@ -67,8 +69,20 @@ class Toto2(PretrainedZeroShotModel):
         try:
             from toto2 import Toto2Model  # noqa: PLC0415
         except ImportError as exc:  # pragma: no cover - optional dependency
+            import sys  # noqa: PLC0415
+
+            py_hint = ""
+            if sys.version_info < (3, 12):
+                py_hint = (
+                    f" NOTE: the 'toto-2' package requires Python >=3.12; this "
+                    f"interpreter is {sys.version.split()[0]}. Run this model from "
+                    f"a separate Python 3.12+ environment (e.g. `uv venv --python "
+                    f"3.12`), not the main library/benchmark environment."
+                )
             raise ImportError(
-                "Toto 2.0 requires the 'toto-ts' package: pip install toto-ts"
+                "Toto 2.0 requires the 'toto-2' package (the importable module is "
+                "'toto2'): pip install toto-models  (NOT 'toto-ts', which is "
+                "Toto 1.0)." + py_hint
             ) from exc
 
         model = Toto2Model.from_pretrained(self._model_id)
