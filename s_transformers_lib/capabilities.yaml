@@ -1,9 +1,7 @@
-# Intrinsic model capabilities for s-transformers-lib (Component 1 / P1).
-# Seeded from the transformer-ts-ranking capability matrix; `family` corrected
-# against config evidence: models whose config lacks `label_len` are encoder_only,
-# not seq2seq (fixed the bootstrap-heuristic mislabels basisformer/cats/
-# deformable_tst/patchtst/reformer). On adoption, declare these in each model's
-# config.py and re-verify is_pretrained_zeroshot/family per model.
+# Generated from per-model ModelCapabilities declarations in each
+# models/<name>/config.py (run scripts/gen_capabilities.py). Do NOT hand-edit;
+# edit the CAPABILITIES in the model's config.py and regenerate. This cache lets
+# capabilities() load without importing torch/model deps.
 airformer:
   family: encoder_only
   is_pretrained_zeroshot: false
@@ -14,6 +12,15 @@ airformer:
   supports_regular_mts: true
   supports_univariate: true
 autoformer:
+  family: seq2seq
+  is_pretrained_zeroshot: false
+  requires_exogenous: false
+  requires_irregular_times: false
+  requires_spatial_structure: false
+  requires_time_marks: true
+  supports_regular_mts: true
+  supports_univariate: true
+basisformer:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
@@ -21,16 +28,7 @@ autoformer:
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
-  supports_univariate: false
-basisformer:
-  family: encoder_only
-  is_pretrained_zeroshot: false
-  requires_exogenous: false
-  requires_irregular_times: false
-  requires_spatial_structure: false
-  requires_time_marks: true
-  supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 card:
   family: encoder_only
   is_pretrained_zeroshot: false
@@ -39,16 +37,16 @@ card:
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 cats:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
   requires_irregular_times: false
   requires_spatial_structure: false
-  requires_time_marks: true
+  requires_time_marks: false
   supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 chronos2:
   family: encoder_only
   is_pretrained_zeroshot: false
@@ -57,7 +55,7 @@ chronos2:
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 chronos_bolt:
   family: pretrained_zeroshot
   is_pretrained_zeroshot: true
@@ -84,16 +82,16 @@ crossformer:
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 deformable_tst:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
   requires_irregular_times: false
   requires_spatial_structure: false
-  requires_time_marks: true
+  requires_time_marks: false
   supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 earthformer:
   family: encoder_only
   is_pretrained_zeroshot: false
@@ -104,15 +102,24 @@ earthformer:
   supports_regular_mts: true
   supports_univariate: true
 etsformer:
-  family: encoder_only
+  family: seq2seq
   is_pretrained_zeroshot: false
   requires_exogenous: false
   requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 fedformer:
+  family: seq2seq
+  is_pretrained_zeroshot: false
+  requires_exogenous: false
+  requires_irregular_times: false
+  requires_spatial_structure: false
+  requires_time_marks: false
+  supports_regular_mts: true
+  supports_univariate: true
+informer:
   family: seq2seq
   is_pretrained_zeroshot: false
   requires_exogenous: false
@@ -120,16 +127,7 @@ fedformer:
   requires_spatial_structure: false
   requires_time_marks: true
   supports_regular_mts: true
-  supports_univariate: false
-informer:
-  family: encoder_only
-  is_pretrained_zeroshot: false
-  requires_exogenous: false
-  requires_irregular_times: false
-  requires_spatial_structure: false
-  requires_time_marks: false
-  supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 itransformer:
   family: encoder_only
   is_pretrained_zeroshot: false
@@ -138,7 +136,7 @@ itransformer:
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 lag_llama:
   family: encoder_only
   is_pretrained_zeroshot: false
@@ -147,7 +145,7 @@ lag_llama:
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 lag_llama_pretrained:
   family: pretrained_zeroshot
   is_pretrained_zeroshot: true
@@ -165,8 +163,17 @@ multipatchformer:
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 nonstationary_transformer:
+  family: seq2seq
+  is_pretrained_zeroshot: false
+  requires_exogenous: false
+  requires_irregular_times: false
+  requires_spatial_structure: false
+  requires_time_marks: true
+  supports_regular_mts: true
+  supports_univariate: true
+patchtst:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
@@ -174,16 +181,7 @@ nonstationary_transformer:
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
-  supports_univariate: false
-patchtst:
-  family: encoder_only
-  is_pretrained_zeroshot: false
-  requires_exogenous: false
-  requires_irregular_times: false
-  requires_spatial_structure: false
-  requires_time_marks: true
-  supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 pathformer:
   family: encoder_only
   is_pretrained_zeroshot: false
@@ -192,7 +190,7 @@ pathformer:
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 pyraformer:
   family: seq2seq
   is_pretrained_zeroshot: false
@@ -201,7 +199,7 @@ pyraformer:
   requires_spatial_structure: false
   requires_time_marks: true
   supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 quatformer:
   family: seq2seq
   is_pretrained_zeroshot: false
@@ -210,16 +208,16 @@ quatformer:
   requires_spatial_structure: false
   requires_time_marks: true
   supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 reformer:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
   requires_irregular_times: false
   requires_spatial_structure: false
-  requires_time_marks: true
+  requires_time_marks: false
   supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 scaleformer:
   family: seq2seq
   is_pretrained_zeroshot: false
@@ -228,7 +226,7 @@ scaleformer:
   requires_spatial_structure: false
   requires_time_marks: true
   supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 spacetimeformer:
   family: seq2seq
   is_pretrained_zeroshot: false
@@ -253,7 +251,7 @@ timexer:
   requires_exogenous: false
   requires_irregular_times: false
   requires_spatial_structure: false
-  requires_time_marks: true
+  requires_time_marks: false
   supports_regular_mts: true
   supports_univariate: true
 tpatchgnn:
@@ -264,7 +262,7 @@ tpatchgnn:
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: false
-  supports_univariate: false
+  supports_univariate: true
 transformer:
   family: seq2seq
   is_pretrained_zeroshot: false
@@ -273,7 +271,7 @@ transformer:
   requires_spatial_structure: false
   requires_time_marks: true
   supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true
 triformer:
   family: encoder_only
   is_pretrained_zeroshot: false
@@ -282,4 +280,4 @@ triformer:
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
-  supports_univariate: false
+  supports_univariate: true

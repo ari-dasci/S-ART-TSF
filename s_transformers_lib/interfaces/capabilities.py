@@ -5,14 +5,14 @@ sampling, …) so consumers never have to *guess* by introspection. This is the
 single source of truth the API reference, the model cards, the model-aware
 dataloaders, and the agent tools all read.
 
-Target location in the library: ``s_transformers_lib/interfaces/capabilities.py``.
-
-In this portable scaffold the per-model values are loaded from the bundled
-``capabilities.yaml`` (extracted from the benchmark's validated capability
-matrix). When adopted in the library, the recommended end state is that each
-model's ``config.py`` declares its own ``ModelCapabilities`` and the registry
-aggregates them; ``load_capabilities`` then becomes a thin fallback. Either way
-the public API below is unchanged.
+Each model's ``models/<name>/config.py`` declares an authoritative
+``CAPABILITIES = ModelCapabilities(...)`` characterised from the model's own code
+(config ``label_len``, ``forward`` signature, time-mark access) — NOT inferred
+from any downstream project. Because importing a config pulls in its model
+(torch + optional deps), those declarations are materialised at dev time into the
+lightweight ``capabilities.yaml`` cache (see ``scripts/gen_capabilities.py``);
+``load_capabilities`` reads that cache so ``capabilities()`` works without
+importing torch. A CI test keeps the cache in sync with the declarations.
 """
 
 from __future__ import annotations
@@ -24,8 +24,8 @@ from typing import Callable
 
 import yaml
 
-# The capabilities YAML sits next to this package in the scaffold; in the library
-# it would live beside the models or be assembled from per-model declarations.
+# Lightweight cache generated from the per-model CAPABILITIES declarations
+# (scripts/gen_capabilities.py). Read at runtime so capabilities() needs no torch.
 _CAPS_FILE = Path(__file__).resolve().parent.parent / "capabilities.yaml"
 
 
