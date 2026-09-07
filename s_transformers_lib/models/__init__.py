@@ -49,6 +49,7 @@ if TYPE_CHECKING:
     from ..models.tpatchgnn import tPatchGNN, tPatchGNNConfig
     from ..models.transformer import VanillaTransformer, TransformerConfig
     from ..models.triformer import Triformer, TriformerConfig
+    from ..models.toto2 import Toto2, Toto2Config
 
 # Public symbols exposed by this module.
 __all__ = [
@@ -79,6 +80,7 @@ __all__ = [
     "tPatchGNN", "tPatchGNNConfig",
     "TFT", "TFTConfig",
     "TimeXer", "TimeXerConfig",
+    "Toto2", "Toto2Config",
     "VanillaTransformer", "TransformerConfig",
     "Triformer", "TriformerConfig",
     # Registry helpers

@@ -4,7 +4,7 @@ A library of Transformer models for time series forecasting.
 
 ## Overview
 
-- 31 models for time series forecasting: 29 task-specific Transformers trained from scratch + 2 pretrained foundation models (Chronos-Bolt, Lag-Llama).
+- 32 models for time series forecasting: 29 task-specific Transformers trained from scratch + 3 pretrained foundation models (Chronos-Bolt, Lag-Llama, Toto 2.0).
 - Unified training/evaluation/inference interface across all model families — pretrained models expose the same `fit → predict` API; `fit()` is simply a no-op.
 - Detailed model-level API contracts, usage notes, and test status.
 
@@ -73,12 +73,13 @@ Two official pretrained foundation models are included as baselines. They follow
 |-------|-------------|--------|------|-------|
 | **Chronos-Bolt** | `chronos_bolt` | `amazon/chronos-bolt-small` | ~21 M params | Parallel decoding. Multi-channel via per-channel univariate inference. |
 | **Lag-Llama Pretrained** | `lag_llama_pretrained` | `time-series-foundation-models/Lag-Llama` | ~3 M params | Autoregressive decoding (~pred_len× slower). Intrinsically univariate. |
+| **Toto 2.0** *(pretrained)* | `toto2` | `Datadog/Toto-2.0-22m` | ~22 M params | Natively multivariate (joint time/variate attention); quantile head (0.5 used). Requires `pip install toto-ts`. |
 
 ### Usage — identical to any other model
 
 ```python
-from src.models import create_model
-from src.interfaces import ForecastInput, TrainingConfig
+from s_transformers_lib.models import create_model
+from s_transformers_lib.interfaces import ForecastInput, TrainingConfig
 import torch
 
 # Works for both foundation models and task-specific models.
@@ -118,6 +119,7 @@ Use the table below to match your data type and forecasting goal to the right mo
 | CATS | Regular MTS | Channel-independent patched forecasting with cross-attention between learnable dummy queries and input patches; query-adaptive masking for regularization. |
 | Chronos-2 | Universal MTS | Zero-shot style forecasting with Chronos-2-inspired patch tokens, quantile head, and group attention for sharing information across related series/variates. |
 | **Chronos-Bolt** *(pretrained)* | Universal MTS | **Zero-shot baseline** — no training required. Official Amazon pretrained model; strong univariate point forecast out of the box with parallel decoding. |
+| **Toto 2.0** *(pretrained)* | Universal MTS | **Zero-shot foundation model** (DataDog). Natively multivariate with alternating time/variate attention and a quantile forecast head. Downloaded from HuggingFace. |
 | ContiFormer | Irregular MTS | Scientific or clinical data with non-uniform observation times where a continuous-time ODE backbone is justified. |
 | Crossformer | Regular MTS | High-dimensional multivariate datasets where inter-variable dependencies are time-varying (DSW cross-dimension attention). |
 | DeformableTST | Regular MTS | Variable-length inputs or heterogeneous temporal patterns; deformable attention learns sparse sampling offsets without fixed patching. |
@@ -176,7 +178,7 @@ All models follow the same high-level API:
 
 ```python
 from src import ForecastInput, TrainingConfig
-from src.models.informer import Informer, InformerConfig
+from s_transformers_lib.models.informer import Informer, InformerConfig
 
 config = InformerConfig()
 model = Informer(config)
@@ -268,7 +270,7 @@ python -m pytest tests/test_informer.py -v
 import torch
 
 from src import ForecastInput, TrainingConfig
-from src.models.informer import Informer, InformerConfig
+from s_transformers_lib.models.informer import Informer, InformerConfig
 
 config = InformerConfig(
     seq_len=96,
