@@ -28,6 +28,18 @@ dependencies = [
 # in the dependency-light core; only the MCP server needs this extra).
 agent = ["mcp"]
 
+# Documentation site (MkDocs + Material + mkdocstrings). The API reference and
+# the per-model pages are generated from the source and the model cards, so this
+# extra is only needed to *build* the docs.
+docs = [
+    "mkdocs-material",
+    "mkdocstrings[python]",
+    "mkdocs-gen-files",
+    "mkdocs-literate-nav",
+    "mkdocs-jupyter",
+    "mike",
+]
+
 [project.scripts]
 s-transformers-mcp = "s_transformers_lib.agent.mcp_server:main"
 

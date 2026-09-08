@@ -224,3 +224,6 @@ notas.txt
 ## tests/test_earthformer.py
 
 data/
+# MkDocs build output and docs venv
+site/
+.venv-docs/
