@@ -1,6 +1,6 @@
 ## Model-Specific Notes and Peculiarities
 
-High-level best-case scenarios are summarized in [README.md](../README.md) under Quick Model Selection. This document focuses on technical notes, papers, and reference repositories.
+High-level best-case scenarios are summarized in [README.md](https://github.com/ari-dasci/S-TransformerTS/blob/main/README.md) under Quick Model Selection. This document focuses on technical notes, papers, and reference repositories.
 Recurring terminology and abbreviations are defined in [glossary.md](glossary.md).
 
 ### AirFormer

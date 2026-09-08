@@ -1,6 +1,6 @@
 # Terminology Glossary
 
-This glossary explains recurring terms used across [README.md](../README.md) and [model_notes.md](model_notes.md). The focus is practical meaning rather than paper-specific derivations.
+This glossary explains recurring terms used across [README.md](https://github.com/ari-dasci/S-TransformerTS/blob/main/README.md) and [model_notes.md](model_notes.md). The focus is practical meaning rather than paper-specific derivations.
 
 ## Terms
 
