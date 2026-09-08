@@ -4,7 +4,7 @@ A library of Transformer models for time series forecasting.
 
 ## Overview
 
-- 31 models for time series forecasting: 29 task-specific Transformers trained from scratch + 2 pretrained foundation models (Chronos-Bolt, Lag-Llama).
+- 32 models for time series forecasting: 29 task-specific Transformers trained from scratch + 3 pretrained foundation models (Chronos-Bolt, Lag-Llama, Toto 2.0).
 - Unified training/evaluation/inference interface across all model families — pretrained models expose the same `fit → predict` API; `fit()` is simply a no-op.
 - Detailed model-level API contracts, usage notes, and test status.
 
@@ -67,18 +67,69 @@ Testing and contribution standards are documented in [CONTRIBUTING.md](CONTRIBUT
 
 ## Foundation Models (Zero-Shot, Pretrained)
 
-Two official pretrained foundation models are included as baselines. They follow **exactly the same API** as the task-specific models: `fit()` → `predict()`. The only difference is that `fit()` is a no-op — no gradient update ever happens. Weights are downloaded automatically from HuggingFace on the first `predict()` call; no API key is required.
+Three official pretrained foundation models are included as baselines. They follow **exactly the same API** as the task-specific models: `fit()` → `predict()`. The only difference is that `fit()` is a no-op — no gradient update ever happens. Weights are downloaded automatically from HuggingFace on the first `predict()` call; no API key is required.
 
 | Model | Registry key | Source | Size | Notes |
 |-------|-------------|--------|------|-------|
 | **Chronos-Bolt** | `chronos_bolt` | `amazon/chronos-bolt-small` | ~21 M params | Parallel decoding. Multi-channel via per-channel univariate inference. |
 | **Lag-Llama Pretrained** | `lag_llama_pretrained` | `time-series-foundation-models/Lag-Llama` | ~3 M params | Autoregressive decoding (~pred_len× slower). Intrinsically univariate. |
+| **Toto 2.0** *(pretrained)* | `toto2` | `Datadog/Toto-2.0-22m` | ~22 M params | Natively multivariate (joint time/variate attention); quantile head (0.5 used). **Requires its own Python 3.12+ environment** — see [Toto 2.0 environment setup](#toto-20-environment-setup) below. |
+
+### Toto 2.0 environment setup
+
+Toto 2.0 (`toto2`) is different from the other two foundation models: its upstream package (`toto-2`, distributed as `toto-models` on PyPI) **requires Python ≥3.12**, while this library targets Python ≥3.10 and the main dev/benchmark environment here runs 3.11. Installing it into that shared environment is not possible (a Python version mismatch, not just a dependency conflict), so it needs its **own virtual environment**.
+
+Also note: `pip install toto-ts` is **Toto 1.0** — not this model. Toto 2.0 is `pip install toto-models` (an umbrella package that pulls in `toto-2`, whose importable module is `toto2`).
+
+The recipe below (verified working end-to-end, including a real weight download and forecast) uses [`uv`](https://docs.astral.sh/uv/) for speed and correct dependency resolution:
+
+```bash
+# 1. Create an isolated Python 3.12 environment (uv downloads the interpreter if needed).
+uv venv .venv-toto2 --python 3.12
+
+# 2. Install torch matching your CUDA toolkit BEFORE toto-models, from the correct
+#    index (--no-config avoids inheriting this repo's cu124 pin from pyproject.toml
+#    if you want a different build; keep it to match cu124 as below).
+uv pip install --no-config --python .venv-toto2/bin/python torch==2.6.0 \
+    --index-url https://download.pytorch.org/whl/cu124
+# (CPU-only alternative, e.g. for a quick local check with no GPU:)
+#   uv pip install --no-config --python .venv-toto2/bin/python torch==2.7.0 \
+#       --index-url https://download.pytorch.org/whl/cpu
+
+# 3. Install Toto 2.0. Its declared requirements (torch>=2.4, einops>=0.7, ...) are
+#    loose, so this will NOT touch the torch just installed.
+uv pip install --no-config --python .venv-toto2/bin/python toto-models
+
+# 4. Install this library into the same env, WITHOUT its own dependency set
+#    (torch/numpy/pandas are already satisfied by steps 2-3; --no-deps skips the
+#    other 31 models' extra packages, which toto2 does not need).
+uv pip install --no-config --python .venv-toto2/bin/python --no-deps -e .
+```
+
+Then use it exactly like any other model, from that environment:
+
+```bash
+.venv-toto2/bin/python -c "
+from s_transformers_lib.models import create_model, get_config_class
+from s_transformers_lib.interfaces import ForecastInput
+import torch
+
+cfg = get_config_class('toto2')(seq_len=512, pred_len=96, enc_in=7, c_out=7, model_id='Datadog/Toto-2.0-4m')
+model = create_model('toto2', config=cfg)
+out = model.predict(ForecastInput(x=torch.randn(2, 512, 7)))
+print(out.prediction.shape)  # (2, 96, 7)
+"
+```
+
+Calling `predict()` / `create_model("toto2", ...)` from a Python <3.12 environment (the main one) raises a clear `ImportError` naming the correct package and the Python-version requirement, rather than failing silently.
+
+A ready-to-run helper that performs steps 1–4 is at `scripts/setup_toto2_env.sh`.
 
 ### Usage — identical to any other model
 
 ```python
-from src.models import create_model
-from src.interfaces import ForecastInput, TrainingConfig
+from s_transformers_lib.models import create_model
+from s_transformers_lib.interfaces import ForecastInput, TrainingConfig
 import torch
 
 # Works for both foundation models and task-specific models.
@@ -118,6 +169,7 @@ Use the table below to match your data type and forecasting goal to the right mo
 | CATS | Regular MTS | Channel-independent patched forecasting with cross-attention between learnable dummy queries and input patches; query-adaptive masking for regularization. |
 | Chronos-2 | Universal MTS | Zero-shot style forecasting with Chronos-2-inspired patch tokens, quantile head, and group attention for sharing information across related series/variates. |
 | **Chronos-Bolt** *(pretrained)* | Universal MTS | **Zero-shot baseline** — no training required. Official Amazon pretrained model; strong univariate point forecast out of the box with parallel decoding. |
+| **Toto 2.0** *(pretrained)* | Universal MTS | **Zero-shot foundation model** (DataDog). Natively multivariate with alternating time/variate attention and a quantile forecast head. Downloaded from HuggingFace. |
 | ContiFormer | Irregular MTS | Scientific or clinical data with non-uniform observation times where a continuous-time ODE backbone is justified. |
 | Crossformer | Regular MTS | High-dimensional multivariate datasets where inter-variable dependencies are time-varying (DSW cross-dimension attention). |
 | DeformableTST | Regular MTS | Variable-length inputs or heterogeneous temporal patterns; deformable attention learns sparse sampling offsets without fixed patching. |
@@ -176,7 +228,7 @@ All models follow the same high-level API:
 
 ```python
 from src import ForecastInput, TrainingConfig
-from src.models.informer import Informer, InformerConfig
+from s_transformers_lib.models.informer import Informer, InformerConfig
 
 config = InformerConfig()
 model = Informer(config)
@@ -268,7 +320,7 @@ python -m pytest tests/test_informer.py -v
 import torch
 
 from src import ForecastInput, TrainingConfig
-from src.models.informer import Informer, InformerConfig
+from s_transformers_lib.models.informer import Informer, InformerConfig
 
 config = InformerConfig(
     seq_len=96,
