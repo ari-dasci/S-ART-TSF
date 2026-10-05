@@ -72,6 +72,14 @@ class ContiFormerConfig(ForecastBaseConfig):
             of the temporal encoding. Default: ``False``
         normalize_before: Whether to use pre-layer-normalisation.
             Default: ``True``
+        use_gradient_checkpointing: Recompute each ODE solver step during
+            the backward pass instead of storing its intermediate
+            activations.  Without it, training memory grows with the number
+            of solver steps (``2 / atol_ode`` RK4 steps per pairwise
+            integral), which makes even ``batch_size=1`` run out of memory
+            at ``seq_len=96``.  The gradients are mathematically identical;
+            the cost is one extra forward evaluation per step.
+            Default: ``True``
     """
 
     def __init__(
@@ -99,6 +107,7 @@ class ContiFormerConfig(ForecastBaseConfig):
         nlinspace: int = 1,
         add_pe: bool = False,
         normalize_before: bool = True,
+        use_gradient_checkpointing: bool = True,
         **kwargs,
     ):
         """Initialize ContiFormer configuration.
@@ -127,6 +136,8 @@ class ContiFormerConfig(ForecastBaseConfig):
             nlinspace: Number of quadrature points.
             add_pe: Whether to add standard positional encoding.
             normalize_before: Whether to use pre-layer-normalisation.
+            use_gradient_checkpointing: Recompute ODE solver steps in the
+                backward pass to keep training memory bounded.
             **kwargs: Extra keyword arguments forwarded to :class:`BaseConfig`.
         """
         super().__init__(**kwargs)
@@ -164,6 +175,9 @@ class ContiFormerConfig(ForecastBaseConfig):
         self.add_pe = add_pe
         self.normalize_before = normalize_before
 
+        # Memory: recompute ODE solver steps during backward
+        self.use_gradient_checkpointing = use_gradient_checkpointing
+
     def to_dict(self) -> Dict[str, Any]:
         """Convert config to dictionary, including ContiFormer-specific fields.
 
@@ -195,6 +209,7 @@ class ContiFormerConfig(ForecastBaseConfig):
             'nlinspace': self.nlinspace,
             'add_pe': self.add_pe,
             'normalize_before': self.normalize_before,
+            'use_gradient_checkpointing': self.use_gradient_checkpointing,
         })
         return d
 

@@ -109,6 +109,7 @@ class ContiFormer(BaseTransformerModel):
             approximate_method=config_obj.approximate_method,
             nlinspace=config_obj.nlinspace,
             itol=config_obj.atol_ode,  # InterpLinear uses `itol`
+            gradient_checkpointing=config_obj.use_gradient_checkpointing,
         )
 
         # Input projection

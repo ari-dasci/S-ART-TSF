@@ -21,6 +21,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import torch
 from torch import nn
+from torch.utils.checkpoint import checkpoint
 
 
 # ======================================================================
@@ -332,11 +333,21 @@ def odeint_fixed(
     t_span: torch.Tensor,
     method: str = "rk4",
     step_size: float = 0.1,
+    checkpoint_steps: bool = False,
 ) -> tuple:
     """Fixed-step ODE integrator that saves state at specified timestamps.
 
     This is a lightweight replacement for ``torchdiffeq.odeint_adjoint``
     that only supports fixed-step methods (Euler, Midpoint, RK4).
+
+    Plain backpropagation through a fixed-step solver stores the
+    activations of every function evaluation, so memory grows linearly
+    with the number of steps.  ``checkpoint_steps=True`` wraps each solver
+    step in :func:`torch.utils.checkpoint.checkpoint`: only the state
+    between steps is kept and each step is recomputed during the backward
+    pass.  This plays the role of the adjoint method used by the original
+    implementation (bounded activation memory) while keeping exact
+    discrete gradients.
 
     Args:
         func: ODE right-hand side ``func(t, state)`` returning a
@@ -346,6 +357,9 @@ def odeint_fixed(
             to save the solution.
         method: Solver method (``'rk4'``, ``'euler'``, ``'midpoint'``).
         step_size: Step size for the fixed-step solver.
+        checkpoint_steps: Recompute each step in the backward pass instead
+            of storing its activations.  Only has an effect when autograd
+            is recording.
 
     Returns:
         Tuple of tensors, each with leading dimension ``len(t_span)``
@@ -357,23 +371,35 @@ def odeint_fixed(
             f"Unknown ODE method '{method}'. Choose from {list(_SOLVERS.keys())}."
         )
 
+    use_ckpt = checkpoint_steps and torch.is_grad_enabled()
+
+    def _step(t_now: float, dt: float, *state: torch.Tensor) -> tuple:
+        """Advance ``state`` by one solver step of size ``dt`` from ``t_now``."""
+        return solver(func, t_now, state, dt)
+
+    # The canonical time grid is a handful of known values, so the stepping
+    # loop runs on Python floats.  Comparing device tensors here forced a
+    # GPU->CPU synchronisation on every step.
+    times = [float(v) for v in t_span.tolist()]
+
     # Collect solutions at each save point
     saves = [[] for _ in y0]
     y = y0
-    t_current = t_span[0]
+    t_current = times[0]
 
     # Save initial state
     for i, yi in enumerate(y):
         saves[i].append(yi.clone())
 
-    for idx in range(1, len(t_span)):
-        t_target = t_span[idx]
+    for t_target in times[1:]:
         # Integrate from t_current to t_target with fixed steps
         while t_current < t_target - 1e-8:
-            dt = min(step_size, (t_target - t_current).item())
-            dt_tensor = torch.tensor(dt, dtype=t_current.dtype, device=t_current.device)
-            y = solver(func, t_current, y, dt_tensor)
-            t_current = t_current + dt_tensor
+            dt = min(step_size, t_target - t_current)
+            if use_ckpt:
+                y = checkpoint(_step, t_current, dt, *y, use_reentrant=False)
+            else:
+                y = _step(t_current, dt, *y)
+            t_current = t_current + dt
 
         t_current = t_target
         for i, yi in enumerate(y):
@@ -406,6 +432,8 @@ class TimeVariableODE(nn.Module):
         energy_regularization: Weight for the energy term. Default: 0.01
         regularize: Whether to apply energy regularisation.
             Default: ``False``
+        gradient_checkpointing: Recompute each solver step during the
+            backward pass (bounded training memory).  Default: ``False``
     """
 
     START_TIME: float = -1.0
@@ -419,9 +447,11 @@ class TimeVariableODE(nn.Module):
         method: str = "rk4",
         energy_regularization: float = 0.01,
         regularize: bool = False,
+        gradient_checkpointing: bool = False,
     ):
         super().__init__()
         self.func = func
+        self.gradient_checkpointing = gradient_checkpointing
         self.atol = atol
         self.rtol = rtol
         self.method = method
@@ -499,15 +529,33 @@ class TimeVariableODE(nn.Module):
                 device=t0.device, dtype=t0.dtype,
             )
 
-        y0 = (t0, t1, torch.zeros(1, device=x0.device, dtype=x0.dtype), x0)
-
-        solution = odeint_fixed(
-            self._ode_rhs,
-            y0,
-            save_t,
-            method=self.method,
-            step_size=self.atol,
+        # Checkpointing only matters while training (eval detaches dx).
+        use_ckpt = (
+            self.gradient_checkpointing and self.training and torch.is_grad_enabled()
         )
+
+        def _solve(t0_: torch.Tensor, t1_: torch.Tensor, x0_: torch.Tensor) -> tuple:
+            """Run the fixed-step solver from ``x0_`` over ``save_t``."""
+            y0 = (t0_, t1_, torch.zeros(1, device=x0_.device, dtype=x0_.dtype), x0_)
+            return odeint_fixed(
+                self._ode_rhs,
+                y0,
+                save_t,
+                method=self.method,
+                step_size=self.atol,
+                checkpoint_steps=use_ckpt,
+            )
+
+        if use_ckpt:
+            # Two-level checkpointing.  The inner level (per solver step,
+            # inside odeint_fixed) keeps only the state between steps.  This
+            # outer level keeps only the inputs of the whole integration and
+            # re-runs it during backward, so the per-step states of one
+            # integration are alive at a time instead of those of every
+            # ODELinear in every encoder layer simultaneously.
+            solution = checkpoint(_solve, t0, t1, x0, use_reentrant=False)
+        else:
+            solution = _solve(t0, t1, x0)
         _, _, energy, xs = solution
 
         if gauss:

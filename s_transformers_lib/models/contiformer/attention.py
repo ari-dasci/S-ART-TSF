@@ -173,6 +173,7 @@ class ODELinear(nn.Module):
         regularize = getattr(args_ode, "regularize", False)
         approximate_method = getattr(args_ode, "approximate_method", "last")
         nlinspace = getattr(args_ode, "nlinspace", 1)
+        gradient_checkpointing = getattr(args_ode, "gradient_checkpointing", False)
 
         if linear_type == "inside":
             self.ode_func = build_fc_odefunc(
@@ -200,6 +201,7 @@ class ODELinear(nn.Module):
         self.ode = TimeVariableODE(
             self.ode_func, atol=atol, rtol=rtol,
             method=method, regularize=regularize,
+            gradient_checkpointing=gradient_checkpointing,
         )
         self.approximate_method = approximate_method
 
