@@ -423,8 +423,8 @@ class _GraphedSweepRunner:
     launching them one by one leaves the GPU mostly idle (the cost is CPU-side
     launch overhead).  The whole forward sweep and the whole backward sweep
     are each captured into one CUDA graph and replayed, so a sweep costs one
-    launch.  The backward graph is captured lazily on the first backward, so
-    inference-only use never pays for it.
+    launch.  The backward graph is captured on the first training forward
+    pass (``ensure_backward``), so inference-only use never pays for it.
 
     A runner has a fixed row capacity; smaller inputs (e.g. the last, partial
     batch of an epoch) are padded with frozen rows (zero step size), which
@@ -447,7 +447,7 @@ class _GraphedSweepRunner:
         self.bwd_graph = None
         self._warmup(lambda: self._fwd_eager())
         self.fwd_graph = torch.cuda.CUDAGraph()
-        with torch.no_grad(), torch.cuda.graph(self.fwd_graph):
+        with torch.no_grad(), torch.cuda.graph(self.fwd_graph, capture_error_mode="thread_local"):
             self.states_out = self._fwd_eager()
 
     def _fwd_eager(self) -> torch.Tensor:
@@ -485,15 +485,29 @@ class _GraphedSweepRunner:
         self.fwd_graph.replay()
         return self.states_out[:, :n].clone()
 
+    def ensure_backward(self) -> None:
+        """Capture the backward-sweep graph if it does not exist yet.
+
+        Must be called from the forward pass (main thread): the autograd
+        engine runs backward on its own worker thread, where CUDA-graph
+        capture is not allowed.
+        """
+        if self.bwd_graph is not None:
+            return
+        self.states_in = torch.zeros_like(self.states_out)
+        self.grad_states = torch.zeros_like(self.states_out)
+        self._warmup(self._bwd_eager)
+        graph = torch.cuda.CUDAGraph()
+        # thread_local: other threads (e.g. DataLoader pin-memory workers) may
+        # keep using CUDA while this thread captures.
+        with torch.cuda.graph(graph, capture_error_mode="thread_local"):
+            self.grad_state0, self.grad_params = self._bwd_eager()
+        self.bwd_graph = graph
+
     def backward(self, states, tau_all, dt_all, grad_states):
         """``(grad_state0, grad_params)`` (graph replay)."""
         if self.bwd_graph is None:
-            self.states_in = torch.zeros_like(self.states_out)
-            self.grad_states = torch.zeros_like(self.states_out)
-            self._warmup(self._bwd_eager)
-            self.bwd_graph = torch.cuda.CUDAGraph()
-            with torch.cuda.graph(self.bwd_graph):
-                self.grad_state0, self.grad_params = self._bwd_eager()
+            raise RuntimeError("ensure_backward() must be called during the forward pass.")
         n = self._load(tau_all, dt_all)
         self.states_in[:, :n].copy_(states)
         self.grad_states[:, :n].copy_(grad_states)
@@ -688,6 +702,8 @@ class SharedTrajectoryODELinear(ODELinear):
         elif self.gradient_checkpointing:
             params = [p for p in self.ode_func.parameters() if p.requires_grad]
             runner = self._runner(2 * n_rows, D, n_steps, x)
+            if isinstance(runner, _GraphedSweepRunner):
+                runner.ensure_backward()
             states = _SharedSweepFunction.apply(runner, state0, tau_all, dt_all, *params)
         else:
             # Plain autograd through every step (memory grows with T * m).
