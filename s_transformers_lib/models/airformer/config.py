@@ -46,6 +46,15 @@ class AirFormerConfig(ForecastBaseConfig):
             each Transformer block. Default: 2
         end_channels: Hidden dimension of the output projection MLP.
             Default: 512
+        logvar_clamp: If set, the log-variance of every latent layer is
+            clamped to ``[-logvar_clamp, +logvar_clamp]``.  The stochastic
+            block computes ``exp(logvar)`` and divides by ``exp(logvar_prior)``
+            with an otherwise unbounded log-variance; on inputs with extreme
+            outliers (e.g. the weather dataset, up to ~190 standard
+            deviations after scaling) it reaches ~1e8 within three training
+            steps and the loss becomes ``inf``/NaN.  ``None`` keeps the
+            original unbounded behaviour.  Where the log-variance stays
+            inside the bound the clamp is a no-op.  Default: ``None``
     """
 
     def __init__(
@@ -64,6 +73,7 @@ class AirFormerConfig(ForecastBaseConfig):
         window_size: int | None = None,
         mlp_expansion: int = 2,
         end_channels: int = 512,
+        logvar_clamp: float | None = None,
         **kwargs,
     ):
         """Initialize AirFormer configuration.
@@ -83,6 +93,7 @@ class AirFormerConfig(ForecastBaseConfig):
             window_size: Window size for causal temporal attention.
             mlp_expansion: Expansion factor for the feed-forward network.
             end_channels: Hidden dimension of the output projection.
+            logvar_clamp: Bound for the latent log-variance (``None`` = none).
             **kwargs: Extra keyword arguments forwarded to :class:`BaseConfig`.
         """
         super().__init__(**kwargs)
@@ -108,6 +119,7 @@ class AirFormerConfig(ForecastBaseConfig):
         self.window_size = window_size
         self.mlp_expansion = mlp_expansion
         self.end_channels = end_channels
+        self.logvar_clamp = logvar_clamp
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert config to dictionary, including AirFormer-specific fields.
@@ -131,6 +143,7 @@ class AirFormerConfig(ForecastBaseConfig):
             'window_size': self.window_size,
             'mlp_expansion': self.mlp_expansion,
             'end_channels': self.end_channels,
+            'logvar_clamp': self.logvar_clamp,
         })
         return d
 

@@ -954,5 +954,58 @@ class TestAirFormerRepr:
         assert str(model) == repr(model)
 
 
+class TestLogvarClamp:
+    """The optional log-variance clamp of the stochastic block."""
+
+    @staticmethod
+    def _small(**overrides):
+        """Small AirFormer configuration with the stochastic block on."""
+        cfg = dict(seq_len=8, pred_len=4, enc_in=3, d_model=8, n_heads=2, e_layers=2,
+                   dropout=0.0, stochastic_flag=True)
+        cfg.update(overrides)
+        return AirFormer(cfg)
+
+    def test_clamp_defaults_to_none(self):
+        """Default configuration keeps the original unbounded behaviour."""
+        assert AirFormerConfig().logvar_clamp is None
+        assert AirFormerConfig(logvar_clamp=6.0).to_dict()["logvar_clamp"] == 6.0
+
+    def test_clamp_reaches_every_latent_layer(self):
+        """The bound is applied by every latent layer of the model."""
+        model = self._small(logvar_clamp=5.0)
+        layers = [m for m in model.modules() if isinstance(m, LatentLayer)]
+        assert layers and all(layer.logvar_clamp == 5.0 for layer in layers)
+
+    def test_logvar_is_bounded(self):
+        """A huge logvar head output is clamped to the bound."""
+        layer = LatentLayer(4, logvar_clamp=3.0)
+        nn.init.constant_(layer.logvar_layer.weight, 100.0)
+        _, _, logvar = layer(torch.ones(1, 4, 2, 2))
+        assert logvar.abs().max().item() <= 3.0
+
+    def test_clamp_is_noop_inside_the_bound(self):
+        """Where the log-variance stays inside the bound the output is unchanged."""
+        torch.manual_seed(0)
+        plain = self._small()
+        clamped = self._small(logvar_clamp=50.0)
+        clamped.load_state_dict(plain.state_dict())
+        plain.eval()
+        clamped.eval()
+        x = torch.randn(2, 8, 3)
+        assert torch.equal(plain(x), clamped(x))
+
+    def test_extreme_inputs_stay_finite_with_clamp(self):
+        """Outlier-heavy inputs (weather-like) train without producing NaN."""
+        torch.manual_seed(0)
+        model = self._small(logvar_clamp=6.0)
+        opt = torch.optim.Adam(model.parameters(), lr=1e-4)
+        loss_fn = nn.MSELoss()
+        for _ in range(20):
+            x = torch.randn(4, 8, 3)
+            x[:, :, 0] *= 150.0   # ~150-sigma outliers
+            batch = {"x": x, "y": torch.randn(4, 4, 3)}
+            assert torch.isfinite(torch.tensor(model.train_step(batch, opt, loss_fn)))
+
+
 if __name__ == '__main__':
     pytest.main([__file__, '-v'])
