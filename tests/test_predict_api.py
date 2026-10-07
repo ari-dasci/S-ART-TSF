@@ -150,7 +150,7 @@ def _build_predict_input(model_name: str, model: BaseTransformerModel) -> Foreca
     if model_name in {"lag_llama", "chronos2"}:
         return ForecastInput(x=x, return_quantiles=True)
 
-    if model_name == "contiformer":
+    if model_name in {"contiformer", "contiformer_fast"}:
         t = torch.linspace(0, 1, seq_len).unsqueeze(0).expand(bsz, -1)
         return ForecastInput(x=x, t=t)
 

@@ -80,6 +80,21 @@ class ContiFormerConfig(ForecastBaseConfig):
             at ``seq_len=96``.  The gradients are mathematically identical;
             the cost is one extra forward evaluation per step.
             Default: ``True``
+        trajectory_mode: How the pairwise ODE key/value projections are
+            computed.  ``'pairwise'`` (original ContiFormer) solves one
+            initial-value problem per pair of time steps.  ``'shared'``
+            integrates one trajectory per start point forwards and backwards
+            across the observation grid — the same continuous-time model at
+            about 1/50 of the cost for ``seq_len=96`` (see
+            ``SharedTrajectoryODELinear``).  ``'shared'`` requires
+            ``approximate_method='last'`` and ``regularize=False``.
+            Default: ``'pairwise'``
+        steps_per_interval: Solver steps per observation interval in
+            ``'shared'`` mode. Default: 1
+        use_cuda_graphs: In ``'shared'`` mode on CUDA, capture the forward
+            and backward ODE sweeps into CUDA graphs (one launch per sweep
+            instead of thousands of tiny kernel launches).  One capture per
+            input shape. Default: ``False``
     """
 
     def __init__(
@@ -108,6 +123,9 @@ class ContiFormerConfig(ForecastBaseConfig):
         add_pe: bool = False,
         normalize_before: bool = True,
         use_gradient_checkpointing: bool = True,
+        trajectory_mode: str = "pairwise",
+        steps_per_interval: int = 1,
+        use_cuda_graphs: bool = False,
         **kwargs,
     ):
         """Initialize ContiFormer configuration.
@@ -138,6 +156,10 @@ class ContiFormerConfig(ForecastBaseConfig):
             normalize_before: Whether to use pre-layer-normalisation.
             use_gradient_checkpointing: Recompute ODE solver steps in the
                 backward pass to keep training memory bounded.
+            trajectory_mode: ``'pairwise'`` (original) or ``'shared'``.
+            steps_per_interval: Solver steps per observation interval in
+                ``'shared'`` mode.
+            use_cuda_graphs: Capture the ``'shared'`` ODE sweeps in CUDA graphs.
             **kwargs: Extra keyword arguments forwarded to :class:`BaseConfig`.
         """
         super().__init__(**kwargs)
@@ -178,6 +200,11 @@ class ContiFormerConfig(ForecastBaseConfig):
         # Memory: recompute ODE solver steps during backward
         self.use_gradient_checkpointing = use_gradient_checkpointing
 
+        # ODE schedule for the key/value projections
+        self.trajectory_mode = trajectory_mode
+        self.steps_per_interval = steps_per_interval
+        self.use_cuda_graphs = use_cuda_graphs
+
     def to_dict(self) -> Dict[str, Any]:
         """Convert config to dictionary, including ContiFormer-specific fields.
 
@@ -210,6 +237,9 @@ class ContiFormerConfig(ForecastBaseConfig):
             'add_pe': self.add_pe,
             'normalize_before': self.normalize_before,
             'use_gradient_checkpointing': self.use_gradient_checkpointing,
+            'trajectory_mode': self.trajectory_mode,
+            'steps_per_interval': self.steps_per_interval,
+            'use_cuda_graphs': self.use_cuda_graphs,
         })
         return d
 

@@ -4,7 +4,7 @@ A library of Transformer models for time series forecasting.
 
 ## Overview
 
-- 32 models for time series forecasting: 29 task-specific Transformers trained from scratch + 3 pretrained foundation models (Chronos-Bolt, Lag-Llama, Toto 2.0).
+- 33 models for time series forecasting: 30 task-specific Transformers trained from scratch + 3 pretrained foundation models (Chronos-Bolt, Lag-Llama, Toto 2.0).
 - Unified training/evaluation/inference interface across all model families — pretrained models expose the same `fit → predict` API; `fit()` is simply a no-op.
 - Detailed model-level API contracts, usage notes, and test status.
 
@@ -32,7 +32,8 @@ A library of Transformer models for time series forecasting.
 | CATS | 20/20 | ✅ OK |
 | Chronos-2 | 20/20 | ✅ OK |
 | **Chronos-Bolt** *(pretrained)* | — | ✅ OK |
-| ContiFormer | 63/63 | ✅ OK |
+| ContiFormer | 65/65 | ✅ OK |
+| ContiFormer-fast *(S-TransformerTS variant)* | 19/19 | ✅ OK |
 | Crossformer | 63/63 | ✅ OK |
 | DeformableTST | 24/24 | ✅ OK |
 | Earthformer | 100/100 | ✅ OK |
@@ -59,7 +60,7 @@ A library of Transformer models for time series forecasting.
 
 **Total: 1553+ tests passed.**
 
-**Total models: 31** (29 trained from scratch + 2 pretrained foundation models).
+**Total models: 33** (30 trained from scratch + 3 pretrained foundation models).
 
 > Pretrained models (marked *pretrained*) do not have dedicated unit tests for training because `fit()` is a no-op. Integration is validated through the benchmark pipeline.
 
@@ -170,7 +171,8 @@ Use the table below to match your data type and forecasting goal to the right mo
 | Chronos-2 | Universal MTS | Zero-shot style forecasting with Chronos-2-inspired patch tokens, quantile head, and group attention for sharing information across related series/variates. |
 | **Chronos-Bolt** *(pretrained)* | Universal MTS | **Zero-shot baseline** — no training required. Official Amazon pretrained model; strong univariate point forecast out of the box with parallel decoding. |
 | **Toto 2.0** *(pretrained)* | Universal MTS | **Zero-shot foundation model** (DataDog). Natively multivariate with alternating time/variate attention and a quantile forecast head. Downloaded from HuggingFace. |
-| ContiFormer | Irregular MTS | Scientific or clinical data with non-uniform observation times where a continuous-time ODE backbone is justified. |
+| ContiFormer | Irregular MTS | Scientific or clinical data with non-uniform observation times where a continuous-time ODE backbone is justified. Its cost grows with the square of `seq_len` × ODE steps: keep sequences short. |
+| ContiFormer-fast *(S-TransformerTS variant)* | Regular / irregular MTS | ContiFormer's continuous-time model with one ODE trajectory per start point instead of one solve per pair of time steps (~100× less compute at `seq_len=96`); same parameters, outputs equal up to ODE discretisation error. Use it when ContiFormer is too slow for the window length. |
 | Crossformer | Regular MTS | High-dimensional multivariate datasets where inter-variable dependencies are time-varying (DSW cross-dimension attention). |
 | DeformableTST | Regular MTS | Variable-length inputs or heterogeneous temporal patterns; deformable attention learns sparse sampling offsets without fixed patching. |
 | Earthformer | Regular MTS / ST Grid | Gridded Earth-science forecasting `[B,T,H,W,C]` (precipitation, radar); also handles standard 1D series via window attention. |
@@ -208,7 +210,7 @@ Select a battery matching your problem type. Models are listed from recommended 
 | **Exogenous / known-future covariates** | Chronos-2 → TimeXer → TFT → Informer |
 | **Probabilistic forecasts with calibrated intervals** | Lag-Llama → Chronos-2 → TFT |
 | **Interpretability required** | TFT → ETSformer → Autoformer |
-| **Irregularly sampled / missing data** | t-PatchGNN → ContiFormer |
+| **Irregularly sampled / missing data** | t-PatchGNN → ContiFormer → ContiFormer-fast |
 | **Spatio-temporal sensor networks** | AirFormer → Spacetimeformer → Triformer |
 | **Gridded Earth / weather data** | Earthformer → Spacetimeformer → FEDformer |
 | **Multi-scale / hierarchical patterns** | MultiPatchFormer → Pathformer → Scaleformer → DeformableTST |
@@ -263,7 +265,7 @@ pred = out.prediction
 - Common optional fields: `x_mark`, `y`, `y_mark`, `y_full`
 - Special-case optional fields:
   - `static` for TFT-style static covariates
-  - `t` for continuous-time models (ContiFormer)
+  - `t` for continuous-time models (ContiFormer, ContiFormer-fast)
   - `x_time`, `x_mask`, `pred_time` for irregular-series models (t-PatchGNN)
   - `return_quantiles` for probabilistic outputs (Lag-Llama, Chronos-2)
   - `return_all_scales` for multi-scale outputs (Scaleformer)

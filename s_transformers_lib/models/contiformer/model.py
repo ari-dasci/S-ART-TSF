@@ -75,6 +75,10 @@ class ContiFormer(BaseTransformerModel):
         y = model(x)  # [2, 24, 7]
     """
 
+    # Configuration class used to build the config from a plain dict;
+    # subclasses (e.g. ContiFormerFast) override it to change the defaults.
+    config_class = ContiFormerConfig
+
     def __init__(self, config: Dict[str, Any]):
         """Initialize ContiFormer model.
 
@@ -83,7 +87,7 @@ class ContiFormer(BaseTransformerModel):
                 instance.
         """
         if isinstance(config, dict):
-            config_obj = ContiFormerConfig(**config)
+            config_obj = self.config_class(**config)
         else:
             config_obj = config
         super().__init__(config_obj.to_dict())
@@ -110,6 +114,9 @@ class ContiFormer(BaseTransformerModel):
             nlinspace=config_obj.nlinspace,
             itol=config_obj.atol_ode,  # InterpLinear uses `itol`
             gradient_checkpointing=config_obj.use_gradient_checkpointing,
+            trajectory_mode=config_obj.trajectory_mode,
+            steps_per_interval=config_obj.steps_per_interval,
+            use_cuda_graphs=config_obj.use_cuda_graphs,
         )
 
         # Input projection
@@ -151,6 +158,7 @@ class ContiFormer(BaseTransformerModel):
             ('method_ode', c.method_ode),
             ('linear_type_ode', c.linear_type_ode),
             ('approximate_method', c.approximate_method),
+            ('trajectory_mode', c.trajectory_mode),
             ('dropout', c.dropout),
         ]
 

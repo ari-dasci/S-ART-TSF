@@ -73,7 +73,7 @@ prediction = out.prediction          # (B, pred_len, C) point forecast — alway
 | `y` / `y_full` | training | models that need the future target during `fit` |
 | `y_mark` | common | seq2seq decoders (time features for the prediction horizon) |
 | `static` | special | TFT-style static covariates |
-| `t` | special | continuous-time models (`contiformer`) |
+| `t` | special | continuous-time models (`contiformer`, `contiformer_fast`) |
 | `x_time`, `x_mask`, `pred_time` | special | irregular-series models (`tpatchgnn`) only |
 | `return_quantiles` | optional | probabilistic models (`lag_llama`, `chronos2`) |
 | `return_all_scales` | optional | multi-scale models (`scaleformer`) |
@@ -139,8 +139,13 @@ regular-MTS models — do not route regular sampled data through them:
 - `tpatchgnn` — requires `x_time`, `x_mask`, `pred_time` with patched 4-D inputs `(B, M, L, N)`.
   This is so specific it cannot run under the standard regular/M4 benchmark protocols; treat it as a
   dedicated irregular-series tool only.
-- `contiformer` — continuous-time ODE model; requires a timestamps tensor `t` of shape `(B, T)` and
-  the `torchdiffeq` dependency (or the integrated ODE solver). Slower than other models.
+- `contiformer` — continuous-time ODE model; takes an optional timestamps tensor `t` of shape `(B, T)`
+  (uniform on [0, 1] when omitted) and uses the integrated ODE solver. It solves one ODE per pair of
+  time steps (`T²` solves × 200 RK4 steps), so it is orders of magnitude slower than other models at
+  `seq_len=96`; training memory is bounded by `use_gradient_checkpointing=True` (default).
+- `contiformer_fast` — S-TransformerTS variant of ContiFormer: same model and parameters, but one ODE
+  trajectory per start point (`trajectory_mode='shared'`), ~100× less compute at `seq_len=96`. Prefer
+  it over `contiformer` for regular windows.
 
 ---
 

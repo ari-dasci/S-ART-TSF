@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from ..models.cats import CATS, CATSConfig
     from ..models.chronos2 import Chronos2, Chronos2Config
     from ..models.contiformer import ContiFormer, ContiFormerConfig
+    from ..models.contiformer_fast import ContiFormerFast, ContiFormerFastConfig
     from ..models.crossformer import Crossformer, CrossformerConfig
     from ..models.deformable_tst import DeformableTST, DeformableTSTConfig
     from ..models.earthformer import Earthformer, EarthformerConfig
@@ -60,6 +61,7 @@ __all__ = [
     "CATS", "CATSConfig",
     "Chronos2", "Chronos2Config",
     "ContiFormer", "ContiFormerConfig",
+    "ContiFormerFast", "ContiFormerFastConfig",
     "Crossformer", "CrossformerConfig",
     "DeformableTST", "DeformableTSTConfig",
     "Earthformer", "EarthformerConfig",

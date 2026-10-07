@@ -107,6 +107,16 @@ class DiffEqWrapper(nn.Module):
     def __init__(self, module: nn.Module):
         super().__init__()
         self.module = module
+        # Inspect the wrapped signature once.  This wrapper is called on every
+        # ODE function evaluation (thousands per forward pass), and
+        # ``inspect.signature`` is far too slow to run on each call.
+        n_params = len(signature(module.forward).parameters)
+        if n_params not in (1, 2):
+            raise ValueError(
+                "Differential equation needs to either take (t, y) or (y,) "
+                "as input."
+            )
+        self._takes_time = n_params == 2
 
     def forward(self, t: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
         """Forward pass.
@@ -118,15 +128,9 @@ class DiffEqWrapper(nn.Module):
         Returns:
             Derivative tensor.
         """
-        n_params = len(signature(self.module.forward).parameters)
-        if n_params == 1:
-            return self.module(y)
-        if n_params == 2:
+        if self._takes_time:
             return self.module(t, y)
-        raise ValueError(
-            "Differential equation needs to either take (t, y) or (y,) "
-            "as input."
-        )
+        return self.module(y)
 
 
 class SequentialDiffEq(nn.Module):
@@ -467,38 +471,41 @@ class TimeVariableODE(nn.Module):
             5: torch.tensor([-1.0, -0.90618, -0.53846, 0.0, 0.53846, 0.90618, 1.0]),
         }
 
-    def _ode_rhs(self, s: torch.Tensor, state: tuple) -> tuple:
-        """ODE right-hand side in the canonical time domain.
+    def _make_rhs(self, t0: torch.Tensor, t1: torch.Tensor, ndim: int):
+        """Build the ODE right-hand side in the canonical time domain.
 
-        Maps ``s ∈ [-1, 1]`` back to ``t ∈ [t0, t1]`` and evaluates
-        the ODE function, scaling the derivative by the time ratio.
+        Maps ``s ∈ [-1, 1]`` back to ``t ∈ [t0, t1]`` and evaluates the ODE
+        function, scaling the derivative by the time ratio.
+
+        ``t0`` and ``t1`` are constants of the integration, so they are
+        captured here instead of being carried (with zero derivative) in the
+        solver state; the per-row ratio is computed once rather than on every
+        evaluation.  The integrated state is ``(x,)``, or ``(energy, x)``
+        when energy regularisation is on — the energy term is only computed
+        when it is used.  The arithmetic applied to ``x`` is unchanged.
 
         Args:
-            s: Current canonical time.
-            state: Tuple of ``(t0, t1, energy, x)``.
+            t0: Start times ``[n]``.
+            t1: End times ``[n]``.
+            ndim: Number of dimensions of the state ``x``.
 
         Returns:
-            Tuple of derivatives for each state component.
+            Callable ``rhs(s, state) -> derivatives`` for :func:`odeint_fixed`.
         """
-        t0, t1, _, x = state
-
         ratio = (t1 - t0) / (self.END_TIME - self.START_TIME)
-        t = (s - self.START_TIME) * ratio + t0
+        ratio_col = ratio.reshape(-1, *([1] * (ndim - 1)))
 
-        with torch.enable_grad():
-            dx = self.func(t, x)
-            dx = dx * ratio.reshape(-1, *([1] * (dx.ndim - 1)))
-            d_energy = torch.sum(dx * dx) / max(x.numel(), 1)
+        def rhs(s: float, state: tuple) -> tuple:
+            """Derivative of the solver state at canonical time ``s``."""
+            x = state[-1]
+            t = (s - self.START_TIME) * ratio + t0
+            dx = self.func(t, x) * ratio_col
+            if self.regularize:
+                d_energy = torch.sum(dx * dx) / max(x.numel(), 1)
+                return (d_energy, dx)
+            return (dx,)
 
-        if not self.training:
-            dx = dx.detach()
-
-        return (
-            torch.zeros_like(t0),
-            torch.zeros_like(t1),
-            d_energy,
-            dx,
-        )
+        return rhs
 
     def integrate(
         self,
@@ -536,9 +543,12 @@ class TimeVariableODE(nn.Module):
 
         def _solve(t0_: torch.Tensor, t1_: torch.Tensor, x0_: torch.Tensor) -> tuple:
             """Run the fixed-step solver from ``x0_`` over ``save_t``."""
-            y0 = (t0_, t1_, torch.zeros(1, device=x0_.device, dtype=x0_.dtype), x0_)
+            if self.regularize:
+                y0 = (torch.zeros(1, device=x0_.device, dtype=x0_.dtype), x0_)
+            else:
+                y0 = (x0_,)
             return odeint_fixed(
-                self._ode_rhs,
+                self._make_rhs(t0_, t1_, x0_.ndim),
                 y0,
                 save_t,
                 method=self.method,
@@ -546,7 +556,13 @@ class TimeVariableODE(nn.Module):
                 checkpoint_steps=use_ckpt,
             )
 
-        if use_ckpt:
+        if not self.training:
+            # Inference: gradients never flow through the ODE in eval mode
+            # (the original implementation detached the derivative), so the
+            # solve runs without recording an autograd graph.
+            with torch.no_grad():
+                solution = _solve(t0, t1, x0)
+        elif use_ckpt:
             # Two-level checkpointing.  The inner level (per solver step,
             # inside odeint_fixed) keeps only the state between steps.  This
             # outer level keeps only the inputs of the whole integration and
@@ -556,7 +572,8 @@ class TimeVariableODE(nn.Module):
             solution = checkpoint(_solve, t0, t1, x0, use_reentrant=False)
         else:
             solution = _solve(t0, t1, x0)
-        _, _, energy, xs = solution
+        xs = solution[-1]
+        energy = solution[0] if self.regularize else None
 
         if gauss:
             xs = xs[1:-1, ...]
