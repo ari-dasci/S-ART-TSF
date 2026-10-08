@@ -4,7 +4,7 @@ A library of Transformer models for time series forecasting.
 
 ## Overview
 
-- 33 models for time series forecasting: 30 task-specific Transformers trained from scratch + 3 pretrained foundation models (Chronos-Bolt, Lag-Llama, Toto 2.0).
+- 32 models for time series forecasting: 28 task-specific Transformers trained from scratch + 4 pretrained foundation models (Chronos-2, Chronos-Bolt, Lag-Llama, Toto 2.0).
 - Unified training/evaluation/inference interface across all model families — pretrained models expose the same `fit → predict` API; `fit()` is simply a no-op.
 - Detailed model-level API contracts, usage notes, and test status.
 
@@ -30,7 +30,7 @@ A library of Transformer models for time series forecasting.
 | BasisFormer | 19/19 | ✅ OK |
 | CARD | 52/52 | ✅ OK |
 | CATS | 20/20 | ✅ OK |
-| Chronos-2 | 20/20 | ✅ OK |
+| **Chronos-2** *(pretrained)* | 12/12 | ✅ OK |
 | **Chronos-Bolt** *(pretrained)* | — | ✅ OK |
 | ContiFormer | 65/65 | ✅ OK |
 | ContiFormer-fast *(S-TransformerTS variant)* | 19/19 | ✅ OK |
@@ -41,8 +41,7 @@ A library of Transformer models for time series forecasting.
 | FEDformer | 38/38 | ✅ OK |
 | Informer | 25/25 | ✅ OK |
 | iTransformer | 52/52 | ✅ OK |
-| Lag-Llama | 16/16 | ✅ OK |
-| **Lag-Llama Pretrained** *(pretrained)* | — | ✅ OK |
+| **Lag-Llama** *(pretrained)* | 9/9 | ✅ OK |
 | MultiPatchFormer | 54/54 | ✅ OK |
 | Non-stationary Transformer | 49/49 | ✅ OK |
 | PatchTST | 45/45 | ✅ OK |
@@ -60,7 +59,7 @@ A library of Transformer models for time series forecasting.
 
 **Total: 1553+ tests passed.**
 
-**Total models: 33** (30 trained from scratch + 3 pretrained foundation models).
+**Total models: 32** (28 trained from scratch + 4 pretrained foundation models).
 
 > Pretrained models (marked *pretrained*) do not have dedicated unit tests for training because `fit()` is a no-op. Integration is validated through the benchmark pipeline.
 
@@ -68,12 +67,13 @@ Testing and contribution standards are documented in [CONTRIBUTING.md](CONTRIBUT
 
 ## Foundation Models (Zero-Shot, Pretrained)
 
-Three official pretrained foundation models are included as baselines. They follow **exactly the same API** as the task-specific models: `fit()` → `predict()`. The only difference is that `fit()` is a no-op — no gradient update ever happens. Weights are downloaded automatically from HuggingFace on the first `predict()` call; no API key is required.
+Four official pretrained foundation models are included as baselines. They follow **exactly the same API** as the task-specific models: `fit()` → `predict()`. The only difference is that `fit()` is a no-op — no gradient update ever happens. Weights are downloaded automatically from HuggingFace on the first `predict()` call; no API key is required.
 
 | Model | Registry key | Source | Size | Notes |
 |-------|-------------|--------|------|-------|
-| **Chronos-Bolt** | `chronos_bolt` | `amazon/chronos-bolt-small` | ~21 M params | Parallel decoding. Multi-channel via per-channel univariate inference. |
-| **Lag-Llama Pretrained** | `lag_llama_pretrained` | `time-series-foundation-models/Lag-Llama` | ~3 M params | Autoregressive decoding (~pred_len× slower). Intrinsically univariate. |
+| **Chronos-2** | `chronos2` | `amazon/chronos-2` | ~120 M params | Successor of Chronos-Bolt (Amazon, 2025). Encoder-only with group attention: by default the channels of each window are forecast **jointly** (multivariate); `multivariate=False` forecasts each channel independently. Parallel decoding; median of the quantile head used as point forecast. |
+| **Chronos-Bolt** | `chronos_bolt` | `amazon/chronos-bolt-small` | ~48 M params | Predecessor of Chronos-2 (Amazon, 2024). Parallel (direct multi-step) decoding. Multi-channel via per-channel univariate inference. Other sizes: `tiny` ~9 M, `mini` ~21 M, `base` ~205 M. |
+| **Lag-Llama** | `lag_llama` | `time-series-foundation-models/Lag-Llama` | ~2.5 M params | Autoregressive decoding (~pred_len× slower). Intrinsically univariate. |
 | **Toto 2.0** *(pretrained)* | `toto2` | `Datadog/Toto-2.0-22m` | ~22 M params | Natively multivariate (joint time/variate attention); quantile head (0.5 used). **Requires its own Python 3.12+ environment** — see [Toto 2.0 environment setup](#toto-20-environment-setup) below. |
 
 ### Toto 2.0 environment setup
@@ -168,7 +168,7 @@ Use the table below to match your data type and forecasting goal to the right mo
 | BasisFormer | Regular MTS | Forecasting where a learnable basis dictionary and bidirectional cross-attention optimally combine temporal patterns across channels. |
 | CARD | Regular MTS | Multivariate series where both per-channel and cross-channel temporal dependencies need dual-path modeling simultaneously. |
 | CATS | Regular MTS | Channel-independent patched forecasting with cross-attention between learnable dummy queries and input patches; query-adaptive masking for regularization. |
-| Chronos-2 | Universal MTS | Zero-shot style forecasting with Chronos-2-inspired patch tokens, quantile head, and group attention for sharing information across related series/variates. |
+| **Chronos-2** *(pretrained)* | Universal MTS | **Zero-shot foundation model** — the official Amazon Chronos-2 checkpoint (120 M). Joint multivariate forecasting across the channels of a window; supports covariates upstream. Offered only with its pretrained weights (`chronos2_pretrained` is an alias). |
 | **Chronos-Bolt** *(pretrained)* | Universal MTS | **Zero-shot baseline** — no training required. Official Amazon pretrained model; strong univariate point forecast out of the box with parallel decoding. |
 | **Toto 2.0** *(pretrained)* | Universal MTS | **Zero-shot foundation model** (DataDog). Natively multivariate with alternating time/variate attention and a quantile forecast head. Downloaded from HuggingFace. |
 | ContiFormer | Irregular MTS | Scientific or clinical data with non-uniform observation times where a continuous-time ODE backbone is justified. Its cost grows with the square of `seq_len` × ODE steps: keep sequences short. |
@@ -180,8 +180,7 @@ Use the table below to match your data type and forecasting goal to the right mo
 | FEDformer | Regular MTS | Long periodic sequences where frequency-domain sparse attention reduces memory while preserving spectral structure. |
 | Informer | Regular MTS | Long-input encoder-decoder forecasting (seq_len ≥ 720) under moderate memory budget via ProbSparse attention. |
 | iTransformer | Regular MTS | Large number of highly correlated variables; inverted tokenization makes cross-variate attention O(N²) instead of O(L²). |
-| Lag-Llama | Universal MTS | Probabilistic lag-conditioned forecasting with decoder-only causal modeling; strong when lag structure and uncertainty quantification matter. |
-| **Lag-Llama Pretrained** *(pretrained)* | Univariate | **Zero-shot baseline** — no training required. Official pretrained weights; autoregressive decoding, best for short-horizon univariate series. Slow at long horizons (pred_len sequential passes). |
+| **Lag-Llama** *(pretrained)* | Univariate | **Zero-shot baseline** — no training required. Official pretrained weights; autoregressive decoding, best for short-horizon univariate series. Slow at long horizons (pred_len sequential passes). |
 | MultiPatchFormer | Regular MTS | Multi-scale multivariate patterns with semi-autoregressive decoding; suits mid-scale datasets without time marks. |
 | Non-stationary Transformer | Regular MTS | Financial, economic, or sensor data with distribution drift where standard normalisation destroys non-stationary structure. |
 | PatchTST | Regular MTS | Versatile long-horizon multivariate baseline; channel-independent patch tokenization with optional RevIN and decomposition. |
@@ -208,7 +207,7 @@ Select a battery matching your problem type. Models are listed from recommended 
 | **Long-horizon regular MTS (general)** | PatchTST → iTransformer → FEDformer → CATS |
 | **Non-stationary / distribution-shift data** | Non-stationary Transformer → Autoformer → Scaleformer → Quatformer |
 | **Exogenous / known-future covariates** | Chronos-2 → TimeXer → TFT → Informer |
-| **Probabilistic forecasts with calibrated intervals** | Lag-Llama → Chronos-2 → TFT |
+| **Probabilistic forecasts with calibrated intervals** | Not exposed yet: the pretrained models (Chronos-2, Chronos-Bolt, Toto 2.0, Lag-Llama) have quantile/distribution heads, but their wrappers return the median point forecast |
 | **Interpretability required** | TFT → ETSformer → Autoformer |
 | **Irregularly sampled / missing data** | t-PatchGNN → ContiFormer → ContiFormer-fast |
 | **Spatio-temporal sensor networks** | AirFormer → Spacetimeformer → Triformer |
@@ -267,7 +266,7 @@ pred = out.prediction
   - `static` for TFT-style static covariates
   - `t` for continuous-time models (ContiFormer, ContiFormer-fast)
   - `x_time`, `x_mask`, `pred_time` for irregular-series models (t-PatchGNN)
-  - `return_quantiles` for probabilistic outputs (Lag-Llama, Chronos-2)
+  - `return_quantiles` for probabilistic outputs (interface support; the pretrained wrappers return the median point forecast)
   - `return_all_scales` for multi-scale outputs (Scaleformer)
 
 ### ForecastOutput Fields
@@ -285,7 +284,7 @@ pred = out.prediction
 - Seq2Seq models usually consume `x + x_mark + y_mark` and internally build decoder inputs when needed.
 - Encoder-only models usually require only `x` (some also use `x_mark`).
 - Irregular-time models require `x_time`, `x_mask`, and `pred_time`.
-- Probabilistic models can return both point forecast and quantiles via `return_quantiles=True`.
+- The API supports returning quantiles via `return_quantiles=True` for models whose forward returns them; no shipped model does so at the moment (the pretrained wrappers return the median point forecast).
 
 ## Model-Specific Notes and Peculiarities
 
