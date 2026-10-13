@@ -214,8 +214,11 @@ class LagLlama(PretrainedZeroShotModel):
                 lag_features.append(padded)
 
         lag_tensor = torch.stack(lag_features, dim=-1)          # (B, T, 90)
-        log_loc    = torch.log(loc.abs() + 1.0).expand(B, T, 1)
-        log_scale  = torch.log(scale + 1e-8).expand(B, T, 1)
+        # loc / scale are (B, 1): add the time axis first so expand(B, T, 1)
+        # broadcasts them over T.  Without it PyTorch would left-pad the shape
+        # to (1, B, 1) and raise unless B == T (and silently mis-broadcast then).
+        log_loc    = torch.log(loc.abs() + 1.0).unsqueeze(1).expand(B, T, 1)
+        log_scale  = torch.log(scale + 1e-8).unsqueeze(1).expand(B, T, 1)
 
         return torch.cat([lag_tensor, log_loc, log_scale], dim=-1)  # (B, T, 92)
 
