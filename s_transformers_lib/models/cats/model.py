@@ -14,7 +14,7 @@ from ...data.revin import RevIN
 
 class CATS(BaseTransformerModel):
     """
-    CATS: Context-Aware Time Series Forecasting.
+    CATS: Cross-Attention-only Time Series transformer.
 
     Eliminates self-attention entirely and uses only cross-attention
     between learnable dummy prediction queries and historical patches.
@@ -23,6 +23,11 @@ class CATS(BaseTransformerModel):
     """
 
     def __init__(self, config) -> None:
+        """Build the patch embedding, the cross-attention decoder and the projection.
+
+        Args:
+            config: A :class:`CATSConfig` or a dict of its fields.
+        """
         if isinstance(config, dict):
             config = CATSConfig(**config)
         super().__init__(config.to_dict())
@@ -86,6 +91,7 @@ class CATS(BaseTransformerModel):
     # ------------------------------------------------------------------ #
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         c = self.config_obj
         return [
             ("d_model", c.d_model),
@@ -99,6 +105,11 @@ class CATS(BaseTransformerModel):
         ]
 
     def _validate_config(self) -> None:
+        """Check that the required config keys are present.
+
+        Raises:
+            ValueError: If a required key is missing.
+        """
         required = ["seq_len", "pred_len", "enc_in", "c_out", "d_model", "n_heads"]
         for p in required:
             if p not in self.config:
@@ -175,6 +186,19 @@ class CATS(BaseTransformerModel):
         loss_fn: nn.Module,
         device: torch.device,
     ) -> float:
+        """Run one optimisation step on ``batch``.
+
+        Args:
+            batch: Dict with ``x`` ``(B, seq_len, C)`` and ``y`` ``(B, pred_len, C)``
+                (other keys are ignored), or a tuple whose first and last items are
+                ``x`` and ``y``.
+            optimizer: Optimizer to step.
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        Returns:
+            The loss value. Gradients are clipped to norm 1.
+        """
         self.train()
         self.to(device)
 
@@ -198,6 +222,16 @@ class CATS(BaseTransformerModel):
         loss_fn: nn.Module,
         device: torch.device,
     ) -> Tuple[float, Dict[str, Any]]:
+        """Evaluate the model on ``batch`` without gradients.
+
+        Args:
+            batch: Same layout as in :meth:`train_step`.
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        Returns:
+            ``(loss, {"mse": ..., "mae": ...})``.
+        """
         self.eval()
         self.to(device)
 

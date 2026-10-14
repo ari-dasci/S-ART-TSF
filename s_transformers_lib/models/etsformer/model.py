@@ -45,19 +45,28 @@ class _Transform:
     """Simple training-time noise augmentation (as in the original repo)."""
 
     def __init__(self, sigma: float):
+        """Store the noise level.
+
+        Args:
+            sigma: Standard deviation of the scale, shift and jitter noise.
+        """
         self.sigma = sigma
 
     @torch.no_grad()
     def transform(self, x: torch.Tensor) -> torch.Tensor:
+        """Apply scale, shift and jitter noise to ``x`` (training-time augmentation)."""
         return self._jitter(self._shift(self._scale(x)))
 
     def _jitter(self, x: torch.Tensor) -> torch.Tensor:
+        """Add Gaussian noise of standard deviation ``sigma`` to every value."""
         return x + torch.randn_like(x) * self.sigma
 
     def _scale(self, x: torch.Tensor) -> torch.Tensor:
+        """Multiply each channel by ``1 + N(0, sigma)``."""
         return x * (torch.randn(x.size(-1), device=x.device) * self.sigma + 1)
 
     def _shift(self, x: torch.Tensor) -> torch.Tensor:
+        """Add ``N(0, sigma)`` to each channel."""
         return x + torch.randn(x.size(-1), device=x.device) * self.sigma
 
 
@@ -80,6 +89,7 @@ class ETSformer(BaseTransformerModel):
     """
 
     def __init__(self, config: Dict[str, Any] | ETSformerConfig):
+        """Build the module; see the class docstring for the arguments."""
         if isinstance(config, dict):
             config = ETSformerConfig(**config)
 
@@ -140,6 +150,7 @@ class ETSformer(BaseTransformerModel):
     # ==================================================================
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         c = self.config_obj
         return [
             ("d_model", c.d_model),
@@ -152,6 +163,11 @@ class ETSformer(BaseTransformerModel):
         ]
 
     def _validate_config(self) -> None:
+        """Check that the required config keys are present.
+
+        Raises:
+            ValueError: If a required key is missing.
+        """
         required = [
             "seq_len", "pred_len", "enc_in", "c_out",
             "d_model", "n_heads", "e_layers", "d_layers", "K",

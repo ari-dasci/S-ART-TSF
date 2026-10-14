@@ -15,6 +15,13 @@ class ETSEmbedding(nn.Module):
     """1-D convolution embedding for raw time-series input."""
 
     def __init__(self, c_in: int, d_model: int, dropout: float = 0.1):
+        """Create the causal convolution that embeds the input.
+
+        Args:
+            c_in: Number of input channels.
+            d_model: Model width.
+            dropout: Dropout probability.
+        """
         super().__init__()
         self.conv = nn.Conv1d(
             in_channels=c_in,
@@ -48,6 +55,14 @@ class Feedforward(nn.Module):
         dropout: float = 0.1,
         activation: str = "sigmoid",
     ):
+        """Create the two bias-free linear layers.
+
+        Args:
+            d_model: Model width.
+            dim_feedforward: Hidden width.
+            dropout: Dropout probability.
+            activation: Name of a ``torch.nn.functional`` activation (default ``"sigmoid"``).
+        """
         super().__init__()
         self.linear1 = nn.Linear(d_model, dim_feedforward, bias=False)
         self.dropout1 = nn.Dropout(dropout)
@@ -56,5 +71,13 @@ class Feedforward(nn.Module):
         self.activation = getattr(F, activation)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Apply ``linear2(dropout(activation(linear1(x))))`` and dropout.
+
+        Args:
+            x: Input ``(..., d_model)``.
+
+        Returns:
+            Tensor ``(..., d_model)``.
+        """
         x = self.linear2(self.dropout1(self.activation(self.linear1(x))))
         return self.dropout2(x)

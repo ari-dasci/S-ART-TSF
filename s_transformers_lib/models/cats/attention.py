@@ -21,6 +21,16 @@ class MultiheadCrossAttention(nn.Module):
         proj_dropout: float = 0.0,
         qkv_bias: bool = True,
     ) -> None:
+        """Create the Q, K, V and output projections.
+
+        Args:
+            d_model: Model width (must be divisible by ``n_heads``).
+            n_heads: Number of heads.
+            res_attention: Also return the raw scores, to be added to the next layer's.
+            attn_dropout: Dropout on the attention weights.
+            proj_dropout: Dropout after the output projection.
+            qkv_bias: Use biases in the Q, K, V projections.
+        """
         super().__init__()
         assert d_model % n_heads == 0, (
             f"d_model ({d_model}) must be divisible by n_heads ({n_heads})"

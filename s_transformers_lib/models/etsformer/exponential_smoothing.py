@@ -68,6 +68,7 @@ class ExponentialSmoothing(nn.Module):
         dropout: float = 0.1,
         aux: bool = False,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self._smoothing_weight = nn.Parameter(torch.randn(nhead, 1))
         self.v0 = nn.Parameter(torch.randn(1, 1, nhead, dim))

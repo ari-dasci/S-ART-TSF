@@ -43,6 +43,11 @@ class ChronoBoltPretrained(PretrainedZeroShotModel):
     """
 
     def __init__(self, config: Dict[str, Any] | ChronoBoltConfig) -> None:
+        """Store the configuration; the pipeline and its weights load on the first ``predict()``.
+
+        Args:
+            config: A :class:`ChronoBoltConfig` or a dict of its fields (unknown keys are dropped).
+        """
         if isinstance(config, dict):
             valid = {f.name for f in dataclasses.fields(ChronoBoltConfig)}
             config = ChronoBoltConfig(**{k: v for k, v in config.items() if k in valid})
@@ -65,6 +70,7 @@ class ChronoBoltPretrained(PretrainedZeroShotModel):
     # ------------------------------------------------------------------
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         return [
             ("model_id", self._model_id),
             ("pred_len", self.pred_len),

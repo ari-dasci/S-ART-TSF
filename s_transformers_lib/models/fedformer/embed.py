@@ -26,7 +26,17 @@ class PositionalEmbedding(nn.Module):
         self.pe = nn.Parameter(torch.randn(1, max_len, d_model))
     
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Add positional embeddings to input."""
+        """Add the learned positional embeddings to ``x``.
+
+        If ``x`` is longer than the table, the table is extended with new random
+        entries.
+
+        Args:
+            x: Input ``(B, L, d_model)``.
+
+        Returns:
+            Tensor ``(B, L, d_model)``.
+        """
         seq_len = x.shape[1]
         if seq_len > self.pe.shape[1]:
             # Extend positional embedding if needed
@@ -50,7 +60,14 @@ class TokenEmbedding(nn.Module):
         self.tokenConv = nn.Conv1d(c_in, d_model, kernel_size=3, padding=1, padding_mode='circular')
     
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Project input channels to d_model dimensions."""
+        """Project the input channels to ``d_model`` with a 1D convolution over time.
+
+        Args:
+            x: Input ``(B, L, channels)``.
+
+        Returns:
+            Tensor ``(B, L, d_model)``.
+        """
         # x: (batch, seq_len, channels)
         x = x.permute(0, 2, 1)  # (batch, channels, seq_len)
         x = self.tokenConv(x)   # (batch, d_model, seq_len)

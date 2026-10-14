@@ -86,6 +86,7 @@ class StackCuboidCrossAttentionBlock(nn.Module):
         norm_layer: str = "layer_norm",
         use_inter_ffn: bool = True,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.depth = depth
         self.num_attn = num_attn
@@ -223,6 +224,7 @@ class CuboidTransformerDecoder(nn.Module):
         padding_type: str = "ignore",
         use_first_self_attn: bool = False,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         assert len(depth) == len(mem_shapes)
         self.target_temporal_length = target_temporal_length
@@ -384,6 +386,7 @@ class StackWindowCrossAttentionBlock(nn.Module):
         norm_layer: str = "layer_norm",
         use_inter_ffn: bool = True,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.depth = depth
         self.num_attn = num_attn
@@ -511,6 +514,7 @@ class WindowTransformerDecoder(nn.Module):
         use_inter_ffn: bool = True,
         use_first_self_attn: bool = False,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         assert len(depth) == len(mem_shapes)
         self.target_len = target_len

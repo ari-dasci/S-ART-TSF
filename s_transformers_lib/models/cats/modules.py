@@ -9,6 +9,14 @@ class GEGLU(nn.Module):
     """Gated Linear Unit with GELU activation."""
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Split the last dimension in two halves and gate the first with GELU of the second.
+
+        Args:
+            x: Input ``(..., 2 * d)``.
+
+        Returns:
+            Output ``(..., d)``.
+        """
         x, gate = x.chunk(2, dim=-1)
         return x * F.gelu(gate)
 
@@ -21,12 +29,27 @@ class QueryAdaptiveMasking(nn.Module):
     """
 
     def __init__(self, dim: int = 1, start_prob: float = 0.1, end_prob: float = 0.5) -> None:
+        """Store the masking schedule.
+
+        Args:
+            dim: Axis of the queries.
+            start_prob: Drop probability of the first query.
+            end_prob: Drop probability of the last query (linear in between).
+        """
         super().__init__()
         self.dim = dim
         self.start_prob = start_prob
         self.end_prob = end_prob
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Drop whole queries with a probability that grows along ``dim`` (training only).
+
+        Args:
+            x: Input with the queries along ``dim``.
+
+        Returns:
+            ``x`` with dropped queries zeroed (no rescaling); unchanged in eval mode.
+        """
         if not self.training:
             return x
         size = x.shape[self.dim]
@@ -55,6 +78,21 @@ class DummyEmbedding(nn.Module):
         independence: bool,
         **kwargs,
     ) -> None:
+        """Create the patch projection, the learnable forecast queries and the positional encoding.
+
+        Args:
+            c_in: Number of channels.
+            seq_patch_num: Number of input patches.
+            patch_len: Patch length.
+            pred_patch_num: Number of forecast patches.
+            d_model: Model width.
+            n_heads: Unused here (kept for a uniform signature).
+            n_layers: Unused here.
+            d_ff: Unused here.
+            dropout: Dropout on the patch embeddings.
+            independence: Share the queries across channels (``True``) or learn one set per channel.
+            **kwargs: Ignored.
+        """
         super().__init__()
 
         # Patch → d_model
@@ -102,10 +140,24 @@ class Projection(nn.Module):
     """Project d_model back to patch_len, then flatten to pred_len."""
 
     def __init__(self, d_model: int, patch_len: int) -> None:
+        """Create the projection back to patch values.
+
+        Args:
+            d_model: Model width.
+            patch_len: Patch length.
+        """
         super().__init__()
         self.linear = nn.Linear(d_model, patch_len)
         self.flatten = nn.Flatten(start_dim=-2)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Project every query to a patch and concatenate the patches.
+
+        Args:
+            x: Queries ``(..., pred_patch_num, d_model)``.
+
+        Returns:
+            Tensor ``(..., pred_patch_num * patch_len)``.
+        """
         x = self.linear(x)
         return self.flatten(x)

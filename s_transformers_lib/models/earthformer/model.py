@@ -78,6 +78,7 @@ class Earthformer(BaseTransformerModel):
     """
 
     def __init__(self, config: Dict[str, Any]):
+        """Build the 1D or 3D encoder-decoder from the config; see the class docstring for the arguments."""
         if isinstance(config, dict):
             config_obj = EarthformerConfig(**config)
         else:

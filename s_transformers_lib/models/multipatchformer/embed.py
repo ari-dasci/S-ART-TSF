@@ -44,6 +44,7 @@ class MultiScalePatchEmbedding(nn.Module):
         patch_sizes: Sequence[int],
         patch_strides: Sequence[int],
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         n_scales = len(patch_sizes)
         assert len(patch_strides) == n_scales

@@ -34,7 +34,14 @@ class PositionalEmbedding(nn.Module):
         self.register_buffer('pe', pe)
 
     def forward(self, x):
-        """Return positional encodings for ``x``."""
+        """Return the positional encodings for the length of ``x``.
+
+        Args:
+            x: Input ``(B, L, ...)`` (only its length is used).
+
+        Returns:
+            Tensor ``(1, L, d_model)``.
+        """
         return self.pe[:, :x.size(1)]
 
 
@@ -62,7 +69,14 @@ class TokenEmbedding(nn.Module):
                 nn.init.kaiming_normal_(m.weight, mode='fan_in', nonlinearity='leaky_relu')
 
     def forward(self, x):
-        """Project input channels to ``d_model`` dimensions."""
+        """Project the input channels to ``d_model`` with a 1D convolution over time.
+
+        Args:
+            x: Input ``(B, L, c_in)``.
+
+        Returns:
+            Tensor ``(B, L, d_model)``.
+        """
         x = self.tokenConv(x.permute(0, 2, 1)).transpose(1, 2)
         return x
 
@@ -91,7 +105,14 @@ class FixedEmbedding(nn.Module):
         self.emb.weight = nn.Parameter(w, requires_grad=False)
 
     def forward(self, x):
-        """Look up fixed embeddings for integer indices ``x``."""
+        """Look up the fixed embeddings of integer indices (no gradient).
+
+        Args:
+            x: Integer indices ``(...)``.
+
+        Returns:
+            Tensor ``(..., d_model)``.
+        """
         return self.emb(x).detach()
 
 
@@ -122,7 +143,14 @@ class TemporalEmbedding(nn.Module):
         self.month_embed = Embed(month_size, d_model)
 
     def forward(self, x):
-        """Sum hour, weekday, day, and month embeddings."""
+        """Sum the hour, weekday, day and month embeddings (and minute, if present).
+
+        Args:
+            x: Calendar marks ``(B, L, >=4)`` ordered month, day, weekday, hour[, minute].
+
+        Returns:
+            Tensor ``(B, L, d_model)``.
+        """
         x = x.long()
 
         minute_x = self.minute_embed(x[:, :, 4]) if hasattr(self, 'minute_embed') else 0.
@@ -150,7 +178,14 @@ class TimeFeatureEmbedding(nn.Module):
         self.embed = nn.Linear(d_inp, d_model, bias=False)
 
     def forward(self, x):
-        """Project time features to ``d_model`` dimensions."""
+        """Project the time features to ``d_model``.
+
+        Args:
+            x: Time features ``(B, L, n_time_features)``.
+
+        Returns:
+            Tensor ``(B, L, d_model)``.
+        """
         return self.embed(x)
 
 

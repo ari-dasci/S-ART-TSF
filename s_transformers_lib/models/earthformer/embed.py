@@ -183,6 +183,7 @@ class PosEmbed(nn.Module):
         maxW: int,
         typ: str = "t+h+w",
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         assert typ in ("t+h+w", "t+hw")
         self.typ = typ
@@ -230,6 +231,7 @@ class PosEmbed(nn.Module):
         )
 
     def __repr__(self) -> str:
+        """Return the class name and its main settings."""
         return (
             f"{self.__class__.__name__}(embed_dim={self.embed_dim}, "
             f"maxT={self.maxT}, maxH={self.maxH}, maxW={self.maxW}, "
@@ -259,6 +261,7 @@ class PatchMerging3D(nn.Module):
         norm_layer: str = "layer_norm",
         padding_type: str = "nearest",
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.dim = dim
         if out_dim is None:
@@ -324,6 +327,7 @@ class PatchMerging3D(nn.Module):
         return x
 
     def __repr__(self) -> str:
+        """Return the class name and its main settings."""
         return (
             f"{self.__class__.__name__}(dim={self.dim}, "
             f"out_dim={self.out_dim}, downsample={self.downsample})"
@@ -349,6 +353,7 @@ class Upsample3DLayer(nn.Module):
         temporal_upsample: bool = False,
         kernel_size: int = 3,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.target_size = target_size
         self.out_dim = out_dim
@@ -395,6 +400,7 @@ class Upsample3DLayer(nn.Module):
         )
 
     def __repr__(self) -> str:
+        """Return the class name and its main settings."""
         return (
             f"{self.__class__.__name__}(target_size={self.target_size}, "
             f"out_dim={self.out_dim}, temporal_upsample={self.temporal_upsample})"
@@ -425,6 +431,7 @@ class InitialEncoder(nn.Module):
         activation: str = "leaky",
         padding_type: str = "nearest",
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.num_conv_layers = num_conv_layers
 
@@ -494,6 +501,7 @@ class FinalDecoder(nn.Module):
         num_conv_layers: int = 2,
         activation: str = "leaky",
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.target_thw = target_thw
         self.dim = dim
@@ -545,6 +553,7 @@ class PosEmbed1D(nn.Module):
     """
 
     def __init__(self, embed_dim: int, maxT: int):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.embed_dim = embed_dim
         self.maxT = maxT
@@ -564,6 +573,7 @@ class PosEmbed1D(nn.Module):
         return x + self.T_embed(t_idx).unsqueeze(0)
 
     def __repr__(self) -> str:
+        """Return the class name and its main settings."""
         return (
             f"{self.__class__.__name__}(embed_dim={self.embed_dim}, "
             f"maxT={self.maxT})"
@@ -592,6 +602,7 @@ class PatchMerging1D(nn.Module):
         norm_layer: str = "layer_norm",
         padding_type: str = "nearest",
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.dim = dim
         self.downsample = downsample
@@ -640,6 +651,7 @@ class PatchMerging1D(nn.Module):
         return x
 
     def __repr__(self) -> str:
+        """Return the class name and its main settings."""
         return (
             f"{self.__class__.__name__}(dim={self.dim}, "
             f"out_dim={self.out_dim}, downsample={self.downsample})"
@@ -663,6 +675,7 @@ class Upsample1DLayer(nn.Module):
         target_len: int,
         kernel_size: int = 3,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.target_len = target_len
         self.out_dim = out_dim
@@ -687,6 +700,7 @@ class Upsample1DLayer(nn.Module):
         return x.permute(0, 2, 1)
 
     def __repr__(self) -> str:
+        """Return the class name and its main settings."""
         return (
             f"{self.__class__.__name__}(target_len={self.target_len}, "
             f"out_dim={self.out_dim})"
@@ -717,6 +731,7 @@ class InitialEncoder1D(nn.Module):
         activation: str = "leaky",
         padding_type: str = "nearest",
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.num_conv_layers = num_conv_layers
 
@@ -774,6 +789,7 @@ class FinalDecoder1D(nn.Module):
         num_conv_layers: int = 2,
         activation: str = "leaky",
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.target_len = target_len
         self.dim = dim

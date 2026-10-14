@@ -92,6 +92,7 @@ class EarthformerConfig(ForecastBaseConfig):
         num_conv_layers: int = 2,
         **kwargs,
     ):
+        """Build the module; see the class docstring for the arguments."""
         # Filter out any BaseConfig-incompatible keys from kwargs
         super().__init__()
 

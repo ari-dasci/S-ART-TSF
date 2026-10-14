@@ -25,6 +25,7 @@ class InvertedEmbedding(nn.Module):
     """
 
     def __init__(self, seq_len: int, d_model: int, dropout: float = 0.1):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.projection = nn.Linear(seq_len, d_model)
         self.dropout = nn.Dropout(p=dropout)

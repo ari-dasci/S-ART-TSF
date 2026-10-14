@@ -1,5 +1,5 @@
 """
-CATS: Context-Aware Time Series Forecasting via Cross-Attention Only.
+CATS: Cross-Attention-only Time Series transformer (Kim et al., NeurIPS 2024).
 
 NeurIPS 2024 — Dong et al.
 Paper: https://arxiv.org/abs/2405.16877

@@ -44,12 +44,18 @@ class _AttrDict(dict):
     """
 
     def __getattr__(self, key: str):
+        """Return ``self[key]``.
+
+        Raises:
+            AttributeError: If the key is missing.
+        """
         try:
             return self[key]
         except KeyError:
             raise AttributeError(key)
 
     def __setattr__(self, key: str, value):
+        """Set ``self[key] = value``."""
         self[key] = value
 
 

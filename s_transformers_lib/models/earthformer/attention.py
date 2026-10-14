@@ -215,6 +215,7 @@ class CuboidSelfAttentionLayer(nn.Module):
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.dim = dim
         self.num_heads = num_heads
@@ -293,6 +294,7 @@ class CuboidCrossAttentionLayer(nn.Module):
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.dim = dim
         self.num_heads = num_heads
@@ -467,6 +469,7 @@ class WindowSelfAttentionLayer(nn.Module):
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.dim = dim
         self.num_heads = num_heads
@@ -544,6 +547,7 @@ class WindowCrossAttentionLayer(nn.Module):
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.dim = dim
         self.num_heads = num_heads

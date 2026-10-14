@@ -36,6 +36,7 @@ class MultiHeadAttention(nn.Module):
     """
 
     def __init__(self, d_model: int, n_heads: int, dropout: float = 0.0):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         assert d_model % n_heads == 0, "d_model must be divisible by n_heads"
         self.d_model = d_model
@@ -90,12 +91,26 @@ class FeedForward(nn.Module):
     """Position-wise feed-forward: ``Linear → GELU → Linear``."""
 
     def __init__(self, d_model: int, d_ff: int):
+        """Create the two linear layers.
+
+        Args:
+            d_model: Model width.
+            d_ff: Hidden width.
+        """
         super().__init__()
         self.linear1 = nn.Linear(d_model, d_ff)
         self.linear2 = nn.Linear(d_ff, d_model)
         self.activation = nn.GELU()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Apply ``linear2(gelu(linear1(x)))``.
+
+        Args:
+            x: Input ``(..., d_model)``.
+
+        Returns:
+            Tensor ``(..., d_model)``.
+        """
         return self.linear2(self.activation(self.linear1(x)))
 
 
@@ -131,6 +146,7 @@ class EncoderLayer(nn.Module):
         channel_wise: bool = False,
         use_causal: bool = True,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.channel_wise = channel_wise
         self.use_causal = use_causal
