@@ -74,6 +74,15 @@ contiformer:
   requires_time_marks: false
   supports_regular_mts: true
   supports_univariate: true
+contiformer_fast:
+  family: encoder_only
+  is_pretrained_zeroshot: false
+  requires_exogenous: false
+  requires_irregular_times: false
+  requires_spatial_structure: false
+  requires_time_marks: false
+  supports_regular_mts: true
+  supports_univariate: true
 crossformer:
   family: encoder_only
   is_pretrained_zeroshot: false

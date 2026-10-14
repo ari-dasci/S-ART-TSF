@@ -243,6 +243,39 @@ class TestTimeVariableODE:
             assert y.shape == (2, 4, 8)  # K = nlinspace + 1 = 2
             assert not torch.isnan(y).any()
 
+    def test_gradient_checkpointing_matches_plain_backward(self):
+        """Checkpointed solver steps must give the same output and gradients."""
+        results = []
+        for ckpt in (False, True):
+            torch.manual_seed(0)
+            # zero_init=False so every ODE layer receives a non-zero gradient
+            func = build_fc_odefunc(
+                8, out_dim=8, actfn="softplus",
+                layer_type="concat", zero_init=False,
+            )
+            ode = TimeVariableODE(
+                func, atol=0.1, rtol=0.1, method="rk4",
+                gradient_checkpointing=ckpt,
+            ).train()
+            x0 = torch.randn(4, 8, requires_grad=True)
+            y = ode.integrate(torch.zeros(4), torch.ones(4), x0, nlinspace=1)
+            y.pow(2).sum().backward()
+            grads = [p.grad.clone() for p in ode.parameters()] + [x0.grad.clone()]
+            results.append((y.detach(), grads))
+        (y_plain, g_plain), (y_ckpt, g_ckpt) = results
+        assert torch.allclose(y_plain, y_ckpt, atol=1e-6)
+        for a, b in zip(g_plain, g_ckpt):
+            assert torch.allclose(a, b, atol=1e-6)
+
+    def test_gradient_checkpointing_config_flag(self):
+        """The config flag reaches every ODE solver of the model."""
+        model = ContiFormer(dict(
+            seq_len=8, pred_len=4, enc_in=2, d_model=16, n_layers=1, n_head=2,
+            use_gradient_checkpointing=True,
+        ))
+        odes = [m for m in model.modules() if isinstance(m, TimeVariableODE)]
+        assert odes and all(o.gradient_checkpointing for o in odes)
+
 
 # ---------------------------------------------------------------------------
 # Attention components
