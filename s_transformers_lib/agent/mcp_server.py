@@ -70,7 +70,9 @@ server's data directory. Models that need training are refused: training goes th
 
 _F = TypeVar("_F", bound=Callable[..., Any])
 
-mcp = MCPServer("s-transformers-lib", instructions=INSTRUCTIONS, version=__version__)
+# WARNING keeps importing this module quiet (MCPServer configures logging on
+# construction); main() turns this package's own logger up to INFO.
+mcp = MCPServer("s-transformers-lib", instructions=INSTRUCTIONS, version=__version__, log_level="WARNING")
 
 
 def _guarded(fn: _F) -> _F:
@@ -245,6 +247,7 @@ def forecast_csv_workflow(path: str, horizon: str = "14", columns: str = "") -> 
 def main() -> None:
     """Entry point of ``s-transformers-mcp``: serve over stdio."""
     logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(levelname)s %(name)s: %(message)s")
+    logger.setLevel(logging.INFO)
     mcp.run()
 
 
