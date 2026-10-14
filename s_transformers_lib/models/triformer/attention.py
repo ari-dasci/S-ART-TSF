@@ -188,8 +188,10 @@ class TemporalAttention(nn.Module):
             query:  (B, 1, N, C) — temporal embedding for the current patch
             key:    (B, num_step, N, C) — [embedding ‖ patch data]
             value:  (B, num_step, N, C) — same as key
-            weights_distinct / biases_distinct: K, V projections (2 each)
-            weights_shared / biases_shared: output projections (2 each)
+            weights_distinct: K, V projection weights (2 tensors)
+            biases_distinct: K, V projection biases (2 tensors)
+            weights_shared: output projection weights (2 tensors)
+            biases_shared: output projection biases (2 tensors)
 
         Returns:
             (B, 1, N, C)

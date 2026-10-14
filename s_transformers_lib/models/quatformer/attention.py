@@ -60,8 +60,10 @@ class QuaternionAttention(nn.Module):
             queries: (B, L, H, E)
             keys:    (B, S, H, E)
             values:  (B, S, H, D)
-            query_omegas / query_thetas: (B, L, H, M)
-            key_omegas / key_thetas:     (B, S, H, M)
+            query_omegas: (B, L, H, M)
+            query_thetas: (B, L, H, M)
+            key_omegas:   (B, S, H, M)
+            key_thetas:   (B, S, H, M)
         """
         B, L, H, E = queries.shape
         _, S, _, _ = keys.shape

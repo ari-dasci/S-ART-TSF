@@ -38,7 +38,9 @@ class InterpretableMultiHeadAttention(nn.Module):
         Self-attention with causal masking over the full sequence.
 
         Args:
-            q, k, v: (B, T, d_model)
+            q: Queries (B, T, d_model)
+            k: Keys (B, T, d_model)
+            v: Values (B, T, d_model)
         Returns:
             (B, T, d_model)
         """

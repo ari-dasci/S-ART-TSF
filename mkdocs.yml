@@ -42,7 +42,10 @@ plugins:
       handlers:
         python:
           options:
-            docstring_style: numpy
+            docstring_style: google   # the codebase convention (Args:/Returns:/Raises:)
+            docstring_options:
+              # Types live in the signatures, not in the docstrings.
+              warn_missing_types: false
             show_source: true
             show_root_heading: true
             members_order: source
@@ -69,6 +72,7 @@ nav:
   - Tutorials:
       - First forecast: tutorials/first-forecast.md
       - Train & evaluate: tutorials/train-and-evaluate.md
+      - Forecast with an AI agent: tutorials/agentic-forecast.md
   - How-to guides:
       - Add a new model: how-to/add-a-model.md
       - Normalization (RevIN & scalers): how-to/normalization.md
@@ -77,6 +81,7 @@ nav:
   - Explanation:
       - Unified contract: explanation/unified-contract.md
       - Model families: explanation/model-families.md
+      - The agentic layer: explanation/agentic-layer.md
       - Model notes: model_notes.md
       - Glossary: glossary.md
   - Models: models/          # auto-generated (gen_model_pages.py + literate-nav)

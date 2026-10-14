@@ -102,8 +102,8 @@ class CARDBlock(nn.Module):
 
         Args:
             x: Input tensor of shape ``[B, C, T, d_model]`` where
-               ``C`` is the number of channels and ``T`` is the number
-               of tokens.
+                ``C`` is the number of channels and ``T`` is the number
+                of tokens.
 
         Returns:
             Output tensor of the same shape.

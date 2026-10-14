@@ -183,7 +183,7 @@ def resolve_model_name(model_name: str) -> str:
     )
 
 
-def get_model_class(model_name: str):
+def get_model_class(model_name: str) -> type:
     """Return the model class for a model name or alias.
 
     Args:
@@ -199,7 +199,7 @@ def get_model_class(model_name: str):
     return _load_symbol(key, MODEL_REGISTRY[key])
 
 
-def get_config_class(model_name: str):
+def get_config_class(model_name: str) -> type:
     """Return the config class for a model name or alias.
 
     Args:
@@ -215,7 +215,7 @@ def get_config_class(model_name: str):
     return _load_symbol(key, CONFIG_REGISTRY[key])
 
 
-def create_model(model_name: str, config: Any, **kwargs: Any):
+def create_model(model_name: str, config: Any, **kwargs: Any) -> Any:
     """Create a model from its registry name and a config.
 
     Args:

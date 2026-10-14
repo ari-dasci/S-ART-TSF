@@ -212,7 +212,9 @@ class Spacetimeformer(BaseTransformerModel):
             x_mark_enc: (B, seq_len, d_x)            – encoder time features.
             x_dec:      (B, label_len+pred_len, dec_in) – decoder value input.
             x_mark_dec: (B, label_len+pred_len, d_x)   – decoder time features.
-            enc_y / dec_y: Optional overrides (unused in standard pipeline).
+            enc_y: Optional override (unused in the standard pipeline).
+            dec_y: Optional override (unused in the standard pipeline).
+            **kwargs: Ignored.
         Returns:
             forecast: (B, pred_len, c_out)
         """

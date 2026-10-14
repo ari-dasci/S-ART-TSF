@@ -261,8 +261,6 @@ class CuboidTransformerEncoder(nn.Module):
         downsample: Spatial downsampling factor.
         downsample_type: ``'patch_merge'``.
         block_cuboid_size: Cuboid sizes.
-        block_strategy: Strategies.
-        block_shift_size: Shift sizes.
         num_heads: Attention heads.
         attn_drop: Attention dropout.
         proj_drop: Projection dropout.

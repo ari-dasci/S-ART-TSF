@@ -69,12 +69,11 @@ def cuboid_reorder(
         cuboid_size: ``(n_t, n_h, n_w)`` cuboid dimensions.
 
     Returns:
-        Tuple of:
-        - Reordered tensor ``(B, N, V, C)`` where
-          ``N = Nt * Nh * Nw`` is the number of cuboids and
-          ``V = n_t * n_h * n_w`` is the cuboid volume.
-        - ``(T_p, H_p, W_p, Nt, Nh, Nw)`` padding / grid info for
-          reverse.
+        Tuple of the reordered tensor ``(B, N, V, C)``, where
+        ``N = Nt * Nh * Nw`` is the number of cuboids and
+        ``V = n_t * n_h * n_w`` is the cuboid volume, and the
+        padding / grid info ``(T_p, H_p, W_p, Nt, Nh, Nw)`` used to
+        reverse the partition.
     """
     B, T, H, W, C = x.shape
     n_t, n_h, n_w = cuboid_size
@@ -152,10 +151,9 @@ def window_reorder(
         window_size: Number of time steps per window.
 
     Returns:
-        Tuple of:
-        - Reordered tensor ``(B, N_w, W, C)`` where ``N_w`` is the
-          number of windows and ``W = window_size``.
-        - ``(T_p, N_w)`` padding / grid info for reverse.
+        Tuple of the reordered tensor ``(B, N_w, W, C)``, where ``N_w``
+        is the number of windows and ``W = window_size``, and the
+        padding / grid info ``(T_p, N_w)`` used to reverse the partition.
     """
     B, T, C = x.shape
 
