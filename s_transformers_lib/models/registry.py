@@ -107,47 +107,129 @@ MODEL_ALIASES: dict[str, str] = {
 
 
 def _module_name(model_key: str) -> str:
+    """Return the import path of the package that implements ``model_key``."""
     return f"s_transformers_lib.models.{model_key}"
 
 
 def _load_symbol(model_key: str, symbol_name: str) -> Any:
+    """Import the model package of ``model_key`` and return ``symbol_name`` from it."""
     module = import_module(_module_name(model_key))
     return getattr(module, symbol_name)
 
 
 def _normalize_model_name(name: str) -> str:
+    """Lower-case ``name`` and turn dashes and spaces into underscores."""
     return name.strip().lower().replace("-", "_").replace(" ", "_")
 
 
 def _resolve_model_key(model_name: str) -> str:
+    """Map a name or alias to its canonical key; unknown names come back normalized."""
     normalized = _normalize_model_name(model_name)
     if normalized in MODEL_REGISTRY:
         return normalized
     return MODEL_ALIASES.get(normalized, normalized)
 
 
-def get_model_class(model_name: str):
-    """Return model class by canonical model key."""
+def suggest_model_names(model_name: str, n: int = 3) -> list[str]:
+    """Return up to ``n`` canonical model keys spelled similarly to ``model_name``.
+
+    Used to build "did you mean ...?" messages for people and agents. Aliases
+    are matched too, but the suggestions are always canonical keys.
+
+    Args:
+        model_name: The name that could not be resolved.
+        n: Maximum number of suggestions.
+
+    Returns:
+        Canonical keys, closest first; empty if nothing is similar.
+    """
+    from difflib import get_close_matches  # noqa: PLC0415
+
+    normalized = _normalize_model_name(model_name)
+    candidates = list(MODEL_REGISTRY) + list(MODEL_ALIASES)
+    suggestions: list[str] = []
+    for match in get_close_matches(normalized, candidates, n=3 * n, cutoff=0.6):
+        key = MODEL_ALIASES.get(match, match)
+        if key not in suggestions:
+            suggestions.append(key)
+    return suggestions[:n]
+
+
+def resolve_model_name(model_name: str) -> str:
+    """Return the canonical registry key for a model name or alias.
+
+    Matching ignores case, surrounding spaces, dashes and spaces
+    (``"Chronos-Bolt"`` -> ``"chronos_bolt"``) and accepts the aliases in
+    ``MODEL_ALIASES`` (``"lag_llama_pretrained"`` -> ``"lag_llama"``).
+    Calling it imports neither torch nor any model.
+
+    Args:
+        model_name: A canonical key, an alias, or a spelling variant of either.
+
+    Returns:
+        The canonical key, as listed by :func:`list_models`.
+
+    Raises:
+        KeyError: If the name is unknown. The message suggests close names.
+    """
     key = _resolve_model_key(model_name)
-    if key not in MODEL_REGISTRY:
-        raise KeyError(f"Unknown model '{model_name}'. Available: {list_models()}")
+    if key in MODEL_REGISTRY:
+        return key
+    suggestions = suggest_model_names(model_name)
+    hint = f" Did you mean: {', '.join(suggestions)}?" if suggestions else ""
+    raise KeyError(
+        f"Unknown model {model_name!r}.{hint} "
+        f"Available ({len(MODEL_REGISTRY)}): {', '.join(list_models())}."
+    )
+
+
+def get_model_class(model_name: str):
+    """Return the model class for a model name or alias.
+
+    Args:
+        model_name: Canonical key or alias (see :func:`resolve_model_name`).
+
+    Returns:
+        The model class (imports the model package on first use).
+
+    Raises:
+        KeyError: If the name is unknown.
+    """
+    key = resolve_model_name(model_name)
     return _load_symbol(key, MODEL_REGISTRY[key])
 
 
 def get_config_class(model_name: str):
-    """Return config class by canonical model key."""
-    key = _resolve_model_key(model_name)
-    if key not in CONFIG_REGISTRY:
-        raise KeyError(f"Unknown model '{model_name}'. Available: {list_models()}")
+    """Return the config class for a model name or alias.
+
+    Args:
+        model_name: Canonical key or alias (see :func:`resolve_model_name`).
+
+    Returns:
+        The config class (imports the model package on first use).
+
+    Raises:
+        KeyError: If the name is unknown.
+    """
+    key = resolve_model_name(model_name)
     return _load_symbol(key, CONFIG_REGISTRY[key])
 
 
 def create_model(model_name: str, config: Any, **kwargs: Any):
-    """Factory helper to create a model from registry name and config."""
+    """Create a model from its registry name and a config.
+
+    Args:
+        model_name: Canonical key or alias (see :func:`resolve_model_name`).
+        config: A config object of the model's config class, or a dict of its fields.
+        **kwargs: Forwarded to the model constructor.
+
+    Returns:
+        The model instance.
+    """
     model_cls = get_model_class(model_name)
     return model_cls(config, **kwargs)
 
 
 def list_models() -> list[str]:
-    """List available canonical model keys."""
+    """Return the canonical keys of all registered models, sorted."""
     return sorted(MODEL_REGISTRY.keys())

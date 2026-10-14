@@ -14,6 +14,8 @@ from .registry import (
     get_config_class,
     create_model,
     list_models,
+    resolve_model_name,
+    suggest_model_names,
 )
 
 if TYPE_CHECKING:
@@ -88,6 +90,7 @@ __all__ = [
     # Registry helpers
     "MODEL_REGISTRY", "CONFIG_REGISTRY",
     "get_model_class", "get_config_class", "create_model", "list_models",
+    "resolve_model_name", "suggest_model_names",
 ]
 
 
@@ -144,4 +147,5 @@ def __getattr__(name: str):
 
 
 def __dir__() -> list[str]:
+    """List the public names, including the lazily loaded classes and compat aliases."""
     return sorted(set(__all__ + list(_COMPAT_ALIASES.keys())))
