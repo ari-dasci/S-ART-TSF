@@ -292,17 +292,26 @@ class LatentLayer(nn.Module):
         d_model: Input channel dimension.
         latent_dim: Latent variable dimension (same as ``d_model`` by
             default).
+        logvar_clamp: If set, bound the log-variance to
+            ``[-logvar_clamp, +logvar_clamp]`` (see ``AirFormerConfig``).
     """
 
-    def __init__(self, d_model: int, latent_dim: Optional[int] = None):
+    def __init__(
+        self,
+        d_model: int,
+        latent_dim: Optional[int] = None,
+        logvar_clamp: Optional[float] = None,
+    ):
         """Initialize LatentLayer.
 
         Args:
             d_model: Input / output channel dimension.
             latent_dim: Latent dimension; defaults to ``d_model``.
+            logvar_clamp: Optional bound for the log-variance.
         """
         super().__init__()
         latent_dim = latent_dim or d_model
+        self.logvar_clamp = logvar_clamp
 
         self.encoder = nn.Sequential(
             nn.Conv2d(d_model, latent_dim, kernel_size=1),
@@ -326,6 +335,8 @@ class LatentLayer(nn.Module):
         h = self.encoder(x)
         mu = self.mu_layer(h)
         logvar = self.logvar_layer(h)
+        if self.logvar_clamp is not None:
+            logvar = logvar.clamp(-self.logvar_clamp, self.logvar_clamp)
 
         if self.training:
             std = torch.exp(0.5 * logvar)
@@ -350,25 +361,32 @@ class StochasticModel(nn.Module):
         d_model: Hidden dimension.
         num_layers: Number of latent layers (should match the number of
             encoder blocks). Default: 4
+        logvar_clamp: Optional bound for the log-variance of every layer.
     """
 
-    def __init__(self, d_model: int, num_layers: int = 4):
+    def __init__(
+        self,
+        d_model: int,
+        num_layers: int = 4,
+        logvar_clamp: Optional[float] = None,
+    ):
         """Initialize StochasticModel.
 
         Args:
             d_model: Hidden dimension.
             num_layers: Number of stacked latent layers.
+            logvar_clamp: Optional bound for the log-variance.
         """
         super().__init__()
         self.num_layers = num_layers
 
         # Generative (prior) layers
         self.gen_layers = nn.ModuleList(
-            [LatentLayer(d_model) for _ in range(num_layers)]
+            [LatentLayer(d_model, logvar_clamp=logvar_clamp) for _ in range(num_layers)]
         )
         # Inference (posterior) layers — used during training
         self.inf_layers = nn.ModuleList(
-            [LatentLayer(d_model) for _ in range(num_layers)]
+            [LatentLayer(d_model, logvar_clamp=logvar_clamp) for _ in range(num_layers)]
         )
 
     @staticmethod

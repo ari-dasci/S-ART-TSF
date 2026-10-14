@@ -1,22 +1,19 @@
 """
-Chronos-2: Universal Forecasting with Group Attention.
+Chronos-2: zero-shot pretrained foundation model wrapper.
 
-arXiv 2025 — Ansari et al.
-Paper: https://arxiv.org/abs/2510.15821
-GitHub: https://github.com/amazon-science/chronos-forecasting
+Wraps Amazon's official Chronos-2 pipeline (``chronos-forecasting`` >= 2.0)
+in the unified benchmark API. Weights (``amazon/chronos-2``, 120 M params)
+are downloaded from HuggingFace automatically on the first ``predict()`` call.
+
+Chronos-2 is a foundation model: the library offers it only with its
+official pretrained weights (``fit()`` is a no-op).  ``chronos2_pretrained``
+is accepted as an alias of ``chronos2``.
 """
 
 from .config import Chronos2Config
-from .attention import Chronos2TimeSelfAttention, Chronos2GroupSelfAttention
-from .blocks import Chronos2ResidualBlock, Chronos2EncoderBlock, Chronos2Patcher
 from .model import Chronos2
 
 __all__ = [
     "Chronos2",
     "Chronos2Config",
-    "Chronos2TimeSelfAttention",
-    "Chronos2GroupSelfAttention",
-    "Chronos2ResidualBlock",
-    "Chronos2EncoderBlock",
-    "Chronos2Patcher",
 ]

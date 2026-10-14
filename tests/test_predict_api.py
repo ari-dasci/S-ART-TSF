@@ -114,6 +114,10 @@ def _build_model(model_name: str) -> BaseTransformerModel:
         return create_model(model_name, cfg_cls(pred_len=8))
     if model_name == "pathformer":
         return create_model(model_name, cfg_cls(seq_len=96, pred_len=24))
+    if model_name in {"lag_llama", "chronos2"}:
+        # Pretrained wrappers: the architecture must match the checkpoint, so
+        # the compact generic overrides cannot be applied.
+        return create_model(model_name, cfg_cls(pred_len=6))
 
     sig = inspect.signature(cfg_cls)
     kwargs_pool = _small_config_kwargs()
@@ -147,8 +151,6 @@ def _build_predict_input(model_name: str, model: BaseTransformerModel) -> Foreca
 
     x = torch.randn(bsz, seq_len, enc_in)
 
-    if model_name in {"lag_llama", "chronos2"}:
-        return ForecastInput(x=x, return_quantiles=True)
 
     if model_name in {"contiformer", "contiformer_fast"}:
         t = torch.linspace(0, 1, seq_len).unsqueeze(0).expand(bsz, -1)

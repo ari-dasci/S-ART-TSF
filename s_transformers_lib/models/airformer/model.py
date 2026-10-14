@@ -114,6 +114,7 @@ class AirFormer(BaseTransformerModel):
             self.stochastic_model = StochasticModel(
                 d_model=self.d_model,
                 num_layers=self.e_layers,
+                logvar_clamp=config_obj.logvar_clamp,
             )
 
         # --- Output projection ---
