@@ -13,14 +13,12 @@ import torch
 def zero_fill(x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
     """Replace masked positions with zeros.
 
-    Parameters
-    ----------
-    x : Tensor ``(B, T, C)``
-    mask : bool Tensor, same shape
+    Args:
+        x: Values ``(B, T, C)``.
+        mask: Boolean tensor of the same shape, ``True`` where a value is missing.
 
-    Returns
-    -------
-    Tensor with masked positions set to ``0``.
+    Returns:
+        Tensor with masked positions set to ``0``.
     """
     return x.masked_fill(mask, 0.0)
 
@@ -28,14 +26,12 @@ def zero_fill(x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
 def mean_fill(x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
     """Replace masked positions with the per-channel mean of valid values.
 
-    Parameters
-    ----------
-    x : Tensor ``(B, T, C)``
-    mask : bool Tensor, same shape
+    Args:
+        x: Values ``(B, T, C)``.
+        mask: Boolean tensor of the same shape, ``True`` where a value is missing.
 
-    Returns
-    -------
-    Tensor with masked positions filled by channel mean.
+    Returns:
+        Tensor with masked positions filled by the channel mean.
     """
     valid = (~mask).float()
     channel_sum = (x * valid).sum(dim=1, keepdim=True)        # (B, 1, C)
@@ -52,14 +48,12 @@ def forward_fill(x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
     If the first timestep(s) are missing they are left as-is (typically
     combined with :func:`zero_fill` afterwards).
 
-    Parameters
-    ----------
-    x : Tensor ``(B, T, C)``
-    mask : bool Tensor, same shape
+    Args:
+        x: Values ``(B, T, C)``.
+        mask: Boolean tensor of the same shape, ``True`` where a value is missing.
 
-    Returns
-    -------
-    Tensor with forward-filled values.
+    Returns:
+        Tensor with forward-filled values.
     """
     out = x.clone()
     B, T, C = out.shape
@@ -74,14 +68,12 @@ def linear_interpolate(x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
 
     At boundaries (leading / trailing NaNs) the nearest valid value is used.
 
-    Parameters
-    ----------
-    x : Tensor ``(B, T, C)``
-    mask : bool Tensor, same shape
+    Args:
+        x: Values ``(B, T, C)``.
+        mask: Boolean tensor of the same shape, ``True`` where a value is missing.
 
-    Returns
-    -------
-    Tensor with linearly interpolated values.
+    Returns:
+        Tensor with linearly interpolated values.
     """
     B, T, C = x.shape
     out = x.clone()

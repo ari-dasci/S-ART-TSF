@@ -147,6 +147,7 @@ def _json_default(value: Any) -> tuple[bool, Any]:
     """Return ``(ok, value)`` with tuples turned into lists; ``ok`` is False if not JSON-safe."""
 
     def convert(v: Any) -> Any:
+        """Recursively turn tuples into lists and dict keys into strings."""
         if isinstance(v, tuple):
             return [convert(x) for x in v]
         if isinstance(v, list):

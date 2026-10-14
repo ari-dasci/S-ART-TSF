@@ -31,18 +31,13 @@ class RevIN(nn.Module):
     dimension(s), then reverses the transformation so the model output
     recovers the original scale.
 
-    Parameters
-    ----------
-    num_features : int
-        Number of channels / variates (size of the last dimension).
-    eps : float
-        Numerical stability constant.
-    affine : bool
-        If ``True``, learns element-wise scale (``affine_weight``) and shift
-        (``affine_bias``) applied after normalization.
-    subtract_last : bool
-        If ``True``, subtract the *last* time-step value instead of the mean
-        (useful for non-stationary series).
+    Args:
+        num_features (int): Number of channels / variates (size of the last dimension).
+        eps (float): Numerical stability constant.
+        affine (bool): If ``True``, learns element-wise scale (``affine_weight``) and shift
+            (``affine_bias``) applied after normalization.
+        subtract_last (bool): If ``True``, subtract the *last* time-step value instead of the mean
+            (useful for non-stationary series).
     """
 
     def __init__(
@@ -52,6 +47,7 @@ class RevIN(nn.Module):
         affine: bool = True,
         subtract_last: bool = False,
     ) -> None:
+        """Create the affine parameters (if ``affine``); see the class docstring for the arguments."""
         super().__init__()
         self.num_features = num_features
         self.eps = eps
@@ -74,16 +70,13 @@ class RevIN(nn.Module):
     def forward(self, x: torch.Tensor, mode: str) -> torch.Tensor:
         """Normalise or denormalise *x*.
 
-        Parameters
-        ----------
-        x : Tensor
-            Shape ``(B, T, C)`` — or more generally ``(B, *, C)`` where ``*``
-            is any number of temporal / spatial dimensions.
-        mode : ``"norm"`` | ``"denorm"``
+        Args:
+            x (Tensor): Shape ``(B, T, C)`` — or more generally ``(B, *, C)`` where ``*``
+                is any number of temporal / spatial dimensions.
+            mode (``"norm"`` | ``"denorm"``):
 
-        Returns
-        -------
-        Tensor of the same shape as *x*.
+        Returns:
+            Tensor of the same shape as *x*.:
         """
         if mode == "norm":
             self._get_statistics(x)
@@ -111,6 +104,7 @@ class RevIN(nn.Module):
         ).detach()
 
     def _normalize(self, x: torch.Tensor) -> torch.Tensor:
+        """Subtract the mean (or last value), divide by the std and apply the affine map."""
         if self.subtract_last:
             x = x - self.last
         else:
@@ -123,6 +117,7 @@ class RevIN(nn.Module):
         return x
 
     def _denormalize(self, x: torch.Tensor) -> torch.Tensor:
+        """Invert :meth:`_normalize` with the statistics stored by the last ``'norm'`` call."""
         if self.affine:
             x = (x - self.affine_bias) / (self.affine_weight + self.eps * self.eps)
 

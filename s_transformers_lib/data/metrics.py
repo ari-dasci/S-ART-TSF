@@ -81,17 +81,12 @@ def mase(
     naive-forecast scaling factor.  ``freq`` is the seasonal period (1 for
     non-seasonal data).
 
-    Parameters
-    ----------
-    pred : Tensor
-        Predictions, any shape compatible with *target*.
-    target : Tensor
-        Ground-truth values with the same shape as *pred*.
-    insample : Tensor
-        Historical values **before** the forecast window.  Shape
-        ``(..., T_hist, *)`` where ``T_hist > freq``.
-    freq : int
-        Seasonal period for the naïve forecast denominator.
+    Args:
+        pred (Tensor): Predictions, any shape compatible with *target*.
+        target (Tensor): Ground-truth values with the same shape as *pred*.
+        insample (Tensor): Historical values **before** the forecast window.  Shape
+            ``(..., T_hist, *)`` where ``T_hist > freq``.
+        freq (int): Seasonal period for the naïve forecast denominator.
     """
     naive_errors = torch.abs(insample[..., freq:, :] - insample[..., :-freq, :])
     scale = torch.mean(naive_errors) + 1e-8  # avoid /0

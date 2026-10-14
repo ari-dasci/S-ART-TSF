@@ -49,18 +49,13 @@ def extract_time_features(
     The returned features are **normalised to roughly [-0.5, 0.5]** so they
     can be fed directly into a linear projection layer.
 
-    Parameters
-    ----------
-    dates : array-like
-        1-D sequence of ``datetime``-like objects (anything that
-        ``pd.DatetimeIndex`` can wrap).
-    freq : str
-        Frequency code (key in :data:`FREQ_MAP`).
+    Args:
+        dates (array-like): 1-D sequence of ``datetime``-like objects (anything that
+            ``pd.DatetimeIndex`` can wrap).
+        freq (str): Frequency code (key in :data:`FREQ_MAP`).
 
-    Returns
-    -------
-    np.ndarray
-        Shape ``(len(dates), FREQ_MAP[freq])``, float32.
+    Returns:
+        np.ndarray: Shape ``(len(dates), FREQ_MAP[freq])``, float32.
     """
     import pandas as pd
 
@@ -101,17 +96,12 @@ def cyclical_encode(
 ) -> "tuple[np.ndarray, np.ndarray] | tuple[torch.Tensor, torch.Tensor]":
     """Encode periodic integer values as *(sin, cos)* pairs.
 
-    Parameters
-    ----------
-    values : array-like
-        Integer or float values to encode (e.g. hour-of-day, month).
-    period : float
-        The full period (e.g. 24 for hours, 12 for months).
+    Args:
+        values (array-like): Integer or float values to encode (e.g. hour-of-day, month).
+        period (float): The full period (e.g. 24 for hours, 12 for months).
 
-    Returns
-    -------
-    (sin, cos)
-        Two arrays / tensors of the same shape as *values*.
+    Returns:
+        (sin, cos): Two arrays / tensors of the same shape as *values*.
     """
     if isinstance(values, torch.Tensor):
         angle = 2.0 * torch.pi * values.float() / period
@@ -127,25 +117,23 @@ def cyclical_encode(
 # --------------------------------------------------------------------------- #
 
 class Time2Vec(nn.Module):
-    """Learnable periodic time-embedding (Kazemi et al., 2019).
+    r"""Learnable periodic time-embedding (Kazemi et al., 2019).
 
     Maps a scalar time value ``t`` to a ``d_model``-dim vector:
 
     .. math::
 
-        \\text{Time2Vec}(t)[0]     &= \\omega_0 t + \\phi_0  \\\\
-        \\text{Time2Vec}(t)[i>0]   &= \\sin(\\omega_i t + \\phi_i)
+        \text{Time2Vec}(t)[0]     &= \omega_0 t + \phi_0  \\
+        \text{Time2Vec}(t)[i>0]   &= \sin(\omega_i t + \phi_i)
 
-    Parameters
-    ----------
-    in_features : int
-        Number of raw time channels (e.g. 1 for a single timestamp, or
-        ``FREQ_MAP[freq]`` for extracted calendar features).
-    d_model : int
-        Output embedding size.
+    Args:
+        in_features (int): Number of raw time channels (e.g. 1 for a single timestamp, or
+            ``FREQ_MAP[freq]`` for extracted calendar features).
+        d_model (int): Output embedding size.
     """
 
     def __init__(self, in_features: int = 1, d_model: int = 64) -> None:
+        """Create the linear and periodic projections; see the class docstring for the arguments."""
         super().__init__()
         self.d_model = d_model
         # Linear component (first element)
@@ -155,15 +143,13 @@ class Time2Vec(nn.Module):
             self.w_periodic = nn.Linear(in_features, d_model - 1)
 
     def forward(self, t: torch.Tensor) -> torch.Tensor:
-        """
-        Parameters
-        ----------
-        t : Tensor
-            Shape ``(B, T, in_features)`` or ``(B, T)``.
+        """Embed time values: one linear component and ``d_model - 1`` sinusoids.
 
-        Returns
-        -------
-        Tensor of shape ``(B, T, d_model)``.
+        Args:
+            t (Tensor): Shape ``(B, T, in_features)`` or ``(B, T)``.
+
+        Returns:
+            Tensor of shape ``(B, T, d_model)``.
         """
         if t.ndim == 2:
             t = t.unsqueeze(-1)

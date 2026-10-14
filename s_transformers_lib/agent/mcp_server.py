@@ -87,6 +87,7 @@ def _guarded(fn: _F) -> _F:
 
     @functools.wraps(fn)
     def call(*args: Any, **kwargs: Any) -> Any:
+        """Call the wrapped tool, turning AgentToolError into an MCP ToolError."""
         try:
             return fn(*args, **kwargs)
         except AgentToolError as exc:
