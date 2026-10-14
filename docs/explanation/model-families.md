@@ -26,12 +26,16 @@ worth noting when profiling.
 ## Continuous-time / ODE
 
 `contiformer` treats attention as a continuous-time ODE, integrating pairwise interactions across
-time steps — expressive but memory-intensive at long context.
+time steps — expressive but expensive at long context. `contiformer_fast` is the library's variant
+that shares one ODE trajectory per start point: the same model at a fraction of the cost.
 
 ## Pretrained / zero-shot foundation models
 
-`chronos2`, `lag_llama` bring pretrained weights and can forecast with little or no task training.
+`chronos2`, `chronos_bolt`, `lag_llama` and `toto2` wrap official pretrained weights and forecast
+zero-shot: `fit()` is a no-op. `check_availability(name)` says whether one can run in your
+environment (packages, Python version, downloaded weights).
 
 !!! info "Capabilities as data"
-    A model's family and input requirements are being formalized as declared **capabilities** (see
-    the integration design). Each model's page will surface them so you never have to guess.
+    Each model declares its family and input requirements as `ModelCapabilities` in its
+    `config.py`. Read them with `s_transformers_lib.capabilities(name)`, filter with
+    `filter_models(...)`, or see them on each model's page.

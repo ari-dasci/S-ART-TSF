@@ -16,17 +16,17 @@ Given the framework's capabilities and the available hardware, you must comply w
 
 # Architecture and Directory Structure
 The project follows a strict modular structure. All source code must be integrated respecting the following domains:
-* `src/models/`: Each new model must go in its own subdirectory (e.g. `src/models/<model_name>/`). Divide the code into logical submodules (`config.py`, `attention.py`, `blocks.py`, `model.py`). The specific configuration of each model (`config.py`) lives inside its own directory to maintain high cohesion. If the implemented code is a framework or a data preprocessing, make the transformer model selectable via parameters.
-* `src/config/`: Contains the base configuration class (`base_config.py`) from which all model configurations inherit. Do not place specific model configs here.
-* `src/interfaces/`: Defines base classes, contracts, or typings (strict Type Hinting for tensors) that the model will use.
-* `src/logging/`: Tools for metrics and error logging.
-* `src/data/`: Contains reusable data utilities: datasets (`datasets.py`), scalers (`scalers.py`), RevIN normalization (`revin.py`), time features (`time_features.py`), metrics (`metrics.py`), masking helpers (`masking.py`), and imputation utilities (`imputation.py`). When implementing new models or creating example notebooks, always check and reuse these classes and functions instead of reimplementing equivalent logic.
-* `src/utils/`: Pure auxiliary functions. Don't duplicate auxiliary code inside the model's folder if it already exists here.
+* `s_transformers_lib/models/`: Each new model must go in its own subdirectory (e.g. `s_transformers_lib/models/<model_name>/`). Divide the code into logical submodules (`config.py`, `attention.py`, `blocks.py`, `model.py`). The specific configuration of each model (`config.py`) lives inside its own directory to maintain high cohesion. If the implemented code is a framework or a data preprocessing, make the transformer model selectable via parameters.
+* `s_transformers_lib/config/`: Contains the base configuration class (`base_config.py`) from which all model configurations inherit. Do not place specific model configs here.
+* `s_transformers_lib/interfaces/`: Defines base classes, contracts, or typings (strict Type Hinting for tensors) that the model will use.
+* `s_transformers_lib/logging/`: Tools for metrics and error logging.
+* `s_transformers_lib/data/`: Contains reusable data utilities: datasets (`datasets.py`), scalers (`scalers.py`), RevIN normalization (`revin.py`), time features (`time_features.py`), metrics (`metrics.py`), masking helpers (`masking.py`), and imputation utilities (`imputation.py`). When implementing new models or creating example notebooks, always check and reuse these classes and functions instead of reimplementing equivalent logic.
+* `s_transformers_lib/utils/`: Pure auxiliary functions. Don't duplicate auxiliary code inside the model's folder if it already exists here.
 
 # Required Workflow for Each New Model
 Strictly execute these steps when you receive a new model to implement:
 1. **Analysis:** Read the reference repository's code and understand the architecture.
-2. **Implementation:** Write the code in `src/models/<model_name>/` following the mentioned PyTorch rules.
+2. **Implementation:** Write the code in `s_transformers_lib/models/<model_name>/` following the mentioned PyTorch rules.
 3. **Tests (TDD):** Create `tests/test_<model_name>.py` based on the existing tests. You must test:
    - Initialization according to the configuration.
    - Forward passes without errors.

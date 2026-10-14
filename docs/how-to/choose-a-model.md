@@ -1,30 +1,64 @@
 # How to choose a model
 
-The library exposes 20+ models. Pick one by matching your data and task to a model's capabilities.
+The library exposes 32 models: 28 trained from scratch on your data and 4 pretrained foundation
+models that forecast without training. Pick one by matching your data and task to the models'
+declared capabilities, then **measure** on your own data.
 
 ## By data shape
 
 | Your data | Consider |
 |---|---|
-| Regular multivariate series, long horizon | `patchtst`, `itransformer`, `cats`, `timexer` |
-| Channel-independent / many channels | `patchtst`, `multipatchformer` |
-| Needs calendar/time features | encoder-decoder families (`autoformer`, `informer`, `fedformer`, …) |
-| Zero-shot / pretrained | `chronos2`, `lag_llama` |
-| Irregular sampling | models declaring `requires_irregular_times` |
+| No training data or no time to train | pretrained: `chronos2`, `chronos_bolt` (`toto2` needs Python 3.12) |
+| Regular multivariate series, long horizon | `patchtst`, `itransformer`, `cats`, `timexer`, `card` |
+| Channel-independent / many channels | `patchtst`, `itransformer`, `multipatchformer` |
+| A target with external drivers (exogenous covariates) | `timexer` |
+| Irregularly sampled series | `tpatchgnn` |
+| Calendar time features available | the encoder-decoder family (`autoformer`, `informer`, `fedformer`, ...); nine of them require them |
 
 ## Programmatically
 
-Filter the registry by capability (once the capability API is available):
+The selection logic is available as functions that import no model:
 
 ```python
-from s_transformers_lib import list_models
-# list_models(filter=lambda c: c.supports_regular_mts and not c.requires_irregular_times)
-print(list_models())
+import s_transformers_lib as st
+
+# Filter by declared capability
+st.filter_models(lambda c: c.supports_regular_mts and not c.requires_time_marks)
+st.filter_models(lambda c: c.is_pretrained_zeroshot)   # ['chronos2', 'chronos_bolt', 'lag_llama', 'toto2']
+
+# Candidates for a task, each with the reason
+task = st.TaskDescriptor(horizon=96, n_channels=7)
+for candidate in st.recommend_models(task, top_k=5):
+    print(candidate["name"], "-", candidate["why"])
+
+# Only pretrained models that can run in this environment
+st.recommend_models(st.TaskDescriptor(horizon=14, zero_shot_only=True), check_availability=True)
 ```
 
-Each model's page documents its **family**, required inputs, and known constraints — start there,
-then consult the [Benchmark & Results](../benchmark/results.md) for empirical rankings.
+Without benchmark ranks, `recommend_models` orders candidates by a convention (pretrained first,
+then alphabetical) and says so in `why`: **it is not an accuracy ranking**. Pass the leaderboard
+of a benchmark to order by measured accuracy:
 
-!!! note
-    Selection guidance becomes machine-readable through the model cards and the `recommend_models`
-    tool described in the integration design. Until then, use this table plus the benchmark ranking.
+```python
+st.recommend_models(task, ranks={"itransformer": 3.1, "patchtst": 3.4, "cats": 5.0})
+```
+
+## Read the model card
+
+```python
+card = st.describe_model("chronos_bolt")
+card.summary, card.paper, card.selection_hints, card.requirements, card.known_issue
+st.check_availability("chronos_bolt")     # packages, Python version, weights in the cache
+st.model_config_schema("patchtst")        # every config field with its default and description
+```
+
+Each model's page under [Models](../models/) renders the same card.
+
+## Measure on your data
+
+For the pretrained models, `s_transformers_lib.agent.tools.backtest_forecast` hides the end of
+your series, forecasts it and reports the error against a seasonal-naive baseline. It is how the
+[agentic example](../tutorials/agentic-forecast.md) chooses a model. For models trained from
+scratch, use a temporal train/validation split (see [Train & evaluate](../tutorials/train-and-evaluate.md)).
+The [Benchmark & Results](../benchmark/results.md) page reports how the models rank on standard
+datasets.

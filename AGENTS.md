@@ -9,8 +9,8 @@
 
 ## 1. What this project is
 
-**S-TransformerTS** (`s-transformers-lib`) is a library of **29 state-of-the-art Transformer models
-for time-series forecasting**, exposed through a single, sklearn-style unified interface. Every model
+**S-TransformerTS** (`s-transformers-lib`) is a library of **32 Transformer models for time-series
+forecasting** (28 trained from scratch, 4 pretrained foundation models), exposed through a single, sklearn-style unified interface. Every model
 — from a vanilla encoder-decoder Transformer to frequency-domain, decomposition-based, channel-
 independent, irregular-time, spatio-temporal, and foundation-style architectures — is driven by the
 **same four-step workflow**:
@@ -33,8 +33,8 @@ is hidden behind the same `ForecastInput` / `ForecastOutput` containers.
 ## 2. The unified API contract (read this first)
 
 ```python
-from src import create_model, get_config_class, list_models
-from src import ForecastInput, TrainingConfig
+from s_transformers_lib import create_model, get_config_class, list_models
+from s_transformers_lib import ForecastInput, TrainingConfig
 
 # 1. Discover available models (returns canonical lowercase keys).
 list_models()  # ['airformer', 'autoformer', ..., 'transformer', 'triformer']
@@ -114,7 +114,15 @@ and **Suggested Model Batteries**. Prefer those as the source of truth. Condense
 | Quick baseline / ablation | `transformer` (vanilla) → `informer` → `patchtst` | |
 
 **Default recommendation when unsure:** start with `patchtst`, add `itransformer` and `fedformer`
-as comparators. They cover the majority of regular-MTS cases with sane defaults.
+as comparators. They cover the majority of regular-MTS cases with sane defaults. This is expert
+guidance, not the output of a function.
+
+**Programmatic selection.** `recommend_models(TaskDescriptor(...))` filters the models by their
+declared capabilities and explains each candidate. Without a `ranks=` leaderboard its order is a
+convention (pretrained first, then alphabetical), **not** an accuracy ranking, and its `why` field
+says so. `describe_model(name)` returns the model card; `check_availability(name)` says whether a
+pretrained model can run in the current environment. With no training data, use a pretrained model
+(`chronos2`, `chronos_bolt`).
 
 ---
 
@@ -154,16 +162,13 @@ regular-MTS models — do not route regular sampled data through them:
 These are real, verified behaviours. Account for them before training; they cause silent waste or
 crashes otherwise.
 
-### Memory / config overrides (avoid OOM on ≤ 8 GB GPUs)
+### Memory (≤ 8 GB GPUs)
 
-| Model | Default issue | Recommended override |
-|---|---|---|
-| `fedformer` | Default is BERT-large scale (`hidden_size=768`, `num_hidden_layers=12`) — **OOMs at batch_size ≥ 4 on 8 GB**. | `hidden_size=256, num_hidden_layers=4, num_attention_heads=4, intermediate_size=512` |
-| `patchtst` | Default `d_model=768`, `d_ff=3072` — tight above batch_size 8. | `d_model=256, n_heads=8, d_ff=512` |
-| `earthformer` | Default `data_mode='auto'` can fall into 3D grid mode. | For 1D series set `data_mode='1d'` explicitly. |
-
-For any large model on limited VRAM, enable mixed precision / gradient checkpointing through the
-config when available before reducing batch size.
+The default configs are sized for an 8 GB GPU (for example `fedformer`: `hidden_size=256`, 4 layers;
+`patchtst`: `d_model=256`, `d_ff=512`; `earthformer`: `data_mode='1d'`). Memory grows with
+`seq_len`, the channel count and the batch size; the costliest are `contiformer` (one ODE solve per
+pair of time steps: prefer `contiformer_fast`), `spacetimeformer` (tokens = channels x length) and
+`pathformer` on many channels. Reduce the batch size or the context before shrinking the model.
 
 ### Speed / inference behaviour
 
@@ -195,8 +200,11 @@ per model is in `docs/model_notes.md`; the agent-critical ones:
 
 Most models run on the core stack (`torch`, `einops`, `numpy`, `pandas`). A few need more:
 
-- `contiformer` — `torchdiffeq` (ODE integration) + a `t` timestamps tensor.
-- `etsformer` — `scipy` (`next_fast_len` for FFT).
+- `contiformer`, `contiformer_fast` — built-in ODE solver (no extra package); an optional `t`
+  timestamps tensor (evenly spaced times when omitted).
+- `etsformer` — `scipy` (a core dependency).
+- `chronos2`, `chronos_bolt`, `lag_llama` — the `pretrained` extra
+  (`pip install "s-transformers-lib[pretrained]"`) and their weights from HuggingFace.
 - `reformer` — `reformer-pytorch`, `axial-positional-embedding`, `local-attention` (declared in the package dependencies).
 
 If an import fails, install the missing extra under the active environment before retrying.
@@ -212,6 +220,9 @@ The former names `chronos2_pretrained` and `lag_llama_pretrained` are accepted a
 - `chronos_bolt` and `lag_llama` forecast each channel independently (univariate models).
 - `toto2` needs its own Python >= 3.12 environment (see the README).
 - Their quantile/distribution heads are reduced to a median point forecast by the wrappers.
+- **Known issue:** `lag_llama`'s forecasts are currently far off (benchmark MAE 8-15x the other
+  models). Do not use it until the note is removed from `model_docs.yaml`;
+  `check_availability("lag_llama")` reports it as not ready.
 
 ### Output shape / tuple peculiarities (handled by the API, but be aware)
 
@@ -254,18 +265,41 @@ If you are asked to compare or rank models, follow these to keep results valid a
 | CUDA OOM at low batch size | Oversized default config (§5) | Apply the recommended overrides |
 | Shape mismatch in encoder/decoder | `enc_in`/`c_out`/`y_mark` length wrong | Match channels; `y_mark` length = `label_len + pred_len` |
 | Error at construction / first forward (assertion or reshape) | Divisibility constraint violated (§5) | Pick `seq_len`/`pred_len`/`patch_size`/head counts that satisfy the model's constraints |
-| Missing-module / `ImportError` | Model needs an extra dependency (§5) | Install the extra (`torchdiffeq`, `scipy`, …) in the active env |
+| Missing-module / `ImportError` | Model needs an extra dependency (§5) | `check_availability(name)` names it; install the extra (`pretrained`, `agent`) in the active env |
 | Inference unexpectedly slow | Autoregressive model (`lag_llama`) | Expected — choose a parallel-decoding model if speed matters |
 | `DeprecationWarning` on model name | Used a CamelCase alias | Switch to the canonical lowercase key from `list_models()` |
 
 ---
 
-## 8. References for deeper detail
+## 8. Using the library through its MCP server (agent tools)
+
+If you are an agent that can call MCP tools, you do not need to write code: the library's MCP server
+(`python -m s_transformers_lib.agent.mcp_server`, extra `agent`) exposes six tools.
+
+| Tool | Use it to |
+|---|---|
+| `inspect_csv(path)` | learn the columns, the date column and the frequency (values are never returned) |
+| `recommend_models(horizon, n_channels)` | get pretrained candidates that can run on the server |
+| `backtest_forecast(model, path, horizon)` | measure a candidate on the end of the series; `relative_mae < 1` beats a seasonal-naive baseline |
+| `forecast_series(model, horizon, path, save_as=...)` | produce the forecast (and save it under `forecasts/`) |
+| `list_models`, `describe_model(name)` | discover the models and read their cards |
+
+Rules: paths are relative to the server's data directory (`STLIB_MCP_DATA_DIR`); only pretrained
+models forecast (others are refused: training goes through the Python API); errors tell you what to
+do instead; never invent or edit the numbers a tool returns. The same functions are importable as
+`s_transformers_lib.agent.tools`. A complete, verified Claude Agent SDK host is in
+`examples/agentic/`.
+
+---
+
+## 9. References for deeper detail
 
 - `README.md` — model table, best-case scenarios, suggested batteries, install, quick example.
 - `docs/model_notes.md` — per-model papers, reference repositories, and technical peculiarities.
 - `docs/glossary.md` — terminology and abbreviations.
-- `examples/` — runnable per-model demo notebooks.
+- `examples/` — runnable per-model demo notebooks; `examples/agentic_quickstart.ipynb` and
+  `examples/agentic/` for the agentic workflow.
+- `docs/` — the documentation site (MkDocs), including *Forecast with an AI agent* and *The agentic layer*.
 
 When in doubt, prefer the canonical API (`create_model` + `ForecastInput`/`ForecastOutput`) over
 touching any model's internals. The whole point of this library is that the unified contract is the

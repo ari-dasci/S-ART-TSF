@@ -3,8 +3,8 @@
 A unified toolkit of **state-of-the-art transformer models for time-series forecasting**, exposed
 through a single, consistent API.
 
-Every model — from classic encoder-decoder transformers to continuous-time ODE attention and
-pretrained foundation models — is created, trained, and queried the same way:
+Every model, 32 in all, from classic encoder-decoder transformers to continuous-time ODE attention
+and pretrained foundation models, is created, trained, and queried the same way:
 
 ```python
 from s_transformers_lib.models import create_model
@@ -29,6 +29,8 @@ output.prediction  # (batch, pred_len, channels)
   design: the unified contract and the model families.
 - :material-api: **[API Reference](reference/)** — every public symbol, generated from the source.
 - :material-cube-outline: **[Models](models/)** — one page per model: card, API, and demo.
+- :material-robot-outline: **[Forecast with an AI agent](tutorials/agentic-forecast.md)** — let Claude
+  (or any MCP client) use the library through its MCP server.
 - :material-chart-box: **[Benchmark & Results](benchmark/results.md)** — how the models rank on
   long-term and M4 forecasting.
 
@@ -40,5 +42,12 @@ output.prediction  # (batch, pred_len, channels)
 pip install s-transformers-lib
 ```
 
-Optional extras: `s-transformers-lib[docs]` (build these docs), `s-transformers-lib[agent]`
-(agent/MCP interface).
+Optional extras:
+
+| Extra | For |
+|---|---|
+| `pretrained` | the pretrained foundation models (`chronos2`, `chronos_bolt`, `lag_llama`) |
+| `agent` | the MCP server for AI agents (`s-transformers-mcp`) |
+| `agent-example` | the agentic example: `agent` + `pretrained` + the Claude Agent SDK |
+| `docs` | building this site |
+| `test` | running the test suite |
