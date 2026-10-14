@@ -36,6 +36,24 @@ class DecoderLayer(nn.Module):
         activation: str = "gelu",
         norm: str = "batch",
     ):
+        """Create the feed-forward, norms and dropouts around the (optional) attention sub-layers.
+
+        Args:
+            global_self_attention: Attention over all tokens (``None`` to skip).
+            local_self_attention: Attention within each variable's tokens (``None`` to skip).
+            global_cross_attention: Attention over the encoder tokens (``None`` to skip).
+            local_cross_attention: Attention to the same variable's encoder tokens (``None`` to skip).
+            d_model: Model width.
+            d_yt: Number of target variables in the decoder sequence.
+            d_yc: Number of context variables in the encoder sequence.
+            time_windows: Split the sequence into this many windows for global attention.
+            time_window_offset: Offset of the windows.
+            d_ff: Feed-forward width (default ``4 * d_model``).
+            dropout_ff: Dropout in the feed-forward.
+            dropout_attn_out: Dropout on the attention outputs.
+            activation: ``"relu"`` or anything else for GELU.
+            norm: ``"batch"``, ``"layer"`` or anything else for no normalisation.
+        """
         super().__init__()
         d_ff = d_ff or 4 * d_model
         self.local_self_attention = local_self_attention
@@ -68,6 +86,17 @@ class DecoderLayer(nn.Module):
         self_mask_seq: torch.Tensor | None = None,
         cross_mask_seq: torch.Tensor | None = None,
     ) -> torch.Tensor:
+        """Pre-norm local/global self-attention, local/global cross-attention and feed-forward.
+
+        Args:
+            x: Decoder tokens ``(B, L_dec * d_yt, d_model)`` (spatio-temporal mode).
+            cross: Encoder output ``(B, L_enc * d_yc, d_model)``.
+            self_mask_seq: Per-token mask of the decoder sequence (for global self-attention).
+            cross_mask_seq: Per-token mask of the encoder sequence (for global cross-attention).
+
+        Returns:
+            Tensor with the shape of ``x``.
+        """
         # Pre-norm Transformer
 
         # --- Local self-attention (per-variable, target) ---
@@ -131,6 +160,13 @@ class Decoder(nn.Module):
         norm_layer: Normalization | None = None,
         emb_dropout: float = 0.0,
     ):
+        """Store the layers, the optional final norm and the embedding dropout.
+
+        Args:
+            layers: Decoder layers.
+            norm_layer: Applied after the last layer, if given.
+            emb_dropout: Dropout on the value/time and space embeddings.
+        """
         super().__init__()
         self.layers = nn.ModuleList(layers)
         self.norm_layer = norm_layer
@@ -144,6 +180,18 @@ class Decoder(nn.Module):
         self_mask_seq: torch.Tensor | None = None,
         cross_mask_seq: torch.Tensor | None = None,
     ) -> torch.Tensor:
+        """Sum the embeddings and run every decoder layer, then the norm.
+
+        Args:
+            val_time_emb: Value-and-time embedding of the decoder tokens.
+            space_emb: Variable (space) embedding of the decoder tokens.
+            cross: Encoder output.
+            self_mask_seq: Per-token mask of the decoder sequence.
+            cross_mask_seq: Per-token mask of the encoder sequence.
+
+        Returns:
+            Decoder output, one ``d_model`` vector per token.
+        """
         x = self.emb_dropout(val_time_emb) + self.emb_dropout(space_emb)
 
         for layer in self.layers:

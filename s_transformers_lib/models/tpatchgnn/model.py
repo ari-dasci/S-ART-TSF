@@ -29,6 +29,15 @@ class tPatchGNN(BaseTransformerModel):
     """
 
     def __init__(self, config: tPatchGNNConfig):
+        """Validate the configuration and build the model.
+
+        Args:
+            config: A :class:`tPatchGNNConfig`.
+
+        Raises:
+            TypeError: If ``config`` is not a :class:`tPatchGNNConfig`.
+            AssertionError: If ``tPatchGNNConfig.validate()`` rejects a value.
+        """
         self.config = config
         self._validate_config()
         super().__init__(config)
@@ -37,6 +46,7 @@ class tPatchGNN(BaseTransformerModel):
     # ---------------------------------------------------------------- repr
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         c = self.config
         return [
             ("d_model", c.d_model),
@@ -54,6 +64,12 @@ class tPatchGNN(BaseTransformerModel):
     # -------------------------------------------------------------- config
 
     def _validate_config(self) -> None:
+        """Check the config type and run its own validation.
+
+        Raises:
+            TypeError: If the config is not a :class:`tPatchGNNConfig`.
+            AssertionError: If ``tPatchGNNConfig.validate()`` rejects a value.
+        """
         if not isinstance(self.config, tPatchGNNConfig):
             raise TypeError(
                 f"config must be tPatchGNNConfig, got {type(self.config)}"
@@ -63,6 +79,7 @@ class tPatchGNN(BaseTransformerModel):
     # --------------------------------------------------------- build model
 
     def _build_model(self) -> None:
+        """Create the encoder, the time encoding of the query times, the MLP decoder and, when enc_in != c_out, a channel projection."""
         c = self.config
 
         # Encoder

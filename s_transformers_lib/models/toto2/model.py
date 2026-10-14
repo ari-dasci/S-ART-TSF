@@ -47,6 +47,11 @@ class Toto2(PretrainedZeroShotModel):
     """
 
     def __init__(self, config: Dict[str, Any] | Toto2Config) -> None:
+        """Store the configuration; the Toto 2.0 model and its weights load on the first ``predict()``.
+
+        Args:
+            config: A :class:`Toto2Config` or a dict of its fields (unknown keys are dropped).
+        """
         if isinstance(config, dict):
             valid = {f.name for f in dataclasses.fields(Toto2Config)}
             config = Toto2Config(**{k: v for k, v in config.items() if k in valid})

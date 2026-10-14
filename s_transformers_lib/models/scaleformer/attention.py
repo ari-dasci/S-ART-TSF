@@ -19,6 +19,13 @@ class MultiHeadAttention(nn.Module):
         n_heads: int,
         dropout: float = 0.0,
     ):
+        """Create the bias-free Q, K, V projections and the output projection.
+
+        Args:
+            d_model: Model width (divisible by ``n_heads``).
+            n_heads: Number of heads.
+            dropout: Attention dropout.
+        """
         super().__init__()
         assert d_model % n_heads == 0
         self.d_model = d_model

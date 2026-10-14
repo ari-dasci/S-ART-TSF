@@ -11,6 +11,12 @@ class PositionalEmbedding(nn.Module):
     """Sinusoidal positional encoding."""
 
     def __init__(self, d_model: int, max_len: int = 5000) -> None:
+        """Precompute the fixed sinusoidal table.
+
+        Args:
+            d_model: Model width.
+            max_len: Longest supported sequence.
+        """
         super().__init__()
         pe = torch.zeros(max_len, d_model).float()
         pe.require_grad = False
@@ -41,6 +47,12 @@ class TokenEmbedding(nn.Module):
     """1-D convolution token embedding."""
 
     def __init__(self, c_in: int, d_model: int) -> None:
+        """Create the circular 1D convolution that embeds the values.
+
+        Args:
+            c_in: Number of input channels.
+            d_model: Model width.
+        """
         super().__init__()
         self.tokenConv = nn.Conv1d(
             in_channels=c_in,
@@ -70,11 +82,25 @@ class TimeFeatureEmbedding(nn.Module):
     """Linear projection of continuous time features."""
 
     def __init__(self, d_model: int, freq: str = "h") -> None:
+        """Create the linear embedding of the time features.
+
+        Args:
+            d_model: Model width.
+            freq: Data frequency; sets the number of time features (``FREQ_MAP``).
+        """
         super().__init__()
         d_inp = FREQ_MAP[freq]
         self.embed = nn.Linear(d_inp, d_model, bias=False)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Embed the time features linearly.
+
+        Args:
+            x: Time features ``(B, T, n_time_features)``.
+
+        Returns:
+            Tensor ``(B, T, d_model)``.
+        """
         return self.embed(x)
 
 
@@ -88,6 +114,14 @@ class DataEmbedding(nn.Module):
         freq: str = "h",
         dropout: float = 0.1,
     ) -> None:
+        """Create the value, positional and time-feature embeddings.
+
+        Args:
+            c_in: Number of input channels.
+            d_model: Model width.
+            freq: Data frequency (number of time features).
+            dropout: Dropout on the summed embedding.
+        """
         super().__init__()
         self.value_embedding = TokenEmbedding(c_in=c_in, d_model=d_model)
         self.position_embedding = PositionalEmbedding(d_model=d_model)

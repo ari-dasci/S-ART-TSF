@@ -43,6 +43,11 @@ class Toto2Config(ForecastBaseConfig):
     decode_block_size: int = 768
 
     def __post_init__(self) -> None:
+        """Validate the configuration.
+
+        Raises:
+            ValueError: If a size or ``decode_block_size`` is not positive.
+        """
         if self.seq_len <= 0 or self.pred_len <= 0:
             raise ValueError("seq_len and pred_len must be positive")
         if self.enc_in <= 0 or self.c_out <= 0:

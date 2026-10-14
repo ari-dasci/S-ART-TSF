@@ -16,6 +16,15 @@ class InterpretableMultiHeadAttention(nn.Module):
     """
 
     def __init__(self, d_model: int, n_heads: int, dropout: float = 0.0):
+        """Create per-head query/key projections and one value projection shared by all heads.
+
+        Sharing the values makes the averaged attention weights interpretable.
+
+        Args:
+            d_model: Model width.
+            n_heads: Number of heads.
+            dropout: Attention dropout.
+        """
         super().__init__()
         self.n_heads = n_heads
         self.d_k = d_model // n_heads

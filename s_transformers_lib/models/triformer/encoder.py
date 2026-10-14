@@ -18,24 +18,15 @@ from .attention import (
 class TriformerLayer(nn.Module):
     """Single-resolution patch attention layer.
 
-    Parameters
-    ----------
-    channels : int
-        Hidden channel dimension *C*.
-    num_nodes : int
-        Number of variables / nodes *N*.
-    cuts : int
-        Number of patches at this resolution (= T / cut_size).
-    cut_size : int
-        Temporal size of each patch.
-    num_heads : int
-        Number of attention heads.
-    mem_dim : int
-        Dimension of temporal embeddings and factorized memory.
-    factorized : bool
-        Whether to use variable-specific (factorized) K/V projections.
-    dropout : float
-        Dropout probability.
+    Args:
+        channels (int): Hidden channel dimension *C*.
+        num_nodes (int): Number of variables / nodes *N*.
+        cuts (int): Number of patches at this resolution (= T / cut_size).
+        cut_size (int): Temporal size of each patch.
+        num_heads (int): Number of attention heads.
+        mem_dim (int): Dimension of temporal embeddings and factorized memory.
+        factorized (bool): Whether to use variable-specific (factorized) K/V projections.
+        dropout (float): Dropout probability.
     """
 
     def __init__(
@@ -49,6 +40,7 @@ class TriformerLayer(nn.Module):
         factorized: bool,
         dropout: float = 0.1,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.channels = channels
         self.num_nodes = num_nodes

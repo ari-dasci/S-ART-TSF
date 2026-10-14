@@ -24,6 +24,15 @@ class EncoderLayer(nn.Module):
         dropout: float = 0.1,
         activation: str = "gelu",
     ):
+        """Create self-attention, the feed-forward and two norms.
+
+        Args:
+            d_model: Model width.
+            n_heads: Number of heads.
+            d_ff: Feed-forward width.
+            dropout: Dropout probability.
+            activation: ``"gelu"`` or anything else for ReLU.
+        """
         super().__init__()
         self.self_attn = MultiHeadAttention(d_model, n_heads, dropout)
         self.norm1 = nn.LayerNorm(d_model)
@@ -40,6 +49,15 @@ class EncoderLayer(nn.Module):
     def forward(
         self, x: torch.Tensor, attn_mask: Optional[torch.Tensor] = None
     ) -> torch.Tensor:
+        """Pre-norm self-attention and feed-forward, each residual.
+
+        Args:
+            x: Input ``(B, L, d_model)``.
+            attn_mask: Optional attention mask.
+
+        Returns:
+            Tensor ``(B, L, d_model)``.
+        """
         # Self-attention with residual
         residual = x
         x = self.norm1(x)
@@ -55,6 +73,12 @@ class Encoder(nn.Module):
     """Stack of ``EncoderLayer`` modules with a final layer-norm."""
 
     def __init__(self, layers: List[EncoderLayer], d_model: int):
+        """Store the layers and create the final norm.
+
+        Args:
+            layers: Encoder layers.
+            d_model: Model width.
+        """
         super().__init__()
         self.layers = nn.ModuleList(layers)
         self.norm = nn.LayerNorm(d_model)
@@ -62,6 +86,15 @@ class Encoder(nn.Module):
     def forward(
         self, x: torch.Tensor, attn_mask: Optional[torch.Tensor] = None
     ) -> torch.Tensor:
+        """Run every layer, then the final norm.
+
+        Args:
+            x: Input ``(B, L, d_model)``.
+            attn_mask: Optional attention mask.
+
+        Returns:
+            Tensor ``(B, L, d_model)``.
+        """
         for layer in self.layers:
             x = layer(x, attn_mask=attn_mask)
         return self.norm(x)

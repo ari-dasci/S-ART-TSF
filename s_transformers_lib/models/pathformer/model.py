@@ -36,6 +36,17 @@ class Pathformer(BaseTransformerModel):
     """
 
     def __init__(self, config: PathformerConfig) -> None:
+        """Build the model and validate the configuration.
+
+        Args:
+            config: A :class:`PathformerConfig`.
+
+        Raises:
+            TypeError: If ``config`` is not a :class:`PathformerConfig`.
+            ValueError: If ``layer_nums`` differs from the number of patch-size
+                groups, ``d_model`` is odd, ``k`` exceeds the experts of a layer,
+                or a patch size does not divide ``seq_len``.
+        """
         self.config = config
         self._validate_config()
         super().__init__(config)
@@ -47,6 +58,11 @@ class Pathformer(BaseTransformerModel):
     # ==================================================================
 
     def _validate_config(self) -> None:
+        """Check that the required config keys are present.
+
+        Raises:
+            ValueError: If a required key is missing.
+        """
         if not isinstance(self.config, PathformerConfig):
             raise TypeError(
                 f"config must be PathformerConfig, got {type(self.config)}"
@@ -72,6 +88,7 @@ class Pathformer(BaseTransformerModel):
                     )
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         c = self.config
         return [
             ("d_model", c.d_model),
@@ -88,6 +105,7 @@ class Pathformer(BaseTransformerModel):
     # ==================================================================
 
     def _build_model(self) -> None:
+        """Create RevIN (optional), the per-channel input projection, the stacked AMS layers and the final seq_len * d_model -> pred_len projection."""
         c = self.config
 
         # RevIN

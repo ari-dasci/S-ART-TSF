@@ -19,6 +19,12 @@ class TTCN(nn.Module):
     """
 
     def __init__(self, input_dim: int, ttcn_dim: int):
+        """Create the network that generates the input-dependent filters.
+
+        Args:
+            input_dim: Features per observation.
+            ttcn_dim: Width of each patch representation.
+        """
         super().__init__()
         self.ttcn_dim = ttcn_dim
         self.filter_generator = nn.Sequential(
@@ -72,6 +78,22 @@ class tPatchGNNEncoder(nn.Module):
         dropout: float,
         use_gradient_checkpointing: bool = False,
     ):
+        """Build the time encoding, the TTCN patch encoder, the transformer and graph layers and the output layer.
+
+        Args:
+            enc_in: Number of variables (graph nodes).
+            n_patches: Patches per series.
+            d_model: Model width.
+            te_dim: Width of the learnable time encoding.
+            node_dim: Width of the node embeddings for graph learning.
+            n_heads: Attention heads of the intra-series transformer.
+            tf_layers: Transformer layers per block.
+            n_layers: Number of (transformer + graph) blocks.
+            hop: Graph diffusion order.
+            outlayer: Temporal aggregation, ``"Linear"`` or ``"CNN"``.
+            dropout: Dropout probability.
+            use_gradient_checkpointing: Recompute the blocks in the backward pass.
+        """
         super().__init__()
         self.enc_in = enc_in
         self.n_patches = n_patches

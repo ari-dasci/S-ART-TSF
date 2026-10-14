@@ -40,6 +40,15 @@ class Spacetimeformer(BaseTransformerModel):
     """
 
     def __init__(self, config: SpacetimeformerConfig):
+        """Validate the configuration and build the model.
+
+        Args:
+            config: A :class:`SpacetimeformerConfig`.
+
+        Raises:
+            TypeError: If ``config`` is not a :class:`SpacetimeformerConfig`.
+            AssertionError: If ``SpacetimeformerConfig.validate()`` rejects a value.
+        """
         self.config = config
         self._validate_config()
         super().__init__(config)
@@ -48,6 +57,7 @@ class Spacetimeformer(BaseTransformerModel):
     # ---------------------------------------------------------------- repr
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         c = self.config
         return [
             ("d_model", c.d_model),
@@ -64,6 +74,12 @@ class Spacetimeformer(BaseTransformerModel):
     # -------------------------------------------------------------- config
 
     def _validate_config(self) -> None:
+        """Check the config type and run its own validation.
+
+        Raises:
+            TypeError: If the config is not a :class:`SpacetimeformerConfig`.
+            AssertionError: If ``SpacetimeformerConfig.validate()`` rejects a value.
+        """
         if not isinstance(self.config, SpacetimeformerConfig):
             raise TypeError(
                 f"config must be SpacetimeformerConfig, got {type(self.config)}"
@@ -87,6 +103,7 @@ class Spacetimeformer(BaseTransformerModel):
         )
 
     def _build_model(self) -> None:
+        """Create the encoder/decoder embeddings, the encoder, the decoder and the forecasting, reconstruction and classification heads."""
         c = self.config
 
         split_length_into = c.enc_in if c.embed_method == "spatio-temporal" else 1
@@ -314,6 +331,20 @@ class Spacetimeformer(BaseTransformerModel):
         loss_fn: nn.Module,
         device: str = "cpu",
     ) -> Tuple[float, Dict[str, Any]]:
+        """Evaluate the model on ``batch`` without gradients.
+
+        The decoder input is the first ``label_len`` steps of ``y_full`` (built from
+        the end of ``x`` and ``y`` when absent) followed by ``pred_len`` zeros.
+
+        Args:
+            batch: Dict with ``x``, ``y`` and optionally ``x_mark``, ``y_mark``, ``y_full``.
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        Returns:
+            ``(loss, {"mse": loss, "mae": ...})``; the ``"mse"`` entry holds the value
+            of ``loss_fn``.
+        """
         self.eval()
         self.to(device)
         c = self.config

@@ -33,6 +33,15 @@ class Reformer(BaseTransformerModel):
     """
 
     def __init__(self, config: ReformerConfig):
+        """Validate the configuration and build the model.
+
+        Args:
+            config: A :class:`ReformerConfig`.
+
+        Raises:
+            TypeError: If ``config`` is not a :class:`ReformerConfig`.
+            AssertionError: If ``ReformerConfig.validate()`` rejects a value.
+        """
         self.config = config
         self._validate_config()
         super().__init__(config)
@@ -41,6 +50,7 @@ class Reformer(BaseTransformerModel):
     # ------------------------------------------------------------------ repr
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         c = self.config
         return [
             ('d_model', c.d_model),
@@ -56,6 +66,12 @@ class Reformer(BaseTransformerModel):
     # --------------------------------------------------------------- config
 
     def _validate_config(self) -> None:
+        """Check the config type and run its own validation.
+
+        Raises:
+            TypeError: If the config is not a :class:`ReformerConfig`.
+            AssertionError: If ``ReformerConfig.validate()`` rejects a value.
+        """
         if not isinstance(self.config, ReformerConfig):
             raise TypeError(
                 f"config must be ReformerConfig, got {type(self.config)}"
@@ -65,6 +81,7 @@ class Reformer(BaseTransformerModel):
     # ---------------------------------------------------------- build model
 
     def _build_model(self) -> None:
+        """Create the embedding, the LSH- or full-attention blocks, the encoder, the channel projection d_model -> c_out and the time projection seq_len -> pred_len."""
         c = self.config
 
         self.embedding = DataEmbedding(c.enc_in, c.d_model, c.dropout)
@@ -147,6 +164,17 @@ class Reformer(BaseTransformerModel):
         raise ValueError(f"Unexpected batch format: {len(batch)} elements")
 
     def train_step(self, batch, optimizer, loss_fn, device='cpu') -> float:
+        """Run one optimisation step on ``batch``.
+
+        Args:
+            batch: Dict with ``x`` and ``y``, or a tuple ``(x, y)`` / ``(x, _, y, ...)``.
+            optimizer: Optimizer to step.
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        Returns:
+            The loss value. Gradients are clipped to norm 1.
+        """
         self.train()
         self.to(device)
         x_enc, y = self._unpack_batch(batch)
@@ -162,6 +190,16 @@ class Reformer(BaseTransformerModel):
         return loss.item()
 
     def eval_step(self, batch, loss_fn, device='cpu') -> Tuple[float, Dict[str, Any]]:
+        """Evaluate the model on ``batch`` without gradients.
+
+        Args:
+            batch: Same layout as in :meth:`train_step`.
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        Returns:
+            ``(loss, {"mse": ..., "mae": ...})``.
+        """
         self.eval()
         self.to(device)
         x_enc, y = self._unpack_batch(batch)
@@ -181,6 +219,15 @@ class Reformer(BaseTransformerModel):
         x_enc: torch.Tensor,
         device: str = 'cpu',
     ) -> torch.Tensor:
+        """Forecast ``x_enc`` in eval mode without gradients.
+
+        Args:
+            x_enc: Input ``(B, seq_len, enc_in)``.
+            device: Device to run on.
+
+        Returns:
+            Forecast ``(B, pred_len, c_out)``.
+        """
         self.eval()
         self.to(device)
         x_enc = x_enc.to(device).float()

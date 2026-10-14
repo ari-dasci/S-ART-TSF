@@ -50,6 +50,7 @@ class TriformerConfig(ForecastBaseConfig):
     use_gradient_checkpointing: bool = False
 
     def to_dict(self):
+        """Return the configuration as a dict."""
         d = super().to_dict()
         return d
 

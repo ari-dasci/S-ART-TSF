@@ -27,11 +27,25 @@ class Time2Vec(nn.Module):
     """Time2Vec learnable time embedding (Kazemi et al., 2019)."""
 
     def __init__(self, input_dim: int, embed_dim: int):
+        """Create the linear and periodic projections.
+
+        Args:
+            input_dim: Number of time covariates.
+            embed_dim: Output width (one linear + ``embed_dim - 1`` periodic components).
+        """
         super().__init__()
         self.linear = nn.Linear(input_dim, 1)
         self.periodic = nn.Linear(input_dim, embed_dim - 1)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Time2Vec embedding: one linear component and ``embed_dim - 1`` sinusoids.
+
+        Args:
+            x: Time covariates ``(B, L, input_dim)``.
+
+        Returns:
+            Tensor ``(B, L, embed_dim)``.
+        """
         # x: (B, L, input_dim)
         lin_part = self.linear(x)                      # (B, L, 1)
         per_part = torch.sin(self.periodic(x))         # (B, L, embed_dim-1)
@@ -45,6 +59,12 @@ class ConvBlock(nn.Module):
     """1-D convolution + batch norm + activation + max-pool for downsampling."""
 
     def __init__(self, split_length_into: int, d_model: int):
+        """Create the circular convolution, batch norm, GELU and max-pool (stride 2).
+
+        Args:
+            split_length_into: Number of independent sub-sequences (variables) in the token axis.
+            d_model: Model width.
+        """
         super().__init__()
         self.split_length = split_length_into
         self.conv = nn.Conv1d(
@@ -56,6 +76,14 @@ class ConvBlock(nn.Module):
         self.pool = nn.MaxPool1d(kernel_size=3, stride=2, padding=1)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Convolve and halve the length of each sub-sequence independently.
+
+        Args:
+            x: Tokens ``(B, split_length_into * L, d_model)``.
+
+        Returns:
+            Tensor ``(B, split_length_into * ceil(L / 2), d_model)``.
+        """
         # x: (batch, seq, d_model)  —  seq may be (split_length * sub_len)
         x = rearrange(
             x, "batch (sl len) d -> (batch sl) d len",
@@ -76,6 +104,12 @@ class Normalization(nn.Module):
     """Flexible normalization: 'layer', 'batch', or 'none'."""
 
     def __init__(self, method: str, d_model: int):
+        """Create the normalisation.
+
+        Args:
+            method: ``"layer"``, ``"batch"`` or anything else for identity.
+            d_model: Model width.
+        """
         super().__init__()
         self.method = method
         if method == "layer":
@@ -86,6 +120,14 @@ class Normalization(nn.Module):
             self.norm = nn.Identity()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Normalise the last dimension (batch norm runs over the channel axis).
+
+        Args:
+            x: Input ``(B, L, d_model)``.
+
+        Returns:
+            Tensor ``(B, L, d_model)``.
+        """
         if self.method == "batch":
             return self.norm(x.transpose(-1, 1)).transpose(-1, 1)
         return self.norm(x)
@@ -122,6 +164,24 @@ class SpacetimeformerEmbedding(nn.Module):
         use_space: bool = True,
         use_given: bool = True,
     ):
+        """Create the value, time, position, "given" and variable embeddings.
+
+        Args:
+            d_y: Number of variables.
+            d_x: Number of time covariates.
+            d_model: Model width.
+            time_emb_dim: Time2Vec width per time covariate.
+            method: ``"spatio-temporal"`` (one token per variable and step) or ``"temporal"``.
+            downsample_convs: Number of :class:`ConvBlock` downsampling layers (encoder only).
+            start_token_len: Steps of known context at the start of the decoder input.
+            is_encoder: Embed the encoder (applies the downsampling convolutions).
+            position_emb: ``"t2v"`` for Time2Vec positions, anything else for a learned table.
+            max_seq_len: Longest sequence for the position table.
+            use_val: Embed the values (zeros otherwise).
+            use_time: Embed the time covariates (zeros otherwise).
+            use_space: Embed the variable index (zeros otherwise).
+            use_given: Embed whether each value is given or to be predicted.
+        """
         super().__init__()
         self.method = method
         self.d_y = d_y
@@ -190,6 +250,15 @@ class SpacetimeformerEmbedding(nn.Module):
     def _temporal_embed(
         self, y: torch.Tensor, x: torch.Tensor,
     ) -> tuple[torch.Tensor, torch.Tensor, None]:
+        """Embed in temporal mode: one token per step with all variables as features.
+
+        Args:
+            y: Values ``(B, L, d_y)`` (NaNs are zeroed).
+            x: Time covariates ``(B, L, d_x)``.
+
+        Returns:
+            ``(embedding, zeros_like(embedding), None)``.
+        """
         bs, length, d_y = y.shape
 
         y = torch.nan_to_num(y)
@@ -240,6 +309,16 @@ class SpacetimeformerEmbedding(nn.Module):
     def _spatio_temporal_embed(
         self, y: torch.Tensor, x: torch.Tensor,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Embed in spatio-temporal mode: one token per variable and step.
+
+        Args:
+            y: Values ``(B, L, d_y)``.
+            x: Time covariates ``(B, L, d_x)``.
+
+        Returns:
+            ``(value_time_embedding, space_embedding, variable_index)``; the embeddings
+            are ``(B, d_y * L', d_model)`` with ``L'`` the length after downsampling.
+        """
         batch, length, dy = y.shape
 
         # Position embedding — repeated for each variable

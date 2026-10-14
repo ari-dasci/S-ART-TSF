@@ -51,6 +51,11 @@ class ScaleformerDefaultBackbone(nn.Module):
     """Default shared encoder-decoder backbone for Scaleformer."""
 
     def __init__(self, config: ScaleformerConfig) -> None:
+        """Build the default transformer encoder and decoder.
+
+        Args:
+            config: The model configuration.
+        """
         super().__init__()
         c = config
         self.encoder = Encoder(
@@ -82,6 +87,15 @@ class ScaleformerDefaultBackbone(nn.Module):
         )
 
     def forward(self, enc_emb: torch.Tensor, dec_emb: torch.Tensor) -> torch.Tensor:
+        """Encode, then decode with cross-attention to the encoder output.
+
+        Args:
+            enc_emb: Encoder embedding ``(B, L_enc, d_model)``.
+            dec_emb: Decoder embedding ``(B, L_dec, d_model)``.
+
+        Returns:
+            Decoder output ``(B, L_dec, c_out)``.
+        """
         memory = self.encoder(enc_emb)
         return self.decoder(dec_emb, memory)
 
@@ -107,6 +121,16 @@ class Scaleformer(BaseTransformerModel):
         config: ScaleformerConfig,
         backbone: Optional[nn.Module] = None,
     ):
+        """Validate the configuration and build the multi-scale model.
+
+        Args:
+            config: A :class:`ScaleformerConfig`.
+            backbone: Optional encoder-decoder replacing the default one.
+
+        Raises:
+            TypeError: If ``config`` is not a :class:`ScaleformerConfig`.
+            AssertionError: If ``ScaleformerConfig.validate()`` rejects a value.
+        """
         self.config = config
         self._validate_config()
         super().__init__(config)
@@ -116,6 +140,7 @@ class Scaleformer(BaseTransformerModel):
     # ---------------------------------------------------------------- repr
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         c = self.config
         return [
             ("d_model", c.d_model),
@@ -132,6 +157,12 @@ class Scaleformer(BaseTransformerModel):
     # -------------------------------------------------------------- config
 
     def _validate_config(self) -> None:
+        """Check the config type and run its own validation.
+
+        Raises:
+            TypeError: If the config is not a :class:`ScaleformerConfig`.
+            AssertionError: If ``ScaleformerConfig.validate()`` rejects a value.
+        """
         if not isinstance(self.config, ScaleformerConfig):
             raise TypeError(
                 f"config must be ScaleformerConfig, got {type(self.config)}"
@@ -141,6 +172,11 @@ class Scaleformer(BaseTransformerModel):
     # --------------------------------------------------------- build model
 
     def _build_model(self) -> None:
+        """Create the scale-aware embeddings, the (default or injected) backbone and the moving-average downsampler.
+
+        Raises:
+            ValueError: If ``config.backbone`` is not supported and no backbone was injected.
+        """
         c = self.config
 
         # Shared encoder / decoder embeddings
@@ -356,6 +392,20 @@ class Scaleformer(BaseTransformerModel):
         loss_fn: nn.Module,
         device: str = "cpu",
     ) -> Tuple[float, Dict[str, Any]]:
+        """Evaluate the model on ``batch`` without gradients.
+
+        The decoder input is the first ``label_len`` steps of ``y_full`` (built from
+        the end of ``x`` and ``y`` when absent) followed by ``pred_len`` zeros.
+
+        Args:
+            batch: Dict with ``x``, ``y`` and optionally ``x_mark``, ``y_mark``, ``y_full``.
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        Returns:
+            ``(loss, {"mse": loss, "mae": ...})``; the ``"mse"`` entry holds the value
+            of ``loss_fn``.
+        """
         self.eval()
         self.to(device)
 

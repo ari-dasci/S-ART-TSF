@@ -17,6 +17,15 @@ class EncoderLayer(nn.Module):
         dropout: float = 0.1,
         activation: str = "relu",
     ):
+        """Create the feed-forward and normalisation layers around the attention.
+
+        Args:
+            attention: Self-attention layer.
+            d_model: Model width.
+            d_ff: Feed-forward width (default ``4 * d_model``).
+            dropout: Dropout probability.
+            activation: ``"relu"`` or anything else for GELU.
+        """
         super().__init__()
         d_ff = d_ff or 4 * d_model
         self.attention = attention
@@ -54,6 +63,13 @@ class Encoder(nn.Module):
         norm_layer: nn.Module | None = None,
         use_gradient_checkpointing: bool = False,
     ):
+        """Store the layers and the optional final norm.
+
+        Args:
+            layers: Encoder layers.
+            norm_layer: Applied after the last layer, if given.
+            use_gradient_checkpointing: Recompute each layer in the backward pass.
+        """
         super().__init__()
         self.layers = nn.ModuleList(layers)
         self.norm = norm_layer

@@ -38,6 +38,16 @@ class Projector(nn.Module):
         output_dim: int,
         kernel_size: int = 3,
     ) -> None:
+        """Create the series convolution and the MLP.
+
+        Args:
+            enc_in: Number of input channels.
+            seq_len: Input length (convolution channels: the time axis is compressed to 1).
+            hidden_dims: Widths of the hidden layers.
+            hidden_layers: Number of hidden layers.
+            output_dim: Output width (1 for tau, ``seq_len`` for delta).
+            kernel_size: Kernel size of the series convolution.
+        """
         super().__init__()
         # Compress temporal dimension to 1
         self.series_conv = nn.Conv1d(
@@ -76,6 +86,11 @@ class NonstationaryDefaultBackbone(nn.Module):
     """Default encoder-decoder backbone used by NonstationaryTransformer."""
 
     def __init__(self, config: NonstationaryTransformerConfig) -> None:
+        """Build the encoder and decoder with de-stationary attention.
+
+        Args:
+            config: The model configuration.
+        """
         super().__init__()
 
         self.encoder = Encoder(
@@ -139,6 +154,17 @@ class NonstationaryDefaultBackbone(nn.Module):
         tau: torch.Tensor,
         delta: torch.Tensor,
     ) -> Tuple[torch.Tensor, Optional[List[torch.Tensor]]]:
+        """Encode, then decode with cross-attention to the encoder output.
+
+        Args:
+            enc_emb: Encoder embedding ``(B, seq_len, d_model)``.
+            dec_emb: Decoder embedding ``(B, label_len + pred_len, d_model)``.
+            tau: De-stationary scale factor.
+            delta: De-stationary shift.
+
+        Returns:
+            ``(decoder_output, encoder_attentions)``.
+        """
         enc_out, attns = self.encoder(enc_emb, tau=tau, delta=delta)
         dec_out = self.decoder(dec_emb, enc_out, tau=tau, delta=delta)
         return dec_out, attns
@@ -164,6 +190,12 @@ class NonstationaryTransformer(BaseTransformerModel):
         config: Any,
         backbone: Optional[nn.Module] = None,
     ) -> None:
+        """Build the embeddings, the backbone and the tau / delta projectors.
+
+        Args:
+            config: A :class:`NonstationaryTransformerConfig` or a dict of its fields.
+            backbone: Optional encoder-decoder replacing the default one.
+        """
         if isinstance(config, dict):
             config = NonstationaryTransformerConfig(**config)
 
@@ -225,6 +257,7 @@ class NonstationaryTransformer(BaseTransformerModel):
     # ------------------------------------------------------------------
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         c = self.config_obj
         return [
             ("d_model", c.d_model),
@@ -239,6 +272,11 @@ class NonstationaryTransformer(BaseTransformerModel):
         ]
 
     def _validate_config(self) -> None:
+        """Check that the required config keys are present.
+
+        Raises:
+            ValueError: If a required key is missing.
+        """
         required = [
             "seq_len", "label_len", "pred_len",
             "enc_in", "dec_in", "c_out",
@@ -382,6 +420,20 @@ class NonstationaryTransformer(BaseTransformerModel):
         loss_fn: nn.Module,
         device: str = "cpu",
     ) -> Tuple[float, Dict[str, Any]]:
+        """Evaluate the model on ``batch`` without gradients.
+
+        The decoder input is the first ``label_len`` steps of ``y_full`` (the end
+        of the history; ``y`` if absent) followed by ``pred_len`` zeros.
+
+        Args:
+            batch: Dict with ``x``, ``y`` and optionally ``x_mark``, ``y_mark``, ``y_full``.
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        Returns:
+            ``(loss, {"mse": loss, "mae": ...})``; the ``"mse"`` entry holds the value
+            of ``loss_fn``.
+        """
         with torch.no_grad():
             x = batch["x"].float().to(device)
             _xm = batch.get("x_mark")

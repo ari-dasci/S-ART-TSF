@@ -14,6 +14,11 @@ class LearnableTimeEncoding(nn.Module):
     """
 
     def __init__(self, te_dim: int):
+        """Create the linear and periodic projections of the time stamps.
+
+        Args:
+            te_dim: Output width (1 linear + ``te_dim - 1`` periodic components).
+        """
         super().__init__()
         self.te_scale = nn.Linear(1, 1)
         self.te_periodic = nn.Linear(1, te_dim - 1)
@@ -34,6 +39,12 @@ class PositionalEncoding(nn.Module):
     """Standard sinusoidal positional encoding."""
 
     def __init__(self, d_model: int, max_len: int = 512):
+        """Precompute the fixed sinusoidal table.
+
+        Args:
+            d_model: Model width.
+            max_len: Longest supported sequence.
+        """
         super().__init__()
         pe = torch.zeros(max_len, d_model)
         position = torch.arange(0, max_len, dtype=torch.float).unsqueeze(1)

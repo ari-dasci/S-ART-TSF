@@ -35,6 +35,7 @@ class DSAttention(nn.Module):
         attention_dropout: float = 0.1,
         output_attention: bool = False,
     ) -> None:
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.scale = scale
         self.mask_flag = mask_flag
@@ -133,6 +134,15 @@ class AttentionLayer(nn.Module):
         d_keys: Optional[int] = None,
         d_values: Optional[int] = None,
     ) -> None:
+        """Wrap an inner attention with Q, K, V and output projections.
+
+        Args:
+            attention: Inner attention (for example :class:`DSAttention`).
+            d_model: Model width.
+            n_heads: Number of heads.
+            d_keys: Width per head of queries and keys (default ``d_model // n_heads``).
+            d_values: Width per head of values (default ``d_model // n_heads``).
+        """
         super().__init__()
         d_keys = d_keys or (d_model // n_heads)
         d_values = d_values or (d_model // n_heads)

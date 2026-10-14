@@ -19,6 +19,11 @@ class FullAttention(nn.Module):
     """
 
     def __init__(self, dropout: float = 0.0):
+        """Store the attention dropout.
+
+        Args:
+            dropout: Dropout on the attention weights, used only in training mode.
+        """
         super().__init__()
         self.attn_dropout = dropout
 
@@ -44,6 +49,13 @@ class AttentionLayer(nn.Module):
     """
 
     def __init__(self, d_model: int, n_heads: int, dropout: float = 0.0):
+        """Create the Q, K, V and output projections around full attention.
+
+        Args:
+            d_model: Model width.
+            n_heads: Number of heads.
+            dropout: Attention dropout.
+        """
         super().__init__()
         self.n_heads = n_heads
         d_k = d_model // n_heads
