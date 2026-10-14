@@ -86,3 +86,16 @@ def test_empty_snapshot_is_not_cached(fake_cache):
     """An empty snapshot directory does not count as downloaded weights."""
     (fake_cache / "models--amazon--chronos-2" / "snapshots" / "empty").mkdir(parents=True)
     assert not av.weights_cached("amazon/chronos-2", fake_cache)
+
+
+def test_known_issue_blocks_the_model(fake_cache, monkeypatch):
+    """A documented known issue makes an otherwise runnable model not ready."""
+    from s_transformers_lib import model_cards
+
+    docs = dict(model_cards.load_model_docs())
+    docs["chronos_bolt"] = {**docs["chronos_bolt"], "known_issue": "broken for testing"}
+    monkeypatch.setattr(av, "load_model_docs", lambda: docs)
+    monkeypatch.setattr(av, "_module_installed", lambda name: True)
+    _add_snapshot(fake_cache, "amazon/chronos-bolt-small")
+    result = check_availability("chronos_bolt", cache_dir=fake_cache)
+    assert not result.can_forecast_zero_shot and "known issue: broken for testing" in result.reasons

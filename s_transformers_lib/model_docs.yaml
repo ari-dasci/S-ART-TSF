@@ -7,6 +7,8 @@
 #   summary          One sentence: what the architecture does.
 #   paper            The original method, as cited in the model's code.
 #   selection_hints  good_for / avoid_when: practical guidance, kept factual.
+#   known_issue      A verified problem that makes the model unfit for use; while
+#                    present, availability reports the model as not ready.
 #   requirements     Pretrained (zero-shot) wrappers only: what must be installed
 #                    or downloaded before the model can run. Read by
 #                    s_transformers_lib.availability.
@@ -79,6 +81,8 @@ chronos2:
     install: pip install 'chronos-forecasting>=2.0'
     weights:
     - amazon/chronos-2
+    native_prediction_length: 1024
+    max_context_length: 8192
 
 chronos_bolt:
   summary: Pretrained foundation model (Amazon, Chronos family; 9M-205M parameters); fast zero-shot forecasts, each channel treated as an independent series.
@@ -188,6 +192,7 @@ lag_llama:
     - zero-shot univariate forecasting
     avoid_when:
     - long horizons on CPU (one forward pass per step and channel)
+  known_issue: "Forecasts of this wrapper are far off (benchmark MAE 8-15x that of the other models; negative values on positive series). The architecture settings are being checked against the official implementation; do not use it until this note is removed."
   requirements:
     python_packages:
     - safetensors

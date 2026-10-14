@@ -190,9 +190,12 @@ def test_predict_all_canonical_models(model_name: str) -> None:
     if capabilities(model_name).is_pretrained_zeroshot:
         # A pretrained wrapper can only run where its package, Python version
         # and weights are present; say exactly what is missing instead of failing.
+        # (A documented known issue is about forecast quality, not about the
+        # predict() contract tested here, so it does not skip the test.)
         availability = check_availability(model_name)
-        if not availability.can_forecast_zero_shot:
-            pytest.skip(f"{model_name} cannot run here: {'; '.join(availability.reasons)}")
+        blocking = [r for r in availability.reasons if not r.startswith("known issue")]
+        if blocking:
+            pytest.skip(f"{model_name} cannot run here: {'; '.join(blocking)}")
     model = _build_model(model_name)
     model.eval()
 

@@ -44,6 +44,8 @@ class ModelCard:
             needs at run time (empty for models trained from scratch).
         config_schema: JSON Schema of the model's config (empty when not requested).
         runtime: Empirical evidence from a benchmark, with its provenance.
+        known_issue: A verified problem that makes the model unfit for use
+            (empty when there is none).
         notes: Problems found while building the card (for example a config
             schema that could not be generated).
     """
@@ -58,6 +60,7 @@ class ModelCard:
     requirements: dict[str, Any] = field(default_factory=dict)
     config_schema: dict[str, Any] = field(default_factory=dict)
     runtime: dict[str, Any] = field(default_factory=dict)
+    known_issue: str = ""
     notes: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -124,5 +127,6 @@ def describe_model(name: str, *, with_config_schema: bool = True) -> ModelCard:
         requirements=docs.get("requirements", {}),
         config_schema=config_schema,
         runtime=_load_runtime_evidence().get(key, {}),
+        known_issue=docs.get("known_issue", ""),
         notes=notes,
     )

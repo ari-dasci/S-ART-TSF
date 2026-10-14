@@ -41,8 +41,9 @@ class Availability:
         model: Canonical model key.
         is_pretrained_zeroshot: The model ships pretrained weights.
         needs_training: The model must be trained with ``fit()`` before use.
-        can_forecast_zero_shot: The model is pretrained and everything it needs
-            to forecast right now is present (or can be downloaded).
+        can_forecast_zero_shot: The model is pretrained, everything it needs to
+            forecast right now is present (or can be downloaded) and it has no
+            known issue (``known_issue`` in ``model_docs.yaml``).
         missing_packages: Importable modules that are not installed.
         python_ok: The running Python satisfies the model's minimum version.
         weights: Status of each weight repository: ``"cached"`` (on disk),
@@ -145,8 +146,11 @@ def check_availability(name: str, *, cache_dir: Path | None = None) -> Availabil
             ],
         )
 
-    runtime = load_model_docs().get(key, {}).get("requirements", {})
+    docs = load_model_docs().get(key, {})
+    runtime = docs.get("requirements", {})
     reasons: list[str] = []
+    if docs.get("known_issue"):
+        reasons.append(f"known issue: {docs['known_issue']}")
 
     missing = [m for m in runtime.get("python_packages", []) if not _module_installed(m)]
     if missing:
