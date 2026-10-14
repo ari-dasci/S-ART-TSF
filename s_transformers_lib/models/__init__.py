@@ -93,6 +93,8 @@ __all__ = [
 
 # Backward-compat alias (old typo in __all__).
 _COMPAT_ALIASES = {
+    "LagLlamaPretrained": "LagLlama",
+    "LagLlamaPretrainedConfig": "LagLlamaConfig",
     "ETSFormerConfig": "ETSformerConfig",
     "SpaceTimeFormer": "Spacetimeformer",
     "SpaceTimeFormerConfig": "SpacetimeformerConfig",
@@ -104,6 +106,8 @@ _COMPAT_ALIASES = {
 
 
 _CANONICAL_NAME_POLICY = {
+    "LagLlamaPretrained": "LagLlama",
+    "LagLlamaPretrainedConfig": "LagLlamaConfig",
     "ETSFormerConfig": "ETSformerConfig",
     "SpaceTimeFormer": "Spacetimeformer",
     "SpaceTimeFormerConfig": "SpacetimeformerConfig",

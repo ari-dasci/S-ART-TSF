@@ -6,9 +6,9 @@ in the unified benchmark API. Weights are downloaded from HuggingFace
 automatically on the first ``predict()`` call.
 
 Model IDs:
-    - amazon/chronos-bolt-tiny   (~1 M params)
-    - amazon/chronos-bolt-mini   (~7 M params)
-    - amazon/chronos-bolt-small  (~21 M params, default)
+    - amazon/chronos-bolt-tiny   (~9 M params)
+    - amazon/chronos-bolt-mini   (~21 M params)
+    - amazon/chronos-bolt-small  (~48 M params, default)
     - amazon/chronos-bolt-base   (~205 M params)
 """
 

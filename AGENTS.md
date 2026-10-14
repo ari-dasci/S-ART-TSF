@@ -75,7 +75,7 @@ prediction = out.prediction          # (B, pred_len, C) point forecast — alway
 | `static` | special | TFT-style static covariates |
 | `t` | special | continuous-time models (`contiformer`, `contiformer_fast`) |
 | `x_time`, `x_mask`, `pred_time` | special | irregular-series models (`tpatchgnn`) only |
-| `return_quantiles` | optional | probabilistic models (`lag_llama`, `chronos2`) |
+| `return_quantiles` | optional | interface support; the pretrained wrappers (`chronos2`, `lag_llama`) return the median point forecast only |
 | `return_all_scales` | optional | multi-scale models (`scaleformer`) |
 
 ### `ForecastOutput` fields
@@ -105,7 +105,7 @@ and **Suggested Model Batteries**. Prefer those as the source of truth. Condense
 | Distribution shift / non-stationary data | `nonstationary_transformer` → `autoformer` → `scaleformer` | Preserves non-stationary structure normalization would destroy. |
 | Strong seasonality + trend | `autoformer` → `fedformer` → `etsformer` | Decomposition-based families. |
 | Known future covariates (calendar, promotions) | `tft` → `timexer` → `informer` | TFT also yields variable-importance scores. |
-| Probabilistic / calibrated intervals | `lag_llama` → `chronos2` → `tft` | Set `return_quantiles=True` in `ForecastInput`. |
+| Probabilistic / calibrated intervals | none exposed yet | The pretrained foundation models have quantile heads but their wrappers return the median point forecast. |
 | Interpretability required | `tft` → `etsformer` → `autoformer` | |
 | Very long sequences / tight VRAM | `reformer` → `triformer` → `pyraformer` | Sub-quadratic attention. |
 | Irregularly sampled / missing timestamps | `tpatchgnn` → `contiformer` | Need `x_time` / `x_mask` / `pred_time` (see §4). |
@@ -167,12 +167,12 @@ config when available before reducing batch size.
 
 ### Speed / inference behaviour
 
-- **`lag_llama`** does **autoregressive** inference: `pred_len` sequential forward passes. At
-  `pred_len=96` it is ~96× slower than parallel-decoding models. Budget time accordingly and prefer
-  it only when its lag-conditioned probabilistic forecasts are the goal. Its `eval_step` returns
-  `(float, Tensor)` (not `(float, dict)`) — do not assume a dict if you read `eval_step()` output.
-- **`chronos2`** uses fast **parallel** decoding (not autoregressive), so it is cheap at inference.
-  Note it currently trains from scratch — see *Foundation-style models* below.
+- **`lag_llama`** (official pretrained weights, zero-shot) does **autoregressive** inference:
+  `pred_len` sequential forward passes per channel. At `pred_len=96` it is ~96× slower than
+  parallel-decoding models; inference cost grows faster than linearly with the horizon. Budget time
+  accordingly. A larger batch size speeds it up without changing the forecasts (zero-shot).
+- **`chronos2`** (official pretrained weights, zero-shot) uses fast **parallel** decoding, so it is
+  cheap at inference.
 
 ### Shape & divisibility constraints (cause init/runtime errors)
 
@@ -201,25 +201,17 @@ Most models run on the core stack (`torch`, `einops`, `numpy`, `pandas`). A few 
 
 If an import fails, install the missing extra under the active environment before retrying.
 
-### Foundation-style models (`lag_llama`, `chronos2`)
+### Foundation models (`chronos2`, `chronos_bolt`, `lag_llama`, `toto2`)
 
-These are foundation-model-style architectures (decoder-only causal lag modeling / universal patch-
-token forecasting) whose practical value is highest when **initialized from pretrained weights**.
-**This library currently ships *inspired* reimplementations, not the official checkpoints**, so they
-**train from scratch** and will not deliver zero-shot accuracy out of the box. Implications for an
-agent:
+These models are only offered **with their official pretrained weights** and run **zero-shot**:
+`fit()` is a no-op and training them from scratch is not supported (it would defeat their purpose).
+The former names `chronos2_pretrained` and `lag_llama_pretrained` are accepted as aliases.
 
-- Do not expect the published zero-shot numbers from the original Chronos-2 / Lag-Llama papers — you
-  are training a same-architecture model on your own data.
-- If a future release adds pretrained-checkpoint loading, prefer initializing from those weights and
-  treat these models as zero-/few-shot forecasters (much lower training cost, strong cold-start).
-  Re-check this section against the library version you are using.
-
-### Probabilistic-loss flags
-
-- For `lag_llama` and `chronos2`, `use_pinball_loss=True` **silently overrides** the loss function.
-  For point-forecast benchmarking set `use_pinball_loss=False`; enable it only when you explicitly
-  want quantile/pinball training, and then read `out.quantiles` with `return_quantiles=True`.
+- `chronos2` forecasts the channels of a window jointly (multivariate group attention) by default;
+  set `multivariate=False` for channel-independent univariate inference.
+- `chronos_bolt` and `lag_llama` forecast each channel independently (univariate models).
+- `toto2` needs its own Python >= 3.12 environment (see the README).
+- Their quantile/distribution heads are reduced to a median point forecast by the wrappers.
 
 ### Output shape / tuple peculiarities (handled by the API, but be aware)
 

@@ -48,8 +48,8 @@ cats:
   supports_regular_mts: true
   supports_univariate: true
 chronos2:
-  family: encoder_only
-  is_pretrained_zeroshot: false
+  family: pretrained_zeroshot
+  is_pretrained_zeroshot: true
   requires_exogenous: false
   requires_irregular_times: false
   requires_spatial_structure: false
@@ -147,15 +147,6 @@ itransformer:
   supports_regular_mts: true
   supports_univariate: true
 lag_llama:
-  family: encoder_only
-  is_pretrained_zeroshot: false
-  requires_exogenous: false
-  requires_irregular_times: false
-  requires_spatial_structure: false
-  requires_time_marks: false
-  supports_regular_mts: true
-  supports_univariate: true
-lag_llama_pretrained:
   family: pretrained_zeroshot
   is_pretrained_zeroshot: true
   requires_exogenous: false

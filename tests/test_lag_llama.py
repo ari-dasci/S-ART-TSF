@@ -1,202 +1,110 @@
-"""Unit tests for Lag-Llama model."""
+"""Unit tests for the zero-shot Lag-Llama wrapper (official pretrained weights).
 
+These tests exercise the wrapper's logic (config, registration and aliases,
+per-channel autoregressive decoding, scaling round trip) WITHOUT downloading
+the pretrained weights: the backbone is replaced by a light stub.
+"""
+
+import numpy as np
 import pytest
 import torch
-import torch.nn as nn
 
+from s_transformers_lib.models import create_model, get_config_class, list_models
 from s_transformers_lib.models.lag_llama import (
     LagLlama,
     LagLlamaConfig,
-    RMSNorm,
-    CausalSelfAttention,
-    LagLlamaMLP,
-    LagLlamaBlock,
+    LagLlamaPretrained,
+    LagLlamaPretrainedConfig,
 )
-from tests.test_utils import DataGenerator, ModelValidator
 
 
 class TestLagLlamaConfig:
-    """Test LagLlamaConfig dataclass."""
+    """Configuration defaults and validation."""
 
-    def test_default_values(self):
-        config = LagLlamaConfig()
-        assert config.seq_len == 96
-        assert config.pred_len == 24
-        assert config.enc_in == 7
-        assert config.n_layer == 4
+    def test_default_values_match_the_checkpoint(self):
+        """Defaults match the official checkpoint shapes."""
+        c = LagLlamaConfig()
+        assert c.hf_repo == "time-series-foundation-models/Lag-Llama"
+        assert (c.d_model, c.n_layers, c.n_heads, c.d_ff) == (144, 8, 8, 512)
+        assert len(c.lags_seq) == 90
 
-    def test_custom_values(self):
-        config = LagLlamaConfig(seq_len=64, pred_len=16, n_layer=2, n_head=2, n_embd_per_head=16)
-        assert config.seq_len == 64
-        assert config.pred_len == 16
-        assert config.n_layer == 2
-        assert config.n_head == 2
-
-    def test_invalid_lags(self):
+    def test_invalid_values_raise(self):
+        """Invalid sizes are rejected."""
         with pytest.raises(ValueError):
-            LagLlamaConfig(lags_seq=(1, 0, 3))
+            LagLlamaConfig(pred_len=0)
+        with pytest.raises(ValueError):
+            LagLlamaConfig(d_model=145, n_heads=8)
 
 
-class TestLagLlamaSubcomponents:
-    """Test core decoder components."""
+class TestLagLlamaRegistration:
+    """Registry, aliases and backward-compatible names."""
 
-    def test_rms_norm_shape(self):
-        layer = RMSNorm(32)
-        x = torch.randn(2, 8, 32)
-        out = layer(x)
-        assert out.shape == x.shape
-        ModelValidator.validate_no_nan_inf(out)
+    def test_registered_as_lag_llama(self):
+        """``lag_llama`` is the pretrained wrapper."""
+        assert "lag_llama" in list_models()
+        assert "lag_llama_pretrained" not in list_models()
+        assert get_config_class("lag_llama") is LagLlamaConfig
 
-    def test_attention_shape(self):
-        attn = CausalSelfAttention(d_model=64, n_head=4, dropout=0.0)
-        x = torch.randn(3, 20, 64)
-        out = attn(x)
-        assert out.shape == x.shape
-        ModelValidator.validate_no_nan_inf(out)
-
-    def test_mlp_shape(self):
-        mlp = LagLlamaMLP(d_model=64, multiple_of=32, dropout=0.0)
-        x = torch.randn(2, 10, 64)
-        out = mlp(x)
-        assert out.shape == x.shape
-        ModelValidator.validate_no_nan_inf(out)
-
-    def test_block_shape(self):
-        block = LagLlamaBlock(d_model=64, n_head=4, dropout=0.0, multiple_of=32)
-        x = torch.randn(2, 10, 64)
-        out = block(x)
-        assert out.shape == x.shape
-        ModelValidator.validate_no_nan_inf(out)
-
-
-class TestLagLlamaModel:
-    """Test LagLlama end-to-end behavior."""
-
-    @pytest.fixture
-    def config(self):
-        return LagLlamaConfig(
-            seq_len=64,
-            pred_len=16,
-            enc_in=5,
-            c_out=5,
-            n_layer=2,
-            n_head=2,
-            n_embd_per_head=16,
-            d_ff_multiple_of=32,
-            dropout=0.0,
-            lags_seq=(1, 2, 3, 6, 12),
-            quantiles=(0.1, 0.5, 0.9),
-            scaling="mean",
-        )
-
-    @pytest.fixture
-    def model(self, config):
-        return LagLlama(config)
-
-    def test_init(self, model):
+    def test_former_name_is_an_alias(self):
+        """``lag_llama_pretrained`` and the old class names still work."""
+        model = create_model("lag_llama_pretrained", config={"pred_len": 4})
         assert isinstance(model, LagLlama)
-        assert hasattr(model, "input_proj")
-        assert hasattr(model, "blocks")
-        assert hasattr(model, "quantile_head")
+        assert LagLlamaPretrained is LagLlama
+        assert LagLlamaPretrainedConfig is LagLlamaConfig
 
-    def test_forward_shape(self, model):
-        x = torch.randn(2, 64, 5)
-        model.eval()
-        with torch.no_grad():
-            out = model(x)
-        assert out.shape == (2, 16, 5)
-        ModelValidator.validate_no_nan_inf(out)
+    def test_create_model_without_download(self):
+        """Construction is lazy: no backbone / weights are loaded."""
+        model = create_model("lag_llama", config={"pred_len": 4})
+        assert model._backbone is None
 
-    def test_forward_with_quantiles(self, model):
-        x = torch.randn(2, 64, 5)
-        model.eval()
-        with torch.no_grad():
-            point, quantiles = model(x, return_quantiles=True)
-        assert point.shape == (2, 16, 5)
-        assert quantiles.shape == (2, 3, 16, 5)
-        ModelValidator.validate_no_nan_inf(point)
-        ModelValidator.validate_no_nan_inf(quantiles)
-
-    def test_forward_batch_sizes(self, model):
-        model.eval()
-        for batch_size in [1, 2, 4]:
-            x = torch.randn(batch_size, 64, 5)
-            with torch.no_grad():
-                out = model(x)
-            assert out.shape == (batch_size, 16, 5)
-
-    def test_invalid_seq_len_raises(self, model):
-        x = torch.randn(2, 63, 5)
-        with pytest.raises(ValueError):
-            _ = model(x)
-
-    def test_zero_input_no_nan(self, model):
-        x = torch.zeros(2, 64, 5)
-        model.eval()
-        with torch.no_grad():
-            out = model(x)
-        ModelValidator.validate_no_nan_inf(out)
-
-    def test_state_dict_roundtrip(self, config):
-        model = LagLlama(config)
-        model.eval()
-        x = torch.randn(2, 64, 5)
-        with torch.no_grad():
-            out_before = model(x)
-
-        reloaded = LagLlama(config)
-        reloaded.load_state_dict(model.state_dict())
-        reloaded.eval()
-        with torch.no_grad():
-            out_after = reloaded(x)
-
-        assert torch.allclose(out_before, out_after, atol=1e-6, rtol=1e-5)
+    def test_declares_zeroshot_capabilities(self):
+        """Declared as a zero-shot pretrained model."""
+        from s_transformers_lib.models.lag_llama.config import CAPABILITIES
+        assert CAPABILITIES.is_pretrained_zeroshot is True
 
 
-class TestLagLlamaTrainEval:
-    """Test train_step and eval_step interfaces."""
+class _StubBackbone:
+    """Stand-in for the LLaMA backbone: predicts 1.0 (normalised) at every step."""
 
-    @pytest.fixture
-    def setup(self):
-        config = LagLlamaConfig(
-            seq_len=64,
-            pred_len=16,
-            enc_in=5,
-            c_out=5,
-            n_layer=1,
-            n_head=2,
-            n_embd_per_head=16,
-            d_ff_multiple_of=32,
-            dropout=0.0,
-            lags_seq=(1, 2, 4, 8),
-            use_pinball_loss=True,
-        )
-        model = LagLlama(config)
-        optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
-        loss_fn = nn.MSELoss()
-        return model, optimizer, loss_fn
+    def __init__(self):
+        self.calls = 0
 
-    def test_train_step(self, setup):
-        model, optimizer, loss_fn = setup
-        batch = DataGenerator.generate_dummy_data(
-            batch_size=2,
-            seq_len=64,
-            pred_len=16,
-            n_features=5,
-        )
-        loss = model.train_step(batch, optimizer, loss_fn, device="cpu")
-        assert isinstance(loss, float)
-        assert loss > 0
+    def __call__(self, feats):
+        self.calls += 1
+        B, T, _ = feats.shape
+        loc = torch.ones(B, T, 1)
+        return loc, torch.ones(B, T, 1), torch.ones(B, T, 1)
 
-    def test_eval_step(self, setup):
-        model, _, loss_fn = setup
-        batch = DataGenerator.generate_dummy_data(
-            batch_size=2,
-            seq_len=64,
-            pred_len=16,
-            n_features=5,
-        )
-        loss, metrics = model.eval_step(batch, loss_fn, device="cpu")
-        assert isinstance(loss, float)
-        assert isinstance(metrics, dict)
-        assert "mse" in metrics and "mae" in metrics
+
+def _model_with_stub(pred_len: int = 3):
+    """Wrapper with the stub backbone injected."""
+    model = create_model("lag_llama", config={"pred_len": pred_len, "seq_len": 64})
+    stub = _StubBackbone()
+    object.__setattr__(model, "_backbone", stub)
+    model._ensure_backbone = lambda device: None  # type: ignore[method-assign]
+    return model, stub
+
+
+class TestLagLlamaPredict:
+    """Autoregressive decoding and scaling."""
+
+    def test_output_shape_and_autoregressive_steps(self):
+        """Output is (B, pred_len, C); one backbone call per step and channel."""
+        model, stub = _model_with_stub(pred_len=3)
+        x = np.abs(np.random.randn(2, 64, 4)).astype("float32") + 1.0
+        out = model._run_pretrained_predict(x, "cpu")
+        assert out.shape == (2, 3, 4) and out.dtype == np.float32
+        assert stub.calls == 3 * 4   # pred_len steps x channels
+
+    def test_prediction_is_rescaled_to_the_original_range(self):
+        """A normalised prediction of 1.0 maps back to the series' mean-abs scale."""
+        model, _ = _model_with_stub(pred_len=2)
+        x = np.full((1, 64, 1), 5.0, dtype="float32")   # mean-abs scale = 5
+        out = model._run_pretrained_predict(x, "cpu")
+        assert np.allclose(out, 5.0)
+
+    def test_train_and_eval_steps_are_noops(self):
+        """Zero-shot: train_step / eval_step do nothing and return NaN."""
+        model, _ = _model_with_stub()
+        assert np.isnan(model.train_step({}, None, None))
+        assert np.isnan(model.eval_step({}, None)[0])

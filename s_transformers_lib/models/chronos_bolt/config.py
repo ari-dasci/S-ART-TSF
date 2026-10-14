@@ -10,7 +10,7 @@ from ...config.forecast_base_config import ForecastBaseConfig
 class ChronoBoltConfig(ForecastBaseConfig):
     """Configuration for the zero-shot Chronos-Bolt pretrained wrapper.
 
-    This is NOT the custom Chronos2 inspired implementation. This wrapper
+    This is not Chronos-2 (see ``chronos2``); Chronos-Bolt is its predecessor. This wrapper
     delegates all inference to the official ``chronos-forecasting`` package
     (``ChronosBoltPipeline``) and loads weights from HuggingFace at runtime.
 
@@ -18,10 +18,10 @@ class ChronoBoltConfig(ForecastBaseConfig):
     are performed. All training hyperparameters (lr, weight_decay, etc.) are
     inherited from ForecastBaseConfig but are unused.
 
-    HuggingFace model IDs for Chronos-Bolt (all free, ~21–205 M params):
-        - amazon/chronos-bolt-tiny   (~1 M params, fastest)
-        - amazon/chronos-bolt-mini   (~7 M params)
-        - amazon/chronos-bolt-small  (~21 M params, recommended)
+    HuggingFace model IDs for Chronos-Bolt (all free, 9–205 M params):
+        - amazon/chronos-bolt-tiny   (~9 M params, fastest)
+        - amazon/chronos-bolt-mini   (~21 M params)
+        - amazon/chronos-bolt-small  (~48 M params, recommended)
         - amazon/chronos-bolt-base   (~205 M params, best accuracy)
     """
 
