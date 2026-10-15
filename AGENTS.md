@@ -274,17 +274,19 @@ If you are asked to compare or rank models, follow these to keep results valid a
 ## 8. Using the library through its MCP server (agent tools)
 
 If you are an agent that can call MCP tools, you do not need to write code: the library's MCP server
-(`python -m s_transformers_lib.agent.mcp_server`, extra `agent`) exposes ten tools.
+(`python -m s_transformers_lib.agent.mcp_server`, extra `agent`) exposes twelve tools.
 
 | Tool | Use it to |
 |---|---|
 | `inspect_csv(path)` | learn the columns (with their positions), the date column and the frequency (values are never returned) |
 | `recommend_models(horizon, n_channels)` | get every feasible model: pretrained ones (`ready_here`) and ones that need training (`can_train_here`) |
-| `backtest_forecast(model, path, horizon)` | measure a pretrained candidate on the end of the series; `relative_mae < 1` beats a seasonal-naive baseline |
+| `backtest_forecast(model, path, horizon)` | measure one pretrained candidate on the end of the series; `relative_mae < 1` beats a seasonal-naive baseline, `percent_error` is the error as a % of the actual values, `bias_percent` > 0 means forecasts too high |
+| `compare_models(models, path, horizon)` | rank several pretrained names and trained ids on the same points in one call (same measures); unmeasurable models go to `skipped` with the reason |
 | `train_model(model, path, horizon)` | start training a model in the background; returns a job id at once, or `not_started` with warnings (identical or similar trained models, many stored models, little disk) that the user must see before you retry with `acknowledge_warnings=true` |
 | `training_status(job_id, wait_seconds=60)` | follow the job; when it succeeds, its validation error is comparable to a backtest |
+| `update_trained_model(model_id, path)` | continue training a stored model on a grown file (same columns, horizon, settings and scaler); reports the error before and after; the previous model is kept |
 | `cancel_training(job_id)`, `list_trained_models()` | stop a job; list the trained models stored on the server |
-| `forecast_series(model, horizon, path, save_as=...)` | produce the forecast with a pretrained name or a trained model id |
+| `forecast_series(model, horizon, path, save_as=...)` | produce the forecast with a pretrained name or a trained model id; `interval_level=80` adds a prediction interval (pretrained: the model's quantiles; trained: its validation errors), `plot_as="x.png"` saves a chart |
 | `list_models`, `describe_model(name)` | discover the models and read their cards |
 
 Rules: paths are relative to the server's data directory (`STLIB_MCP_DATA_DIR`); a model that needs

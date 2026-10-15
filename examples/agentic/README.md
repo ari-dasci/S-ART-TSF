@@ -71,8 +71,9 @@ Useful options: `--model claude-haiku-5-5` (cheaper), `--max-budget-usd`,
 
 The host gives the agent **the least privilege that does the job**:
 
-- **Ten tools and nothing else.** `list_models`, `describe_model`,
-  `recommend_models`, `inspect_csv`, `backtest_forecast`, `train_model`,
+- **Twelve tools and nothing else.** `list_models`, `describe_model`,
+  `recommend_models`, `inspect_csv`, `backtest_forecast`, `compare_models`,
+  `train_model`, `update_trained_model`,
   `training_status`, `cancel_training`, `list_trained_models` and
   `forecast_series`. No shell, no file reading or writing, no web (`tools=[]`).
 - **Deny by default.** Calls outside the allowed list are rejected, never asked
@@ -127,14 +128,14 @@ The host checks the run **in code**, not by trusting the agent's words:
 | `forecast_series` succeeded with a pretrained model or a model trained with `train_model` | yes |
 | The forecast has the requested columns, `horizon` values each, all finite | yes |
 | With a holdout: lower MAE than the seasonal-naive baseline, and correct dates | yes |
-| The agent compared candidates with `backtest_forecast` before forecasting | informational |
+| The agent compared candidates (`compare_models` or `backtest_forecast`) before forecasting | informational |
 
 Agents are not deterministic: two runs may call the tools in a different order or
 retry after an error. The checks look at the outcome, not at an exact sequence.
 
 ## Evaluating the agent
 
-One successful run says little. [`evals/`](evals/README.md) holds 14 realistic
+One successful run says little. [`evals/`](evals/README.md) holds 17 realistic
 tasks with outcomes checked in code: ordinary forecasts, missing values, a wide
 file, a misspelt model name, a request that would need training, an impossible
 horizon, unsorted dates, an injected column name, and more. `evals/evaluate.py`
@@ -177,7 +178,7 @@ tools."* The server also offers a ready-made prompt, `forecast_csv_workflow`.
 3. **Errors that say what failed, why, and what to do**, e.g. "Unknown model
    'chronos_bollt'. Cause: no registered model or alias has that name. What to
    do: did you mean chronos_bolt? ...".
-4. **Measure, do not guess.** `backtest_forecast` scores candidates on the
+4. **Measure, do not guess.** `compare_models` scores candidates on the
    user's own data against a simple baseline.
 5. **Least privilege, a data sandbox and secrets kept in the host.**
 6. **Fail fast on infrastructure**, before paying for model turns.
