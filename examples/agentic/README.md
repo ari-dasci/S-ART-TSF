@@ -82,8 +82,8 @@ The host gives the agent **the least privilege that does the job**:
   such as `../../secret.csv` are refused.
 - **Your data is not sent to Claude.** The tools return metadata (columns, number
   of rows, frequency), error measures and the forecast, never the input values.
-- **Pretrained models only.** Models that must be trained first are refused
-  with an explanation: an untrained network returns meaningless numbers.
+- **Pretrained models only for forecasting.** Models that must be trained first
+  can be recommended and described, but forecasting with them is refused with an explanation: an untrained network returns meaningless numbers.
   Training goes through the Python API.
 - **Secrets stay in the host.** The API key is only given to the Claude Code
   process. The MCP server receives it blanked, as well as `HF_TOKEN`.
@@ -140,8 +140,9 @@ tools."* The server also offers a ready-made prompt, `forecast_csv_workflow`.
 1. **Few, narrow tools named after the domain.** The agent never builds tensors.
 2. **Typed, bounded inputs and outputs.** The published schemas carry the limits
    (horizon 1-1024, up to 64 columns, at least 16 observations).
-3. **Errors that say what to do**, such as "did you mean chronos_bolt?" or
-   "patchtst must be trained first; pretrained models available here: ...".
+3. **Errors that say what failed, why, and what to do**, e.g. "Unknown model
+   'chronos_bollt'. Cause: no registered model or alias has that name. What to
+   do: did you mean chronos_bolt? ...".
 4. **Measure, do not guess.** `backtest_forecast` scores candidates on the
    user's own data against a simple baseline.
 5. **Least privilege, a data sandbox and secrets kept in the host.**
@@ -163,7 +164,7 @@ with an AI agent* (tutorial) and *The agentic layer* (explanation).
 |---|---|
 | `MCP server 'stlib' status is 'failed'` | The server did not start: run `python -m s_transformers_lib.agent.mcp_server` by hand to see the error (usually a missing `pip install "s-transformers-lib[agent]"`). |
 | `status is 'pending'` | Importing torch took longer than the start-up timeout. The host already raises it to 120 s (`MCP_TIMEOUT`); raise it further on slow disks. |
-| `chronos_bolt cannot run here: weights ... not in the HuggingFace cache and HF_HUB_OFFLINE is set` | Run once without `--offline` to download the weights. |
+| `chronos_bolt cannot run on this server. Cause: weights ... not in the HuggingFace cache and HF_HUB_OFFLINE is set` | Run once without `--offline` to download the weights. |
 | `Invalid API key` | Check `ANTHROPIC_API_KEY` or the `--api-key-file` contents. |
 | The agent stops with `error_max_turns` | Raise `--max-turns`, or simplify the task. |
 

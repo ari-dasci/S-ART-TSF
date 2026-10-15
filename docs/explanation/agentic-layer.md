@@ -58,11 +58,19 @@ values, so the series are not sent to the model provider.
 columns, at least 16 observations, at most 20 000 values per forecast), and the functions enforce
 them again.
 
-**Errors an agent can act on.** Every refusal says what to do: *"patchtst must be trained ...
-Use a pretrained model available here: ['chronos2', 'chronos_bolt']"*, *"Unknown model
-'chronos_bollt'. Did you mean: chronos_bolt?"*, *"Missing values ... call again with
-fill_missing='linear'"*. Unexpected exceptions reach the agent only as a generic error; their
-details go to the server's stderr.
+**Errors an agent can act on.** Every refusal states three things: what failed, why, and what
+to do instead (``AgentToolError`` also exposes them as ``problem``, ``cause`` and ``fix``):
+
+> *patchtst cannot forecast through this server. Cause: patchtst has no pretrained weights: it
+> must first be trained on the user's data (an untrained model returns meaningless numbers), and
+> this server does not train models. What to do: forecast with a pretrained model available here:
+> ['chronos2', 'chronos_bolt']; to use patchtst, train it with the Python API.*
+
+> *Unknown model 'chronos_bollt'. Cause: no registered model or alias has that name. What to do:
+> did you mean chronos_bolt, chronos2? call list_models for the 32 available names.*
+
+Unexpected exceptions reach the agent only as a generic error; their details go to the server's
+stderr.
 
 **Provenance.** Every forecast carries the library version, model, weights, device, context
 length and time of creation.

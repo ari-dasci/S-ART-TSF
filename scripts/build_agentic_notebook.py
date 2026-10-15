@@ -92,14 +92,14 @@ print("best:", best)"""),
     ("code", """out = tools.forecast_series(best, horizon=14, path="store_sales.csv", save_as="store_sales_forecast.csv")
 print("saved to", out["saved_to"], "| provenance:", {k: out["provenance"][k] for k in ("model", "device", "context_length")})
 pd.DataFrame(out["forecast"], index=pd.to_datetime(out["timestamps"])).round(1).head(7)"""),
-    ("md", """Errors are meant to be read by an agent: they say what to do instead."""),
+    ("md", """Errors are meant to be read by an agent: each one says what failed, why, and what to do instead."""),
     ("code", """for call in (lambda: tools.forecast_series("patchtst", 14, path="store_sales.csv"),
              lambda: tools.describe_model("chronos_bollt"),
              lambda: tools.inspect_csv("../../etc/passwd")):
     try:
         call()
     except tools.AgentToolError as exc:
-        print("-", str(exc)[:220])"""),
+        print(f"- problem: {exc.problem}\\n  cause:   {exc.cause}\\n  fix:     {exc.fix}\\n")"""),
     ("md", """## 2. The MCP server, as an agent sees it
 
 An MCP client connects to the server (here in-process; Claude Code and the Agent SDK

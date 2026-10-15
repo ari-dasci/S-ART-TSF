@@ -77,7 +77,45 @@ _SEASON_BY_FREQ = {"min": 60, "T": 60, "h": 24, "H": 24, "D": 7, "B": 5, "W": 52
 
 
 class AgentToolError(ValueError):
-    """A tool call that cannot be served. The message says what to do instead."""
+    """A tool call that cannot be served.
+
+    Every error states three things, in this order, so that an agent (or a
+    person) can act on it without guessing:
+
+    * ``problem``: what failed (``"Column 'sales' not found in data.csv"``);
+    * ``cause``: why (``"the file has no column with that name"``);
+    * ``fix``: what to do instead (``"use one of: store_a, store_b"``).
+
+    The message is ``"<problem>. Cause: <cause>. What to do: <fix>"``; the three
+    parts are also available as attributes.
+
+    Args:
+        problem: What failed.
+        cause: Why it failed.
+        fix: What to do instead.
+    """
+
+    def __init__(self, problem: str, cause: str, fix: str) -> None:
+        """Build the three-part message; see the class docstring."""
+        self.problem, self.cause, self.fix = problem.rstrip("."), cause.rstrip("."), fix.rstrip(".")
+        super().__init__(f"{self.problem}. Cause: {self.cause}. What to do: {self.fix}.")
+
+    def to_dict(self) -> dict[str, str]:
+        """Return ``{"problem", "cause", "fix"}``."""
+        return {"problem": self.problem, "cause": self.cause, "fix": self.fix}
+
+
+def _unknown_model(name: str) -> AgentToolError:
+    """The error for a model name that is not registered, with suggestions."""
+    from ..models.registry import list_models, suggest_model_names  # noqa: PLC0415
+
+    close = suggest_model_names(name)
+    fix = f"did you mean {', '.join(close)}? " if close else ""
+    return AgentToolError(
+        f"Unknown model {name!r}",
+        "no registered model or alias has that name",
+        f"{fix}call list_models for the {len(list_models())} available names",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -101,18 +139,32 @@ def _resolve_csv(path: str) -> Path:
     candidate = (root / path).resolve()
     if candidate != root and root not in candidate.parents:
         raise AgentToolError(
-            f"{path!r} is outside the data directory {root}. Pass a path relative to it "
-            f"(the server only reads files under {DATA_DIR_ENV})."
+            f"Cannot read {path!r}",
+            f"the path is outside the data directory {root}; the server only reads files under "
+            f"{DATA_DIR_ENV}",
+            "pass a path relative to that directory, e.g. 'sales.csv'",
         )
     if not candidate.is_file():
         found = itertools.islice(root.rglob("*.csv"), 200)  # bounded walk of the data directory
         available = sorted(p.relative_to(root).as_posix() for p in found)[:20]
-        raise AgentToolError(f"File {path!r} not found in {root}. CSV files available: {available}")
+        raise AgentToolError(
+            f"Cannot read {path!r}",
+            f"no such file in the data directory {root}",
+            f"use one of the CSV files there: {available}" if available else "copy the CSV into that directory first",
+        )
     if candidate.suffix.lower() != ".csv":
-        raise AgentToolError(f"{path!r} is not a .csv file; only CSV files are supported.")
+        raise AgentToolError(
+            f"Cannot read {path!r}",
+            "only .csv files are supported",
+            "export the data as CSV (one column per series, optionally a date column)",
+        )
     size_mb = candidate.stat().st_size / 1e6
     if size_mb > LIMITS["max_csv_megabytes"]:
-        raise AgentToolError(f"{path!r} is {size_mb:.0f} MB; the limit is {LIMITS['max_csv_megabytes']} MB.")
+        raise AgentToolError(
+            f"Cannot read {path!r}",
+            f"the file is {size_mb:.0f} MB and the limit is {LIMITS['max_csv_megabytes']} MB",
+            "keep only the columns and the recent rows you need in a smaller CSV",
+        )
     return candidate
 
 
@@ -124,7 +176,11 @@ def _read_csv(path: str):
     try:
         return pd.read_csv(file)
     except Exception as exc:  # malformed file: tell the agent, do not crash the server
-        raise AgentToolError(f"Could not parse {path!r} as CSV: {exc}") from exc
+        raise AgentToolError(
+            f"Cannot parse {path!r} as CSV",
+            f"the CSV reader failed: {exc}",
+            "check the delimiter (comma), the header row and the encoding (UTF-8)",
+        ) from exc
 
 
 def _detect_timestamp_column(df) -> str | None:
@@ -168,16 +224,32 @@ def _select_columns(df, columns: list[str] | None, timestamp_column: str | None)
     numeric = [str(c) for c in df.columns if pd.api.types.is_numeric_dtype(df[c]) and str(c) != timestamp_column]
     if not columns:
         if not numeric:
-            raise AgentToolError(f"No numeric columns to forecast. Columns: {list(map(str, df.columns))}")
+            raise AgentToolError(
+                "No column to forecast",
+                f"none of the columns is numeric: {list(map(str, df.columns))}",
+                "make sure the values are plain numbers (no units or thousands separators)",
+            )
         columns = numeric
     unknown = [c for c in columns if c not in df.columns]
     if unknown:
-        raise AgentToolError(f"Column(s) {unknown} not found. Numeric columns available: {numeric}")
+        raise AgentToolError(
+            f"Column(s) {unknown} not found",
+            "the data has no column with that name",
+            f"use some of the numeric columns: {numeric}",
+        )
     not_numeric = [c for c in columns if c not in numeric]
     if not_numeric:
-        raise AgentToolError(f"Column(s) {not_numeric} are not numeric. Numeric columns available: {numeric}")
+        raise AgentToolError(
+            f"Column(s) {not_numeric} cannot be forecast",
+            "they are not numeric",
+            f"use some of the numeric columns: {numeric}",
+        )
     if len(columns) > LIMITS["max_columns"]:
-        raise AgentToolError(f"{len(columns)} columns requested; the limit is {LIMITS['max_columns']}.")
+        raise AgentToolError(
+            f"Too many columns ({len(columns)})",
+            f"one call forecasts at most {LIMITS['max_columns']} columns",
+            "pass fewer columns, or split them over several calls",
+        )
     return list(columns)
 
 
@@ -191,13 +263,25 @@ def _fill_missing(values: np.ndarray, columns: list[str], fill_missing: str) -> 
         return values, notes
     missing = {c: int(n) for c, n in zip(columns, n_missing) if n}
     if fill_missing == "error":
-        raise AgentToolError(f"Missing values {missing}. Call again with fill_missing='linear' or 'ffill'.")
+        raise AgentToolError(
+            f"Missing values in the history {missing}",
+            "fill_missing='error' refuses incomplete series",
+            "call again with fill_missing='linear' or 'ffill'",
+        )
     if fill_missing not in ("linear", "ffill"):
-        raise AgentToolError("fill_missing must be 'linear', 'ffill' or 'error'.")
+        raise AgentToolError(
+            f"Invalid fill_missing {fill_missing!r}",
+            "it is not one of the supported methods",
+            "use 'linear', 'ffill' or 'error'",
+        )
     frame = pd.DataFrame(values, columns=columns)
     frame = frame.interpolate(limit_direction="both") if fill_missing == "linear" else frame.ffill().bfill()
     if frame.isna().any().any():
-        raise AgentToolError(f"Column(s) {[c for c in columns if frame[c].isna().all()]} contain no values at all.")
+        raise AgentToolError(
+            f"Column(s) {[c for c in columns if frame[c].isna().all()]} cannot be forecast",
+            "they contain no values at all",
+            "remove them from `columns`",
+        )
     notes.append(f"filled {sum(missing.values())} missing value(s) with {fill_missing}: {missing}")
     return frame.to_numpy(dtype=np.float64), notes
 
@@ -218,40 +302,70 @@ def _load_series(
     import pandas as pd  # noqa: PLC0415
 
     if (path is None) == (series is None):
-        raise AgentToolError("Pass exactly one of `path` (a CSV in the data directory) or `series` (inline lists).")
+        raise AgentToolError(
+            "No single input to forecast",
+            "both or neither of `path` and `series` were given",
+            "pass exactly one: `path` (a CSV in the data directory) or `series` (inline lists)",
+        )
 
     timestamps = None
     if series is not None:
         if not isinstance(series, dict) or not series:
-            raise AgentToolError("`series` must be a non-empty object {column_name: [numbers, ...]}.")
+            raise AgentToolError(
+                "Invalid `series`",
+                "it is empty or not an object",
+                "pass {column_name: [numbers, ...]}",
+            )
         lengths = {len(v) for v in series.values()}
         if len(lengths) != 1:
-            raise AgentToolError("All lists in `series` must have the same length.")
+            raise AgentToolError(
+                "Invalid `series`",
+                f"the lists have different lengths: { {k: len(v) for k, v in series.items()} }",
+                "give every column the same number of values",
+            )
         try:
             df = pd.DataFrame({str(k): pd.to_numeric(pd.Series(v), errors="raise") for k, v in series.items()})
         except (TypeError, ValueError) as exc:
-            raise AgentToolError(f"`series` must contain numbers only: {exc}") from exc
+            raise AgentToolError(
+                "Invalid `series`",
+                f"a value is not a number ({exc})",
+                "pass numbers only; use fill_missing for gaps instead of placeholders",
+            ) from exc
         cols = _select_columns(df, columns, None)
     else:
         df = _read_csv(path)
         if timestamp_column is None:
             timestamp_column = _detect_timestamp_column(df)
         elif timestamp_column not in df.columns:
-            raise AgentToolError(f"timestamp_column {timestamp_column!r} not found. Columns: {list(map(str, df.columns))}")
+            raise AgentToolError(
+                f"timestamp_column {timestamp_column!r} not found",
+                "the data has no column with that name",
+                f"use one of {list(map(str, df.columns))}, or omit it to detect the date column",
+            )
         cols = _select_columns(df, columns, timestamp_column)
         if timestamp_column is not None:
             timestamps = pd.DatetimeIndex(pd.to_datetime(df[timestamp_column], errors="coerce"))
             if timestamps.isna().any() or not timestamps.is_monotonic_increasing:
                 raise AgentToolError(
-                    f"timestamp_column {timestamp_column!r} has unparseable or unsorted dates; sort the file by date first."
+                    f"Cannot use {timestamp_column!r} as the date column",
+                    "some dates cannot be parsed or they are not in increasing order",
+                    "sort the file by date and use one date format (e.g. 2025-01-31)",
                 )
 
     values = df[cols].to_numpy(dtype=np.float64)
     if np.isinf(values).any():
-        raise AgentToolError("The series contain infinite values; remove them first.")
+        raise AgentToolError(
+            "Cannot forecast these series",
+            "they contain infinite values",
+            "remove or replace them (empty cells are filled according to fill_missing)",
+        )
     values, notes = _fill_missing(values, cols, fill_missing)
     if len(values) < LIMITS["min_history"]:
-        raise AgentToolError(f"Only {len(values)} observations; at least {LIMITS['min_history']} are needed.")
+        raise AgentToolError(
+            "History too short",
+            f"only {len(values)} observations; at least {LIMITS['min_history']} are needed",
+            "provide a longer history",
+        )
     return {
         "values": values,
         "columns": cols,
@@ -292,18 +406,24 @@ def _require_pretrained(model: str) -> str:
     try:
         key = resolve_model_name(model)
     except KeyError as exc:
-        raise AgentToolError(str(exc.args[0])) from exc
+        raise _unknown_model(model) from exc
     if not capabilities(key).is_pretrained_zeroshot:
         ready = [n for n, c in sorted(load_capabilities().items())
                  if c.is_pretrained_zeroshot and check_availability(n).can_forecast_zero_shot]
         raise AgentToolError(
-            f"{key} must be trained on your data before it can forecast (an untrained model returns "
-            f"meaningless numbers), and this server does not train models. Use a pretrained model "
-            f"available here: {ready}. To train {key}, use the Python API: create_model('{key}', ...).fit(...)."
+            f"{key} cannot forecast through this server",
+            f"{key} has no pretrained weights: it must first be trained on the user's data (an untrained "
+            "model returns meaningless numbers), and this server does not train models",
+            f"forecast with a pretrained model available here: {ready}; to use {key}, train it with the "
+            f"Python API: create_model('{key}', ...).fit(...)",
         )
     availability = check_availability(key)
     if not availability.can_forecast_zero_shot:
-        raise AgentToolError(f"{key} cannot run here: {'; '.join(availability.reasons)}")
+        raise AgentToolError(
+            f"{key} cannot run on this server",
+            "; ".join(availability.reasons),
+            "fix that, or use another pretrained model (list_models shows which can forecast here)",
+        )
     return key
 
 
@@ -321,7 +441,11 @@ def _context_length(key: str, n_obs: int, requested: int | None) -> int:
         limit = int(getattr(get_config_class(key)(), "seq_len", 512))
     if requested is not None:
         if requested < LIMITS["min_history"]:
-            raise AgentToolError(f"context_length must be at least {LIMITS['min_history']}.")
+            raise AgentToolError(
+                f"Invalid context_length {requested}",
+                f"it must be at least {LIMITS['min_history']}",
+                "omit it to use as much history as the model accepts",
+            )
         return min(requested, n_obs, limit)
     return min(n_obs, limit)
 
@@ -364,22 +488,32 @@ def _predict(key: str, history: np.ndarray, horizon: int, context: int) -> tuple
         except ImportError as exc:
             # The package was found but does not load (e.g. incompatible versions).
             raise AgentToolError(
-                f"{key} could not load its runtime packages ({exc}). Reinstall them with "
-                "pip install 's-transformers-lib[pretrained]', or use another pretrained model."
+                f"{key} could not start",
+                f"its runtime packages failed to import ({exc})",
+                "reinstall them with pip install 's-transformers-lib[pretrained]', or use another pretrained model",
             ) from exc
     if pred.shape != (horizon, history.shape[1]) or not np.isfinite(pred).all():
-        raise AgentToolError(f"{key} returned an invalid forecast (shape {pred.shape}); try another model.")
+        raise AgentToolError(
+            f"{key} returned an unusable forecast",
+            f"expected {horizon} finite values per column, got shape {pred.shape} or non-finite values",
+            "try another pretrained model",
+        )
     return pred.astype(np.float64), device
 
 
 def _check_horizon(horizon: int, n_columns: int) -> None:
     """Validate the horizon against :data:`LIMITS`."""
     if not isinstance(horizon, int) or horizon < 1 or horizon > LIMITS["max_horizon"]:
-        raise AgentToolError(f"horizon must be an integer between 1 and {LIMITS['max_horizon']}.")
+        raise AgentToolError(
+            f"Invalid horizon {horizon!r}",
+            f"it must be an integer between 1 and {LIMITS['max_horizon']}",
+            "pass the number of future steps to forecast",
+        )
     if horizon * n_columns > LIMITS["max_output_values"]:
         raise AgentToolError(
-            f"horizon x columns = {horizon * n_columns} exceeds {LIMITS['max_output_values']}; "
-            "forecast fewer columns or a shorter horizon."
+            "Forecast too large",
+            f"horizon x columns = {horizon * n_columns} values, above the limit of {LIMITS['max_output_values']}",
+            "forecast fewer columns or a shorter horizon",
         )
 
 
@@ -457,7 +591,7 @@ def describe_model(name: str, include_config_schema: bool = False) -> dict[str, 
     try:
         card = _describe_model(name, with_config_schema=include_config_schema).to_dict()
     except KeyError as exc:
-        raise AgentToolError(str(exc.args[0])) from exc
+        raise _unknown_model(name) from exc
     if not include_config_schema:
         card.pop("config_schema", None)
     card["availability"] = check_availability(card["name"]).to_dict()
@@ -492,7 +626,7 @@ def recommend_models(
         task = TaskDescriptor(horizon=horizon, n_channels=n_channels, univariate=univariate,
                               exogenous=exogenous, irregular=irregular, zero_shot_only=zero_shot_only)
     except ValueError as exc:
-        raise AgentToolError(str(exc)) from exc
+        raise AgentToolError("Invalid task", str(exc), "pass a positive horizon and, if given, n_channels >= 1") from exc
     candidates = _recommend_models(task, top_k=max(1, min(int(top_k), 32)), check_availability=zero_shot_only)
     return {
         "task": {"horizon": horizon, "n_channels": n_channels, "univariate": task.is_univariate,
@@ -521,7 +655,11 @@ def inspect_csv(path: str, timestamp_column: str | None = None) -> dict[str, Any
     if timestamp_column is None:
         timestamp_column = _detect_timestamp_column(df)
     elif timestamp_column not in df.columns:
-        raise AgentToolError(f"timestamp_column {timestamp_column!r} not found. Columns: {list(map(str, df.columns))}")
+        raise AgentToolError(
+            f"timestamp_column {timestamp_column!r} not found",
+            "the file has no column with that name",
+            f"use one of {list(map(str, df.columns))}, or omit it to detect the date column",
+        )
     columns = [
         {"name": str(c), "dtype": str(df[c].dtype), "numeric": bool(pd.api.types.is_numeric_dtype(df[c])),
          "missing": int(df[c].isna().sum())}
@@ -599,7 +737,11 @@ def backtest_forecast(
     """
     key = _require_pretrained(model)
     if not 1 <= n_windows <= LIMITS["max_backtest_windows"]:
-        raise AgentToolError(f"n_windows must be between 1 and {LIMITS['max_backtest_windows']}.")
+        raise AgentToolError(
+            f"Invalid n_windows {n_windows}",
+            f"it must be between 1 and {LIMITS['max_backtest_windows']}",
+            "use 1 to 3 windows",
+        )
     data = _load_series(path, None, columns, timestamp_column, fill_missing)
     values, cols = data["values"], data["columns"]
     _check_horizon(horizon, len(cols))
@@ -607,8 +749,10 @@ def backtest_forecast(
     needed = LIMITS["min_history"] + n_windows * horizon
     if len(values) < max(needed, season + n_windows * horizon):
         raise AgentToolError(
-            f"{len(values)} observations are too few to hide {n_windows} x {horizon} points; "
-            "use a shorter horizon or fewer windows."
+            "Cannot backtest",
+            f"{len(values)} observations are too few to hide {n_windows} x {horizon} points and keep "
+            "enough history before them",
+            "use a shorter horizon or fewer windows",
         )
     actual, forecast, baseline = [], [], []
     device = "cpu"
@@ -672,7 +816,11 @@ def forecast_series(
 
     key = _require_pretrained(model)
     if save_as is not None and not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}\.csv", save_as):
-        raise AgentToolError("save_as must be a plain file name ending in .csv (no folders), e.g. 'sales_forecast.csv'.")
+        raise AgentToolError(
+            f"Cannot save as {save_as!r}",
+            "save_as must be a plain file name ending in .csv, without folders",
+            "use a name like 'sales_forecast.csv'",
+        )
     data = _load_series(path, series, columns, timestamp_column, fill_missing)
     values, cols = data["values"], data["columns"]
     _check_horizon(horizon, len(cols))

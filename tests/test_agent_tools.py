@@ -80,7 +80,7 @@ class TestDiscoveryTools:
 
     def test_describe_unknown_model_suggests(self):
         """Typos raise an AgentToolError with suggestions."""
-        with pytest.raises(AgentToolError, match="Did you mean"):
+        with pytest.raises(AgentToolError, match="did you mean chronos_bolt"):
             tools.describe_model("chronos_bollt")
 
     def test_recommend_defaults_to_available_pretrained(self, stub_inference):
@@ -139,12 +139,12 @@ class TestForecastSeries:
 
     def test_untrained_model_is_refused_with_alternatives(self, data_dir, stub_inference):
         """A model that needs training is refused, naming the pretrained alternatives."""
-        with pytest.raises(AgentToolError, match=r"must be trained.*chronos_bolt"):
+        with pytest.raises(AgentToolError, match=r"cannot forecast through this server.*no pretrained weights.*chronos_bolt"):
             tools.forecast_series("patchtst", 7, path="sales.csv")
 
     def test_unavailable_pretrained_model_explains_why(self, data_dir, stub_inference):
         """A pretrained model that cannot run here says why."""
-        with pytest.raises(AgentToolError, match="cannot run here"):
+        with pytest.raises(AgentToolError, match="cannot run on this server"):
             tools.forecast_series("toto2", 7, path="sales.csv")
 
     def test_inline_series(self, stub_inference):
@@ -209,3 +209,29 @@ class TestBacktest:
             tools.backtest_forecast("chronos_bolt", "sales.csv", 7, n_windows=9)
         with pytest.raises(AgentToolError, match="too few"):
             tools.backtest_forecast("chronos_bolt", "sales.csv", 60, n_windows=2)
+
+
+class TestErrorStructure:
+    """Every error says what failed, why, and what to do."""
+
+    @pytest.mark.parametrize(
+        "call",
+        [
+            lambda: tools.inspect_csv("../../etc/passwd"),
+            lambda: tools.inspect_csv("nope.csv"),
+            lambda: tools.describe_model("chronos_bollt"),
+            lambda: tools.forecast_series("patchtst", 7, path="sales.csv"),
+            lambda: tools.forecast_series("chronos_bolt", 0, path="sales.csv"),
+            lambda: tools.forecast_series("chronos_bolt", 7, path="sales.csv", columns=["missing"]),
+            lambda: tools.forecast_series("chronos_bolt", 3, series={"y": [1.0] * 5}),
+            lambda: tools.backtest_forecast("chronos_bolt", "sales.csv", 60, n_windows=2),
+        ],
+    )
+    def test_problem_cause_and_fix(self, data_dir, stub_inference, call):
+        """The message has the three parts, and they are available as attributes."""
+        with pytest.raises(AgentToolError) as info:
+            call()
+        err = info.value
+        assert err.problem and err.cause and err.fix
+        assert str(err) == f"{err.problem}. Cause: {err.cause}. What to do: {err.fix}."
+        assert set(err.to_dict()) == {"problem", "cause", "fix"}

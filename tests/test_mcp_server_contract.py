@@ -133,7 +133,8 @@ class TestErrorsAndSandbox:
     def test_untrained_model_is_refused(self, data_dir):
         """forecast_series refuses models that need training and explains why."""
         result = self._call("forecast_series", {"model": "patchtst", "horizon": 7, "path": "sales.csv"})
-        assert result.is_error and "must be trained" in result.content[0].text
+        text = result.content[0].text
+        assert result.is_error and "no pretrained weights" in text and "What to do:" in text
 
     def test_path_traversal_is_refused(self, data_dir):
         """Reading outside the data directory is refused."""
