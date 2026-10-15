@@ -135,7 +135,19 @@ class ForecastInput:
 
 @dataclass(slots=True)
 class ForecastOutput:
-    """Canonical output container returned by predict()."""
+    """Canonical output container returned by predict().
+
+    Attributes:
+        prediction: Point forecast ``(B, pred_len, C)``.
+        quantiles: Quantile forecasts when requested with
+            ``ForecastInput(return_quantiles=True)`` and the model provides them.
+            Pretrained wrappers that support it (``supports_quantiles``) return
+            ``(B, Q, pred_len, C)`` with the levels in
+            ``metadata["quantile_levels"]``.
+        auxiliary_losses: Extra loss terms some models return.
+        multi_scale_outputs: Per-scale predictions of multi-scale models.
+        metadata: Extra information about the forecast.
+    """
 
     prediction: torch.Tensor
     quantiles: torch.Tensor | None = None

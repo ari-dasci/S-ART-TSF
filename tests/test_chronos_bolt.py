@@ -121,6 +121,38 @@ class TestChronosBoltPredict:
         assert out.prediction.shape == (2, 5, 3)
         assert torch.isfinite(out.prediction).all()
 
+    def test_quantiles_on_request(self):
+        """return_quantiles=True gives (B, Q, pred_len, C) quantiles, their levels, and the median as prediction."""
+        model, _ = _model_with_stub()
+        x = torch.randn(2, 16, 3)
+        out = model.predict({"x": x, "return_quantiles": True})
+        assert out.quantiles.shape == (2, 9, 5, 3)
+        assert out.metadata["quantile_levels"] == [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+        assert torch.equal(out.prediction, out.quantiles[:, 4])
+        assert torch.allclose(out.prediction, x[:, -1:, :].expand(-1, 5, -1))  # channel order kept
+        assert torch.equal(out.quantiles[0, 8], torch.full((5, 3), 8.0))
+        assert model.predict({"x": x}).quantiles is None  # not asked for: point forecast only
+
+    def test_quantiles_follow_the_benchmark_scaler(self):
+        """With an injected scaler, quantiles are returned in the scaled space like the prediction."""
+        class Scaler:
+            """Per-channel affine scaler with the StandardScaler interface."""
+
+            mean, std = np.array([5.0, -2.0, 1.0]), np.array([10.0, 3.0, 0.5])
+
+            def transform(self, a):
+                return (a - self.mean) / self.std
+
+            def inverse_transform(self, a):
+                return a * self.std + self.mean
+
+        model, _ = _model_with_stub()
+        scaler = Scaler()
+        model._benchmark_scaler = scaler
+        out = model.predict({"x": torch.randn(2, 16, 3), "return_quantiles": True})
+        q_orig = scaler.inverse_transform(out.quantiles[0, 8].numpy())
+        assert np.allclose(q_orig, 8.0, atol=1e-4)
+
     def test_forward_is_not_used(self):
         """Inference goes through predict(); calling forward() raises an error."""
         model, _ = _model_with_stub()
