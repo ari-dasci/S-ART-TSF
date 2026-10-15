@@ -45,6 +45,15 @@ out = tools.forecast_series("chronos2", 14, path="store_sales.csv", save_as="for
 out["forecast"]["store_a"][:3], out["timestamps"][:3]
 ```
 
+Models that need training are trained in the background and then used by id:
+
+```python
+job = tools.train_model("itransformer", "store_sales.csv", horizon=14, epochs=20, max_minutes=10)
+status = tools.training_status(job["job_id"], wait_seconds=60)   # repeat until state == "succeeded"
+status["result"]["validation_errors"]["mean_relative_mae"]       # same scale as the backtests
+tools.forecast_series(job["job_id"], 14, path="store_sales.csv")
+```
+
 `backtest_forecast` hides the last `horizon` points, forecasts them and compares the error with a
 seasonal-naive baseline. It lets an agent **measure** which model suits the data instead of
 guessing.
@@ -60,10 +69,14 @@ STLIB_MCP_DATA_DIR=/path/to/csv/folder s-transformers-mcp
 |---|---|---|
 | `list_models` | models, family, summary, pretrained or not, ready here or not | yes |
 | `describe_model` | the model card, requirements and availability | yes |
-| `recommend_models` | candidates for a task, with the reason | yes |
+| `recommend_models` | every feasible model, pretrained (`ready_here`) or to train (`can_train_here`), with the reason | yes |
 | `inspect_csv` | columns, rows, dates, frequency; never the values | yes |
-| `backtest_forecast` | error on the end of your own series vs a baseline | yes |
-| `forecast_series` | the forecast, optionally saved to `forecasts/` | no |
+| `backtest_forecast` | error of a pretrained model on the end of your own series vs a baseline | yes |
+| `train_model` | start training a model in the background; returns a job id | no |
+| `training_status` | state, epochs, losses; validation error when done (can wait up to 60 s) | yes |
+| `cancel_training` | stop a queued or running job | no |
+| `list_trained_models` | trained models stored on the server | yes |
+| `forecast_series` | the forecast with a pretrained name or a trained id, optionally saved to `forecasts/` | no |
 
 It also offers three resources (`stlib://models`, `stlib://models/{name}`, `stlib://capabilities`)
 and one prompt, `forecast_csv_workflow`.
@@ -132,7 +145,7 @@ Run the whole example (it needs `ANTHROPIC_API_KEY`):
 python examples/agentic/run_agent.py
 ```
 
-It stops before any paid turn if the server is not connected with exactly its six tools. After
+It stops before any paid turn if the server is not connected with exactly its ten tools. After
 the run it checks the outcome **in code**: a pretrained model, the right columns and horizon,
 finite values and, on the demo data, a lower error than the seasonal-naive baseline on 14
 held-out days that the agent cannot read. It writes `summary.json`, `transcript.jsonl` and

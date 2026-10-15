@@ -27,7 +27,8 @@ CELLS: list[tuple[str, str]] = [
 through the three layers, from the bottom up:
 
 1. **The Python API the tools are built on**: discover models, check what can run here,
-   recommend, and forecast a CSV with the same functions the MCP server exposes.
+   recommend, backtest pretrained models, train another one, and forecast a CSV with the same
+   functions the MCP server exposes.
 2. **The MCP server**, seen through a real MCP client: exactly what an agent is offered.
 3. **A Claude agent** that uses the server on its own (needs an Anthropic API key).
 
@@ -87,10 +88,27 @@ for name in ready:
     bt = tools.backtest_forecast(name, "store_sales.csv", horizon=14, n_windows=2)
     scores[name] = bt["errors"]["mean_relative_mae"]
     print(f"{name:13s} mean relative MAE = {scores[name]:.3f}   ({bt['baseline']})")
+print("best pretrained:", min(scores, key=scores.get))"""),
+    ("md", """### Train a model that needs training
+
+`recommend_models` also lists the 27 models that are trained on the user's data. `train_model`
+starts the training in the background and returns at once; `training_status` follows it. The
+trained model is scored on held-out data exactly like a backtest, so the numbers compare."""),
+    ("code", """rec = tools.recommend_models(horizon=14, n_channels=2, top_k=5)
+print("pretrained:     ", [(c["name"], c["ready_here"]) for c in rec["pretrained"]])
+print("needs training: ", [(c["name"], c["can_train_here"]) for c in rec["needs_training"]])
+
+job = tools.train_model("itransformer", "store_sales.csv", horizon=14, epochs=20, max_minutes=5, seed=0)
+status = job
+while status["state"] in ("queued", "running"):
+    status = tools.training_status(job["job_id"], wait_seconds=30)
+    print(f"{status['state']:9s} epoch {status['epoch']:2d}  {status['message']}")
+scores[job["job_id"]] = status["result"]["validation_errors"]["mean_relative_mae"]
+print(f"trained itransformer: mean relative MAE = {scores[job['job_id']]:.3f} ({status['result']['stopped']})")
 best = min(scores, key=scores.get)
-print("best:", best)"""),
+print("best overall:", best)"""),
     ("code", """out = tools.forecast_series(best, horizon=14, path="store_sales.csv", save_as="store_sales_forecast.csv")
-print("saved to", out["saved_to"], "| provenance:", {k: out["provenance"][k] for k in ("model", "device", "context_length")})
+print("saved to", out["saved_to"], "| model:", out["model"], "| trained id:", out["trained_model_id"])
 pd.DataFrame(out["forecast"], index=pd.to_datetime(out["timestamps"])).round(1).head(7)"""),
     ("md", """Errors are meant to be read by an agent: each one says what failed, why, and what to do instead."""),
     ("code", """for call in (lambda: tools.forecast_series("patchtst", 14, path="store_sales.csv"),
@@ -120,7 +138,7 @@ async with Client(server) as client:
     ("md", """## 3. A Claude agent using the server
 
 `examples/agentic/run_agent.py` starts Claude through the Claude Agent SDK with **only**
-this server's six tools (no shell, files or web), a $0.50 budget and a short system prompt.
+this server's ten tools (no shell, files or web), a $0.50 budget and a short system prompt.
 Claude inspects the CSV, backtests candidates, forecasts with the best one, and the host
 verifies the result in code against 14 held-out days the agent never sees.
 

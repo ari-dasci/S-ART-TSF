@@ -9,6 +9,9 @@
 #   selection_hints  good_for / avoid_when: practical guidance, kept factual.
 #   known_issue      A verified problem that makes the model unfit for use; while
 #                    present, availability reports the model as not ready.
+#   agent_training   How the agent tool train_model treats the model: extra
+#                    config values it always applies (config), or supported:
+#                    false with the reason shown to the agent.
 #   requirements     Pretrained (zero-shot) wrappers only: what must be installed
 #                    or downloaded before the model can run. Read by
 #                    s_transformers_lib.availability.
@@ -29,6 +32,9 @@ airformer:
     - many related sensors or stations observed together
     avoid_when:
     - data with extreme outliers unless logvar_clamp is set
+  agent_training:
+    config:
+      logvar_clamp: 6.0
 
 autoformer:
   summary: Encoder-decoder with built-in trend/seasonal decomposition and an auto-correlation mechanism instead of point-wise attention.
@@ -110,6 +116,9 @@ contiformer:
     - research on continuous-time dynamics
     avoid_when:
     - 'long contexts: cost grows with the square of the context length (prefer contiformer_fast)'
+  agent_training:
+    supported: false
+    reason: one ODE solve per pair of time steps makes training far too slow for an interactive tool; train contiformer_fast instead
 
 contiformer_fast:
   summary: Library variant of ContiFormer that integrates one ODE trajectory per start point instead of one per pair of points; far cheaper, same parameters.
@@ -146,6 +155,9 @@ earthformer:
     - gridded spatio-temporal data
     avoid_when:
     - ordinary series without data_mode='1d' set explicitly
+  agent_training:
+    config:
+      data_mode: 1d
 
 etsformer:
   summary: 'Transformer built on exponential smoothing: attention variants that decompose the series into level, growth and seasonality.'
@@ -156,6 +168,9 @@ etsformer:
     - interpretable components
     avoid_when:
     - irregular sampling
+  agent_training:
+    config:
+      d_layers: 2
 
 fedformer:
   summary: Decomposition transformer whose attention works on a few selected Fourier (or wavelet) modes, with linear complexity.
@@ -274,6 +289,10 @@ scaleformer:
     - long horizons where a coarse-to-fine forecast helps
     avoid_when:
     - inputs without x_mark / y_mark calendar features (this model requires them)
+  agent_training:
+    config:
+      scales:
+      - 1
 
 spacetimeformer:
   summary: Flattens time and variables into one sequence so attention learns spatial and temporal relations together.
@@ -328,6 +347,9 @@ tpatchgnn:
     - irregularly sampled multivariate series
     avoid_when:
     - regularly sampled series (it needs x_time / x_mask / pred_time inputs)
+  agent_training:
+    supported: false
+    reason: it needs irregular-sampling inputs (x_time, x_mask, pred_time) that a regular CSV does not provide
 
 transformer:
   summary: The original encoder-decoder transformer applied to forecasting; the reference point for the other models.

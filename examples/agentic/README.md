@@ -71,20 +71,23 @@ Useful options: `--model claude-haiku-5-5` (cheaper), `--max-budget-usd`,
 
 The host gives the agent **the least privilege that does the job**:
 
-- **Six tools and nothing else.** `list_models`, `describe_model`,
-  `recommend_models`, `inspect_csv`, `backtest_forecast` and `forecast_series`.
-  No shell, no file reading or writing, no web (`tools=[]`).
+- **Ten tools and nothing else.** `list_models`, `describe_model`,
+  `recommend_models`, `inspect_csv`, `backtest_forecast`, `train_model`,
+  `training_status`, `cancel_training`, `list_trained_models` and
+  `forecast_series`. No shell, no file reading or writing, no web (`tools=[]`).
 - **Deny by default.** Calls outside the allowed list are rejected, never asked
   (`permission_mode="dontAsk"`). Your Claude Code settings, hooks and other MCP
   servers are ignored (`setting_sources=[]`, `strict_mcp_config=True`).
 - **One folder.** The server only reads files under its data directory
-  (`STLIB_MCP_DATA_DIR`) and only writes to its `forecasts/` sub-folder. Paths
+  (`STLIB_MCP_DATA_DIR`) and only writes to its `forecasts/` and
+  `trained_models/` sub-folders. Paths
   such as `../../secret.csv` are refused.
 - **Your data is not sent to Claude.** The tools return metadata (columns, number
   of rows, frequency), error measures and the forecast, never the input values.
-- **Pretrained models only for forecasting.** Models that must be trained first
-  can be recommended and described, but forecasting with them is refused with an explanation: an untrained network returns meaningless numbers.
-  Training goes through the Python API.
+- **Never an untrained model.** Every model can be recommended; models that need
+  training are trained first with `train_model` (in the background, with limits
+  on epochs and minutes) and then forecast with their trained id. Forecasting
+  with an untrained model is refused: it would return meaningless numbers.
 - **Secrets stay in the host.** The API key is only given to the Claude Code
   process. The MCP server receives it blanked, as well as `HF_TOKEN`.
 - **Budgets.** At most 16 turns and $0.50 per run (both configurable).
@@ -100,7 +103,7 @@ The host checks the run **in code**, not by trusting the agent's words:
 |---|---|
 | The MCP server was connected, and only its tools were used | yes |
 | The agent finished successfully, within budget | yes |
-| `forecast_series` succeeded with a pretrained model | yes |
+| `forecast_series` succeeded with a pretrained model or a model trained with `train_model` | yes |
 | The forecast has the requested columns, `horizon` values each, all finite | yes |
 | With a holdout: lower MAE than the seasonal-naive baseline, and correct dates | yes |
 | The agent compared candidates with `backtest_forecast` before forecasting | informational |

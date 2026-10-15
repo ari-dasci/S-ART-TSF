@@ -14,7 +14,8 @@ into an MCP tool error whose message the agent can act on. Unexpected exceptions
 reach the agent only as "error executing tool" (details go to stderr).
 
 Tools: ``list_models``, ``describe_model``, ``recommend_models``,
-``inspect_csv``, ``backtest_forecast``, ``forecast_series``.
+``inspect_csv``, ``backtest_forecast``, ``train_model``, ``training_status``,
+``cancel_training``, ``list_trained_models``, ``forecast_series``.
 Resources: ``stlib://models``, ``stlib://models/{name}``, ``stlib://capabilities``.
 Prompt: ``forecast_csv_workflow``.
 
@@ -56,16 +57,21 @@ logger = logging.getLogger("s_transformers_lib.agent")
 TOOL_NAMES = tools.TOOL_NAMES
 
 INSTRUCTIONS = """\
-Time-series forecasting with s-transformers-lib (32 transformer models; 4 are pretrained
-foundation models that forecast without training).
+Time-series forecasting with s-transformers-lib: 32 transformer models. 4 are pretrained foundation
+models that forecast at once; the others are trained on the user's data first (minutes to hours).
 Recommended workflow for a CSV:
 1. inspect_csv(path) to learn the columns, the date column and the frequency.
-2. recommend_models(horizon, n_channels) to get pretrained candidates that can run here.
-3. backtest_forecast(model, path, horizon) for 2-3 candidates; prefer the lowest mean_relative_mae
-   (below 1 beats a seasonal-naive baseline).
-4. forecast_series(model, horizon, path, save_as=...) with the best one.
-Rules: never invent or edit forecast numbers; report them as returned. Paths are relative to the
-server's data directory. Models that need training are refused: training goes through the Python API.
+2. recommend_models(horizon, n_channels): lists pretrained models (ready_here) and models that need
+   training (can_train_here), with what each is good for.
+3. Pretrained candidates: backtest_forecast(model, path, horizon) for 2-3 of them; lower
+   mean_relative_mae is better (below 1 beats a seasonal-naive baseline).
+4. If training is wanted (the user asks for it, or no pretrained model is good enough):
+   train_model(model, path, horizon) returns a job id at once; call training_status(job_id,
+   wait_seconds=60) until it succeeds; its validation mean_relative_mae is comparable to step 3.
+5. forecast_series(model or trained model id, horizon, path, save_as=...) with the best one.
+Rules: never invent or edit forecast numbers; report them as returned. Tell the user before starting
+a long training. Paths are relative to the server's data directory. Every error says what failed,
+why, and what to do.
 """
 
 _F = TypeVar("_F", bound=Callable[..., Any])
@@ -147,10 +153,10 @@ def recommend_models(
     univariate: bool = False,
     exogenous: Annotated[bool, Field(description="External covariates must be used.")] = False,
     irregular: Annotated[bool, Field(description="Observations are irregularly spaced.")] = False,
-    zero_shot_only: Annotated[bool, Field(description="Only pretrained models that can run here.")] = True,
-    top_k: Annotated[int, Field(ge=1, le=32)] = 5,
+    zero_shot_only: Annotated[bool, Field(description="Leave out the models that need training.")] = False,
+    top_k: Annotated[int, Field(description="Maximum models that need training to list.", ge=1, le=32)] = 10,
 ) -> dict[str, Any]:
-    """Recommend models for a task, each with the reason. The order is not an accuracy ranking: measure with backtest_forecast."""
+    """Recommend models for a task: pretrained ones (ready at once, `ready_here`) and ones that need training (`can_train_here`), each with the reason. Not an accuracy ranking."""
     return tools.recommend_models(horizon, n_channels=n_channels, univariate=univariate, exogenous=exogenous,
                                   irregular=irregular, zero_shot_only=zero_shot_only, top_k=top_k)
 
@@ -185,7 +191,10 @@ def backtest_forecast(
 )
 @_guarded
 def forecast_series(
-    model: ModelName,
+    model: Annotated[
+        str, Field(description="A pretrained model name, or the id of a model trained with train_model.",
+                   min_length=1, max_length=80)
+    ],
     horizon: Horizon,
     path: Annotated[str | None, Field(description="CSV path relative to the data directory (or use `series`).")] = None,
     series: Annotated[
@@ -199,10 +208,70 @@ def forecast_series(
         str | None, Field(description="Save the forecast as forecasts/<save_as> (a .csv file name).", max_length=104)
     ] = None,
 ) -> dict[str, Any]:
-    """Forecast the next `horizon` steps with a pretrained model, in the input's units, with future dates when the CSV has a regular date column."""
+    """Forecast the next `horizon` steps with a pretrained model or a trained model id, in the input's units, with future dates when the CSV has a regular date column."""
     return tools.forecast_series(model, horizon, path=path, series=series, columns=columns,
                                  timestamp_column=timestamp_column, context_length=context_length,
                                  fill_missing=fill_missing, save_as=save_as)
+
+
+@mcp.tool(
+    title="Train a model",
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False),
+)
+@_guarded
+def train_model(
+    model: ModelName,
+    path: CsvPath,
+    horizon: Horizon,
+    columns: Columns = None,
+    timestamp_column: TimestampColumn = None,
+    context_length: Annotated[int | None, Field(description="Input length (default 96, valid for every model).", ge=8)] = None,
+    validation_steps: Annotated[int | None, Field(description="Points held out for validation (default 2 x horizon).", ge=1)] = None,
+    epochs: Annotated[int, Field(ge=1, le=100)] = 20,
+    max_minutes: Annotated[float, Field(description="Time budget of the training.", ge=0.1, le=120)] = 15,
+    batch_size: Annotated[int, Field(ge=1, le=256)] = 32,
+    learning_rate: Annotated[float, Field(gt=0, le=0.1)] = 1e-3,
+    config: Annotated[
+        dict[str, Any] | None,
+        Field(description="Model config overrides (see describe_model with include_config_schema=true)."),
+    ] = None,
+    fill_missing: FillMissing = "linear",
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Start training a model on a CSV in the background; returns a job id at once. Poll training_status, then forecast_series with the job id."""
+    return tools.train_model(model, path, horizon, columns=columns, timestamp_column=timestamp_column,
+                             context_length=context_length, validation_steps=validation_steps, epochs=epochs,
+                             max_minutes=max_minutes, batch_size=batch_size, learning_rate=learning_rate,
+                             config=config, fill_missing=fill_missing, seed=seed)
+
+
+@mcp.tool(title="Training status", annotations=_READ_ONLY)
+@_guarded
+def training_status(
+    job_id: Annotated[str, Field(description="The id returned by train_model.", min_length=1, max_length=80)],
+    wait_seconds: Annotated[float, Field(description="Wait up to this long for news before answering.", ge=0, le=60)] = 0,
+) -> dict[str, Any]:
+    """State of a training job (queued, running, succeeded, failed, cancelled), epochs and losses, and the validation errors when it succeeds."""
+    return tools.training_status(job_id, wait_seconds=wait_seconds)
+
+
+@mcp.tool(
+    title="Cancel a training",
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=False),
+)
+@_guarded
+def cancel_training(
+    job_id: Annotated[str, Field(description="The id returned by train_model.", min_length=1, max_length=80)],
+) -> dict[str, Any]:
+    """Stop a queued or running training job; nothing is saved."""
+    return tools.cancel_training(job_id)
+
+
+@mcp.tool(title="List trained models", annotations=_READ_ONLY)
+@_guarded
+def list_trained_models() -> dict[str, Any]:
+    """Models trained with train_model and stored on the server: id, model, horizon, columns, validation error."""
+    return tools.list_trained_models()
 
 
 # --- Resources -------------------------------------------------------------
@@ -234,14 +303,15 @@ def capabilities_resource() -> str:
 
 @mcp.prompt(title="Forecast a CSV")
 def forecast_csv_workflow(path: str, horizon: str = "14", columns: str = "") -> str:
-    """A ready-made request that walks an agent through inspect -> recommend -> backtest -> forecast."""
+    """A ready-made request that walks an agent through inspect -> recommend -> backtest/train -> forecast."""
     target = f" for the columns {columns}" if columns else ""
     return (
         f"Forecast the next {horizon} steps of {path}{target}. First call inspect_csv. Then "
-        f"recommend_models with the horizon and the number of columns, backtest_forecast the top 2-3 "
-        f"candidates, and forecast_series with the lowest mean_relative_mae, saving it with save_as. "
-        f"Report the chosen model, its backtest error against the baseline and where the file was saved. "
-        f"Never invent or modify numbers."
+        f"recommend_models with the horizon and the number of columns, and show me both lists (pretrained "
+        f"and needing training). Call backtest_forecast on the top 2-3 pretrained candidates; if I ask for a trained model, "
+        f"train it with train_model and follow it with training_status. Forecast with the model that has "
+        f"the lowest mean_relative_mae, saving it with save_as. Report the chosen model, its error against "
+        f"the baseline and where the file was saved. Never invent or modify numbers."
     )
 
 

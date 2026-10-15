@@ -14,7 +14,7 @@ capabilities.yaml ─┐
 model_docs.yaml ───┼─▶ describe_model / recommend_models / check_availability / schemas   (core)
 config classes ────┘                     │
                                          ▼
-                       agent/tools.py  (six JSON-in, JSON-out functions)
+                       agent/tools.py  (ten JSON-in, JSON-out functions)
                                          │
                                          ▼
                        agent/mcp_server.py  (MCP over stdio)  ◀── Claude Code, Claude Desktop,
@@ -36,15 +36,31 @@ Every function accepts aliases (`"Chronos-Bolt"`, `"lag_llama_pretrained"`).
 
 ## The tools
 
-The MCP server publishes six tools: `list_models`, `describe_model`, `recommend_models`,
-`inspect_csv`, `backtest_forecast` and `forecast_series` (see the
-[tutorial](../tutorials/agentic-forecast.md)). They follow a few deliberate rules.
+The MCP server publishes ten tools: `list_models`, `describe_model`, `recommend_models`,
+`inspect_csv`, `backtest_forecast`, `train_model`, `training_status`, `cancel_training`,
+`list_trained_models` and `forecast_series` (see the [tutorial](../tutorials/agentic-forecast.md)).
+They follow a few deliberate rules.
 
-**Pretrained models only.** The tools forecast with the zero-shot foundation models
-(`chronos2`, `chronos_bolt`; `toto2` in a Python 3.12 environment). A model that must be trained
-is refused with an explanation: an untrained network returns meaningless numbers, and an agent
-ignores a warning more easily than an error. Training is a long, resource-heavy job that belongs
-in the Python API, not in a tool call.
+**Every model, used the right way.** `recommend_models` lists every feasible model in two groups:
+pretrained (zero-shot) models, marked `ready_here` when they can run on this server, and models that
+need training, marked `can_train_here`. Pretrained models forecast at once. A model that needs
+training is never used untrained (it would return meaningless numbers, and an agent ignores a
+warning more easily than an error): it is trained first with `train_model`.
+
+**Training never blocks a tool call.** Training takes minutes to hours, longer than a tool call
+should wait. `train_model` validates the request (model, data, configuration) and returns a job id
+at once; one background worker trains one job at a time; `training_status(job_id, wait_seconds=60)`
+reports epochs and losses and can wait for news; `cancel_training` stops a job. Limits: up to 100
+epochs and 120 minutes, early stopping after 3 epochs without validation improvement. The data
+protocol is the benchmark's: temporal split before windowing, scaler fitted on the training part,
+calendar features as time marks, the benchmark's generic model sizes plus per-model defaults
+(`agent_training` in `model_docs.yaml`). Two models are not offered for training: `contiformer`
+(far too slow; `contiformer_fast` is) and `tpatchgnn` (needs irregular-sampling inputs). The trained
+model is saved under `trained_models/<id>/` in the data directory (weights loaded with
+`weights_only=True`), with its scaler and its **validation error relative to a seasonal-naive
+baseline**, measured like `backtest_forecast`, so trained and pretrained candidates compare on the
+same scale. `forecast_series(model=<id>, ...)` uses it; jobs in flight are lost if the server stops,
+trained models are not.
 
 **Measure, do not guess.** `backtest_forecast` scores a model on the end of the user's own series
 against a seasonal-naive baseline. Agents are told to compare candidates this way before
@@ -61,10 +77,10 @@ them again.
 **Errors an agent can act on.** Every refusal states three things: what failed, why, and what
 to do instead (``AgentToolError`` also exposes them as ``problem``, ``cause`` and ``fix``):
 
-> *patchtst cannot forecast through this server. Cause: patchtst has no pretrained weights: it
-> must first be trained on the user's data (an untrained model returns meaningless numbers), and
-> this server does not train models. What to do: forecast with a pretrained model available here:
-> ['chronos2', 'chronos_bolt']; to use patchtst, train it with the Python API.*
+> *patchtst cannot forecast before it is trained. Cause: patchtst has no pretrained weights: it
+> must first be trained on the user's data (an untrained model returns meaningless numbers). What
+> to do: train it first with train_model(model='patchtst', ...) and forecast with the trained model
+> id, or forecast with a pretrained model available here: ['chronos2', 'chronos_bolt'].*
 
 > *Unknown model 'chronos_bollt'. Cause: no registered model or alias has that name. What to do:
 > did you mean chronos_bolt, chronos2? call list_models for the 32 available names.*
@@ -81,12 +97,12 @@ The agent's host (`examples/agentic/run_agent.py`) is where the security decisio
 
 | Concern | Decision |
 |---|---|
-| What the agent may call | Only the six `mcp__stlib__*` tools; built-in tools disabled (`tools=[]`); anything else denied (`permission_mode="dontAsk"`). |
+| What the agent may call | Only the ten `mcp__stlib__*` tools; built-in tools disabled (`tools=[]`); anything else denied (`permission_mode="dontAsk"`). |
 | Outside influence | The user's Claude Code settings, hooks and other MCP servers are ignored (`setting_sources=[]`, `strict_mcp_config=True`). |
 | Secrets | The API key is given to the Claude Code process only; the MCP server receives `ANTHROPIC_API_KEY` and `HF_TOKEN` blanked. |
 | Cost | Hard caps on turns and dollars; the real cost is recorded. |
-| Broken infrastructure | The first message of the session lists the MCP servers and tools. The host stops **before any paid turn** unless the server is connected with exactly its six tools. |
-| Trust in the result | Checked in code: a pretrained model, the requested columns and horizon, finite values and, with held-out data, a lower error than the baseline. The host, not the model, writes the output files. |
+| Broken infrastructure | The first message of the session lists the MCP servers and tools. The host stops **before any paid turn** unless the server is connected with exactly its ten tools. |
+| Trust in the result | Checked in code: a pretrained or trained (never untrained) model, the requested columns and horizon, finite values and, with held-out data, a lower error than the baseline. The host, not the model, writes the output files. |
 
 ## Testing an agentic pipeline
 
@@ -103,7 +119,7 @@ The tests follow the layers, so most of them need neither an API key nor network
    `STLIB_RUN_LIVE=1`, so that a key in the environment never triggers paid calls by accident.
 
 Agents are not deterministic, so the live check looks at the outcome (a valid forecast from a
-pretrained model that beats the baseline), not at an exact sequence of calls.
+pretrained or trained model that beats the baseline), not at an exact sequence of calls.
 
 ## Versions
 

@@ -340,7 +340,7 @@ def verify_run(
 
     Required checks: the server was connected and only its tools were used; the
     agent finished successfully within budget; at least one ``forecast_series``
-    succeeded with a pretrained model; the last one has the requested columns,
+    succeeded with a pretrained or a trained model; the last one has the requested columns,
     ``horizon`` finite values per column, and (with a holdout) a lower MAE than
     the seasonal-naive baseline. Informational: whether the agent measured
     candidates with ``backtest_forecast`` before forecasting.
@@ -379,11 +379,14 @@ def verify_run(
     if forecasts:
         out = forecasts[-1].result
         model = out.get("model", "")
+        trained_id = out.get("trained_model_id")
         try:
             pretrained = capabilities(model).is_pretrained_zeroshot
         except KeyError:
             pretrained = False
-        checks.append(Check("pretrained_model", pretrained, f"model={model}"))
+        # A forecast must come from a pretrained model or from a model trained with train_model.
+        checks.append(Check("usable_model", pretrained or bool(trained_id),
+                            f"model={model}" + (f", trained model {trained_id}" if trained_id else ", pretrained")))
         values = out.get("forecast", {})
         shape_ok = sorted(values) == sorted(columns) and all(len(values[c]) == horizon for c in columns if c in values)
         checks.append(Check("forecast_shape", shape_ok, f"columns={sorted(values)}, lengths={[len(v) for v in values.values()]}"))

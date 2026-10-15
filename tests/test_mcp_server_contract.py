@@ -92,10 +92,12 @@ class TestSurface:
         assert set(fill["enum"]) == {"linear", "ffill", "error"}
 
     def test_read_only_annotations(self):
-        """Only forecast_series (which can save a file) is not read-only."""
+        """Only the tools that write (forecast files, trained models) or stop jobs are not read-only."""
         listed = _run(_session(lambda c: c.list_tools())).tools
         writable = {t.name for t in listed if not t.annotations.read_only_hint}
-        assert writable == {"forecast_series"}
+        assert writable == {"forecast_series", "train_model", "cancel_training"}
+        destructive = {t.name for t in listed if t.annotations.destructive_hint}
+        assert destructive == {"cancel_training"}
 
     def test_resources_and_prompt(self):
         """The model list, a model card and the capability matrix are readable; the prompt renders."""

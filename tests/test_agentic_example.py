@@ -45,7 +45,7 @@ COLUMNS = ["store_a", "store_b"]
 
 
 def _transcript(forecast=None, *, model="chronos_bolt", status="connected", cost=0.05, extra_calls=(),
-                backtest=True, horizon=14):
+                backtest=True, horizon=14, trained_id=None):
     """Build a synthetic transcript of a run (forecast defaults to the true holdout)."""
     if forecast is None:
         forecast = {c: HOLDOUT[c].tolist()[:horizon] for c in COLUMNS}
@@ -55,8 +55,8 @@ def _transcript(forecast=None, *, model="chronos_bolt", status="connected", cost
     if backtest:
         calls.append(("backtest_forecast", {"model": model}, {"errors": {"mean_relative_mae": 0.6}}))
     calls += list(extra_calls)
-    calls.append(("forecast_series", {"model": model, "horizon": horizon},
-                  {"model": model, "forecast": forecast, "timestamps": dates}))
+    calls.append(("forecast_series", {"model": trained_id or model, "horizon": horizon},
+                  {"model": model, "trained_model_id": trained_id, "forecast": forecast, "timestamps": dates}))
     for i, (name, args, result) in enumerate(calls):
         tool = name if name.startswith("mcp__") or name in ("Bash",) else f"mcp__stlib__{name}"
         records.append({"type": "tool_use", "id": f"t{i}", "name": tool, "input": args})
@@ -107,7 +107,7 @@ class TestVerifier:
         "kwargs, failed",
         [
             ({"status": "failed"}, {"server_connected"}),
-            ({"model": "patchtst"}, {"pretrained_model"}),
+            ({"model": "patchtst"}, {"usable_model"}),
             ({"cost": 0.9}, {"within_budget"}),
             ({"extra_calls": [("Bash", {"command": "ls"}, {})]}, {"only_stlib_tools"}),
         ],
@@ -115,6 +115,11 @@ class TestVerifier:
     def test_bad_runs_fail_with_the_right_check(self, kwargs, failed):
         """Each defect fails exactly the check that names it."""
         assert _failed(_verify(_transcript(**kwargs))) == failed
+
+    def test_trained_model_is_usable(self):
+        """A forecast from a model trained with train_model passes the model check."""
+        result = _verify(_transcript(model="patchtst", trained_id="patchtst-20261015-120000"))
+        assert "usable_model" not in _failed(result)
 
     def test_wrong_shape_and_non_finite_values(self):
         """Short or non-finite forecasts are caught."""

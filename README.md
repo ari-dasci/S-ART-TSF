@@ -294,7 +294,7 @@ Extended model notes are available in [docs/model_notes.md](docs/model_notes.md)
 
 ## Using the Library with an AI Agent
 
-The library ships an **MCP server** so that an AI agent (Claude Code, Claude Desktop, the Claude Agent SDK or any MCP client) can forecast with it: inspect a CSV, compare the pretrained models on the user's own data and forecast. The library does every computation; the agent decides the steps.
+The library ships an **MCP server** so that an AI agent (Claude Code, Claude Desktop, the Claude Agent SDK or any MCP client) can forecast with it: inspect a CSV, compare pretrained models on the user's own data, train any other model, and forecast. The library does every computation; the agent decides the steps.
 
 ```bash
 pip install "s-transformers-lib[agent,pretrained]"
@@ -306,9 +306,10 @@ claude mcp add stlib -e STLIB_MCP_DATA_DIR="$PWD" -- python -m s_transformers_li
 | `list_models`, `describe_model`, `recommend_models` | Discover the models, read their cards, get candidates for a task |
 | `inspect_csv` | Columns, rows, dates and frequency of a CSV (never its values) |
 | `backtest_forecast` | Error of a pretrained model on the end of your own series vs a seasonal-naive baseline |
-| `forecast_series` | The forecast, in your data's units, optionally saved as CSV |
+| `train_model`, `training_status`, `cancel_training`, `list_trained_models` | Train any other model in the background, follow it, stop it, list the trained models |
+| `forecast_series` | The forecast, in your data's units, with a pretrained model or a trained model id, optionally saved as CSV |
 
-The tools only run pretrained models, only read files under `STLIB_MCP_DATA_DIR`, and return actionable errors. The same functions are available in Python (`s_transformers_lib.agent.tools`), together with the selection API (`recommend_models`, `describe_model`, `check_availability`, `model_config_schema`).
+The tools never forecast with an untrained model, only read files under `STLIB_MCP_DATA_DIR`, and every error says what failed, why and what to do. The same functions are available in Python (`s_transformers_lib.agent.tools`), together with the selection API (`recommend_models`, `describe_model`, `check_availability`, `model_config_schema`).
 
 - `examples/agentic_quickstart.ipynb`: the three layers (Python API, MCP server, Claude agent) step by step.
 - `examples/agentic/`: a complete Claude Agent SDK example with a least-privilege configuration, verification in code against held-out data, and outputs (`summary.json`, `transcript.jsonl`, `forecast.csv`).

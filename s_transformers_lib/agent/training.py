@@ -1,0 +1,616 @@
+"""Training jobs for the agent tools: train a model on a CSV, then forecast with it.
+
+Training takes minutes to hours, so it never blocks a tool call. ``start``
+validates the request, queues a job and returns its id at once; a single
+background worker trains one job at a time (models compete for the same GPU or
+CPU); ``status`` reports progress and can wait a little for news; ``cancel``
+stops a job between batches. A finished job leaves a *trained model* on disk,
+which ``forecast_series`` accepts in place of a pretrained model name.
+
+The data protocol is the benchmark's, so every model receives what its tested
+training path expects:
+
+* **temporal split before windowing**: the last ``validation_steps`` points are
+  held out; the scaler (per-channel mean and standard deviation) is fitted on
+  the training part only;
+* windows of ``context_length`` inputs and ``horizon`` targets, stride 1;
+* four calendar features (month, day, weekday, hour, scaled to [-0.5, 0.5]) as
+  ``x_mark`` / ``y_mark`` (zeros when there is no date column), and
+  ``label_len = context_length // 2`` decoder context for encoder-decoder models;
+* the generic configuration below, filtered to the arguments each model's
+  config accepts, plus per-model defaults from ``model_docs.yaml``
+  (``agent_training.config``) and the caller's ``config`` overrides;
+* Adam, MSE loss on scaled values, early stopping on the validation loss
+  (patience 3), best weights kept.
+
+After training, the model is scored on the held-out points exactly like
+``backtest_forecast`` scores pretrained models (MAE in the original units and
+relative to a seasonal-naive baseline), so the two numbers are comparable.
+
+Trained models are stored under ``<STLIB_MCP_DATA_DIR>/trained_models/<id>/``:
+``weights.pt`` (a state dict, loaded with ``weights_only=True``) and
+``meta.json`` (model, config, columns, scaler, metrics, history). Jobs in flight
+are lost if the server stops; trained models are not.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import math
+import queue
+import re
+import threading
+import time
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from .. import __version__
+from ..interfaces.capabilities import capabilities
+from ..model_cards import load_model_docs
+from ..models.registry import resolve_model_name
+
+#: Hard limits of one training request.
+TRAINING_LIMITS: dict[str, int] = {
+    "max_epochs": 100,
+    "max_minutes": 120,
+    "max_batch_size": 256,
+    "max_queued_jobs": 8,
+    "max_status_wait_seconds": 60,
+}
+
+#: Sub-directory of the data directory where trained models are stored.
+TRAINED_SUBDIR = "trained_models"
+
+#: Generic configuration given to every model (filtered to the arguments its config
+#: accepts). The same sizes the benchmark uses: small enough for CPU or an 8 GB GPU.
+_BASE_CONFIG: dict[str, Any] = {
+    "freq": "h",  # four calendar features (FREQ_MAP["h"] == 4)
+    "d_model": 128,
+    "d_ff": 256,
+    "n_heads": 4,
+    "e_layers": 2,
+    "d_layers": 1,
+    "dropout": 0.1,
+}
+_N_TIME_FEATURES = 4
+_PATIENCE = 3
+_MODEL_ID_RE = re.compile(r"^[a-z0-9_]+-\d{8}-\d{6}(-\d+)?$")
+
+
+def _error(problem: str, cause: str, fix: str) -> Exception:
+    """Build an :class:`~s_transformers_lib.agent.tools.AgentToolError` (imported lazily)."""
+    from .tools import AgentToolError  # noqa: PLC0415
+
+    return AgentToolError(problem, cause, fix)
+
+
+# ---------------------------------------------------------------------------
+# Data preparation
+# ---------------------------------------------------------------------------
+
+
+def calendar_features(timestamps) -> np.ndarray:
+    """Encode dates as four calendar features scaled to ``[-0.5, 0.5]``.
+
+    Args:
+        timestamps: A pandas ``DatetimeIndex``.
+
+    Returns:
+        Array ``(len(timestamps), 4)``: month, day of month, weekday, hour.
+    """
+    month = (timestamps.month - 1) / 11.0 - 0.5
+    day = (timestamps.day - 1) / 30.0 - 0.5
+    weekday = timestamps.dayofweek / 6.0 - 0.5
+    hour = timestamps.hour / 23.0 - 0.5
+    return np.stack([month, day, weekday, hour], axis=1).astype(np.float32)
+
+
+def _marks(timestamps, frequency: str | None, n_rows: int, n_future: int) -> np.ndarray:
+    """Calendar features of the history plus ``n_future`` future steps (zeros without dates)."""
+    import pandas as pd  # noqa: PLC0415
+
+    if timestamps is None or not frequency:
+        return np.zeros((n_rows + n_future, _N_TIME_FEATURES), dtype=np.float32)
+    future = pd.date_range(timestamps[-1], periods=n_future + 1, freq=frequency)[1:]
+    return calendar_features(timestamps.append(future))
+
+
+def _windows(values: np.ndarray, marks: np.ndarray, starts: list[int], context: int, horizon: int,
+             label_len: int) -> dict[str, Any]:
+    """Stack the training windows that start at ``starts`` into a batch dict of tensors."""
+    import torch  # noqa: PLC0415
+
+    x = np.stack([values[s:s + context] for s in starts])
+    y = np.stack([values[s + context:s + context + horizon] for s in starts])
+    y_full = np.stack([values[s + context - label_len:s + context + horizon] for s in starts])
+    x_mark = np.stack([marks[s:s + context] for s in starts])
+    y_mark = np.stack([marks[s + context - label_len:s + context + horizon] for s in starts])
+    as_t = lambda a: torch.as_tensor(a, dtype=torch.float32)  # noqa: E731
+    return {"x": as_t(x), "y": as_t(y), "y_full": as_t(y_full), "x_mark": as_t(x_mark), "y_mark": as_t(y_mark)}
+
+
+# ---------------------------------------------------------------------------
+# Model configuration
+# ---------------------------------------------------------------------------
+
+
+def training_support(key: str) -> tuple[bool, str]:
+    """Return ``(supported, reason)`` for training ``key`` through the agent tools.
+
+    Pretrained wrappers have nothing to train; models marked
+    ``agent_training.supported: false`` in ``model_docs.yaml`` are refused with
+    the documented reason.
+    """
+    if capabilities(key).is_pretrained_zeroshot:
+        return False, f"{key} is a pretrained model: it forecasts without training (use it directly)"
+    spec = load_model_docs().get(key, {}).get("agent_training", {})
+    if spec.get("supported") is False:
+        return False, spec.get("reason", "not supported by the agent training tool")
+    return True, ""
+
+
+def build_config(key: str, n_channels: int, context: int, horizon: int,
+                 overrides: dict[str, Any] | None) -> tuple[Any, dict[str, Any], int]:
+    """Build the config object of ``key`` for this task.
+
+    Args:
+        key: Canonical model key.
+        n_channels: Number of series.
+        context: Input length.
+        horizon: Forecast horizon.
+        overrides: Caller's config values (each must be an argument of the config).
+
+    Returns:
+        ``(config_object, config_kwargs, label_len)``; ``config_kwargs`` is what
+        is stored to rebuild the model.
+
+    Raises:
+        AgentToolError: Unknown override keys, or a config the model rejects.
+    """
+    from ..models import get_config_class  # noqa: PLC0415
+    from ..schemas import config_class_schema  # noqa: PLC0415
+
+    cls = get_config_class(key)
+    accepted = set(config_class_schema(cls)["properties"])
+    seq2seq = capabilities(key).family == "seq2seq"
+    label_len = context // 2 if seq2seq else 0
+
+    wanted: dict[str, Any] = dict(_BASE_CONFIG)
+    wanted.update({
+        "seq_len": context, "pred_len": horizon, "label_len": label_len,
+        "enc_in": n_channels, "dec_in": n_channels, "c_out": n_channels,
+        "num_features": n_channels, "input_size": n_channels,
+        "n_time_features": _N_TIME_FEATURES, "d_mark": _N_TIME_FEATURES, "d_x": _N_TIME_FEATURES,
+    })
+    wanted.update(load_model_docs().get(key, {}).get("agent_training", {}).get("config", {}))
+    if "max_seq_len" in accepted:  # position tables must cover the decoder input
+        wanted["max_seq_len"] = max(1024, 2 * (context + horizon))
+
+    overrides = dict(overrides or {})
+    unknown = sorted(set(overrides) - accepted)
+    if unknown:
+        raise _error(
+            f"Invalid config for {key}",
+            f"{unknown} are not arguments of {cls.__name__}",
+            "use describe_model(name, include_config_schema=True) to see the accepted fields",
+        )
+    wanted.update(overrides)
+    kwargs = {k: v for k, v in wanted.items() if k in accepted}
+    try:
+        config = cls(**kwargs)
+    except Exception as exc:  # the model's own validation: report it verbatim
+        raise _error(
+            f"Cannot configure {key} for this task",
+            f"{cls.__name__} rejected the configuration: {exc}",
+            "change context_length or horizon (96 works for every model), or pass config overrides",
+        ) from exc
+    # The decoder context actually used by the model (0 for models without one).
+    return config, kwargs, int(kwargs.get("label_len", 0))
+
+
+# ---------------------------------------------------------------------------
+# Jobs
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class TrainingJob:
+    """State of one training request.
+
+    Attributes:
+        job_id: Id of the job, also the id of the trained model it produces.
+        model: Canonical model key.
+        request: The validated request (for the record).
+        state: ``queued``, ``running``, ``succeeded``, ``failed`` or ``cancelled``.
+        epoch: Epochs completed.
+        history: Per-epoch ``{epoch, train_loss, val_loss, seconds}``.
+        message: Human-readable progress or outcome.
+        error: ``{problem, cause, fix}`` when the job failed.
+        result: Summary of the trained model when the job succeeded.
+        created: UTC creation time (ISO 8601).
+        started: Epoch seconds when training started.
+        finished: Epoch seconds when the job ended.
+    """
+
+    job_id: str
+    model: str
+    request: dict[str, Any]
+    state: str = "queued"
+    epoch: int = 0
+    history: list[dict[str, float]] = field(default_factory=list)
+    message: str = "waiting for the worker"
+    error: dict[str, str] | None = None
+    result: dict[str, Any] | None = None
+    created: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    started: float | None = None
+    finished: float | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return the public view of the job."""
+        out = asdict(self)
+        out.pop("request")
+        out["elapsed_seconds"] = round((self.finished or time.time()) - self.started, 1) if self.started else 0.0
+        out["max_epochs"] = self.request["epochs"]
+        return out
+
+
+class TrainingManager:
+    """Queue and run training jobs, one at a time, in a background thread."""
+
+    def __init__(self) -> None:
+        """Create the empty job table and the queue (the worker starts on the first job)."""
+        self.jobs: dict[str, TrainingJob] = {}
+        self._cancel: dict[str, threading.Event] = {}
+        self._queue: queue.Queue[str] = queue.Queue()
+        self._lock = threading.Lock()
+        self._changed = threading.Condition(self._lock)
+        self._worker: threading.Thread | None = None
+
+    # -- public API -----------------------------------------------------------------
+
+    def submit(self, job: TrainingJob) -> TrainingJob:
+        """Queue ``job`` and make sure the worker runs.
+
+        Raises:
+            AgentToolError: If too many jobs are already waiting.
+        """
+        with self._lock:
+            waiting = sum(j.state in ("queued", "running") for j in self.jobs.values())
+            if waiting >= TRAINING_LIMITS["max_queued_jobs"]:
+                raise _error(
+                    "Cannot start another training",
+                    f"{waiting} jobs are already queued or running (limit {TRAINING_LIMITS['max_queued_jobs']})",
+                    "wait for them to finish or cancel_training one",
+                )
+            self.jobs[job.job_id] = job
+            self._cancel[job.job_id] = threading.Event()
+            if self._worker is None or not self._worker.is_alive():
+                self._worker = threading.Thread(target=self._run_forever, name="stlib-training", daemon=True)
+                self._worker.start()
+        self._queue.put(job.job_id)
+        return job
+
+    def wait(self, job_id: str, seconds: float) -> None:
+        """Block up to ``seconds`` until the job changes (epoch done or job ended)."""
+        deadline = time.time() + seconds
+        with self._changed:
+            job = self.jobs[job_id]
+            snapshot = (job.state, job.epoch)
+            while time.time() < deadline and (job.state, job.epoch) == snapshot and job.state in ("queued", "running"):
+                self._changed.wait(timeout=max(0.0, deadline - time.time()))
+
+    def cancel(self, job_id: str) -> None:
+        """Ask the job to stop (between batches); queued jobs are cancelled at once."""
+        with self._changed:
+            job = self.jobs[job_id]
+            self._cancel[job_id].set()
+            if job.state == "queued":
+                job.state, job.message, job.finished = "cancelled", "cancelled before it started", time.time()
+                self._changed.notify_all()
+
+    # -- worker ---------------------------------------------------------------------
+
+    def _update(self, job: TrainingJob, **changes: Any) -> None:
+        """Apply ``changes`` to ``job`` and wake up waiters."""
+        with self._changed:
+            for name, value in changes.items():
+                setattr(job, name, value)
+            self._changed.notify_all()
+
+    def _run_forever(self) -> None:
+        """Take jobs from the queue and train them, one at a time."""
+        while True:
+            job = self.jobs[self._queue.get()]
+            if job.state != "queued":
+                continue
+            self._update(job, state="running", started=time.time(), message="preparing data")
+            try:
+                result = _train(job, self._cancel[job.job_id], self._update)
+            except _Cancelled:
+                self._update(job, state="cancelled", finished=time.time(), message="cancelled; nothing was saved")
+            except Exception as exc:  # report every failure to the agent as problem / cause / fix
+                err = exc.to_dict() if hasattr(exc, "to_dict") else {
+                    "problem": f"Training {job.model} failed",
+                    "cause": f"{type(exc).__name__}: {exc}",
+                    "fix": "check the error; a smaller batch_size, context_length or model size often helps",
+                }
+                self._update(job, state="failed", finished=time.time(), error=err, message=err["problem"])
+            else:
+                self._update(job, state="succeeded", finished=time.time(), result=result,
+                             message=f"trained; forecast with model='{job.job_id}'")
+
+
+class _Cancelled(Exception):
+    """Raised inside the training loop when the job is cancelled."""
+
+
+_MANAGER: TrainingManager | None = None
+_MANAGER_LOCK = threading.Lock()
+
+
+def manager() -> TrainingManager:
+    """Return the process-wide :class:`TrainingManager`."""
+    global _MANAGER
+    with _MANAGER_LOCK:
+        if _MANAGER is None:
+            _MANAGER = TrainingManager()
+        return _MANAGER
+
+
+# ---------------------------------------------------------------------------
+# Training
+# ---------------------------------------------------------------------------
+
+
+def _relative_errors(truth: np.ndarray, pred: np.ndarray, base: np.ndarray, columns: list[str]) -> dict[str, Any]:
+    """MAE / RMSE of the model and of the baseline, per column and averaged (as in backtest_forecast)."""
+    from .tools import _errors  # noqa: PLC0415
+
+    return _errors(truth, pred, base, columns)
+
+
+def _train(job: TrainingJob, cancel: threading.Event, update) -> dict[str, Any]:
+    """Run one training job; return the summary stored as ``job.result``."""
+    import torch  # noqa: PLC0415
+    from torch import nn  # noqa: PLC0415
+
+    from ..interfaces.forecasting import ForecastInput, TrainingConfig  # noqa: PLC0415
+    from ..models import create_model  # noqa: PLC0415
+    from .tools import _device, _load_series, _season_length, data_dir  # noqa: PLC0415
+
+    req = job.request
+    data = _load_series(req["path"], None, req["columns"], req["timestamp_column"], req["fill_missing"])
+    values, cols = data["values"].astype(np.float32), data["columns"]
+    horizon, context, n_val = req["horizon"], req["context_length"], req["validation_steps"]
+    n_train = len(values) - n_val
+    n_windows_train = n_train - context - horizon + 1
+    if n_windows_train < 1:
+        raise _error(
+            f"Cannot train {job.model}",
+            f"{len(values)} observations leave {n_train} for training after holding out {n_val}, fewer than "
+            f"context_length + horizon = {context + horizon}",
+            "use a shorter context_length or horizon, or a longer history",
+        )
+
+    # Scaler fitted on the training part only (no look-ahead).
+    mean = values[:n_train].mean(axis=0)
+    std = values[:n_train].std(axis=0) + 1e-8
+    scaled = (values - mean) / std
+    marks = _marks(data["timestamps"], data["frequency"], len(values), horizon)
+
+    config, config_kwargs, label_len = build_config(job.model, len(cols), context, horizon, req["config"])
+    device = _device()
+    torch.manual_seed(req["seed"])
+    np.random.seed(req["seed"])
+    model = create_model(job.model, config=config).to(device)
+    n_params = int(sum(p.numel() for p in model.parameters()))
+    optimizer = model._build_default_optimizer(TrainingConfig(lr=req["learning_rate"], device=device))
+    loss_fn = nn.MSELoss()
+
+    train_starts = list(range(0, n_windows_train))
+    # Validation windows: targets inside the held-out part, contexts may reach back into training.
+    val_starts = list(range(n_train - context, len(values) - context - horizon + 1))
+    rng = np.random.default_rng(req["seed"])
+    batch = req["batch_size"]
+    deadline = time.time() + 60 * req["max_minutes"]
+    best = (math.inf, None, 0)
+    stop_reason = "reached max epochs"
+
+    for epoch in range(1, req["epochs"] + 1):
+        t0 = time.time()
+        update(job, message=f"epoch {epoch}/{req['epochs']}")
+        rng.shuffle(train_starts)
+        losses = []
+        for i in range(0, len(train_starts), batch):
+            if cancel.is_set():
+                raise _Cancelled()
+            b = _windows(scaled, marks, train_starts[i:i + batch], context, horizon, label_len)
+            losses.append(float(model.train_step(b, optimizer, loss_fn, device=device)))
+        with torch.no_grad():
+            val_losses = [
+                float(model.eval_step(_windows(scaled, marks, val_starts[i:i + batch], context, horizon, label_len),
+                                      loss_fn, device=device)[0])
+                for i in range(0, len(val_starts), batch)
+            ]
+        train_loss, val_loss = float(np.mean(losses)), float(np.mean(val_losses))
+        if not (math.isfinite(train_loss) and math.isfinite(val_loss)):
+            raise _error(
+                f"Training {job.model} diverged",
+                f"the loss became non-finite at epoch {epoch} (train {train_loss}, validation {val_loss})",
+                "lower learning_rate (e.g. 1e-4) or try another model",
+            )
+        entry = {"epoch": epoch, "train_loss": round(train_loss, 6), "val_loss": round(val_loss, 6),
+                 "seconds": round(time.time() - t0, 2)}
+        update(job, epoch=epoch, history=job.history + [entry])
+        if val_loss < best[0]:
+            best = (val_loss, copy.deepcopy(model.state_dict()), epoch)
+        elif epoch - best[2] >= _PATIENCE:
+            stop_reason = f"early stopping: no validation improvement for {_PATIENCE} epochs"
+            break
+        if time.time() > deadline:
+            stop_reason = f"time limit of {req['max_minutes']} minutes"
+            break
+
+    model.load_state_dict(best[1])
+    model.eval()
+
+    # Score the held-out part like backtest_forecast: non-overlapping blocks of `horizon`.
+    season = _season_length(data["frequency"])
+    n_blocks = max(1, n_val // horizon)
+    truth, pred, base = [], [], []
+    with torch.no_grad():
+        for k in range(n_blocks, 0, -1):
+            cut = len(values) - k * horizon
+            fi = ForecastInput(
+                x=torch.as_tensor(scaled[None, cut - context:cut], dtype=torch.float32),
+                x_mark=torch.as_tensor(marks[None, cut - context:cut]),
+                y_mark=torch.as_tensor(marks[None, cut - label_len:cut + horizon]),
+            )
+            p = model.predict(fi, device=device).prediction[0].cpu().numpy() * std + mean
+            pred.append(p)
+            truth.append(values[cut:cut + horizon])
+            last_season = values[:cut][-season:]
+            base.append(np.vstack([last_season] * math.ceil(horizon / season))[:horizon])
+    errors = _relative_errors(np.vstack(truth), np.vstack(pred), np.vstack(base), cols)
+
+    out_dir = data_dir() / TRAINED_SUBDIR / job.job_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    torch.save(model.state_dict(), out_dir / "weights.pt")
+    trained_until = str(data["timestamps"][-1].isoformat()) if data["timestamps"] is not None else None
+    meta = {
+        "model_id": job.job_id,
+        "model": job.model,
+        "config": config_kwargs,
+        "columns": cols,
+        "horizon": horizon,
+        "context_length": context,
+        "label_len": label_len,
+        "frequency": data["frequency"],
+        "scaler": {"mean": mean.tolist(), "std": std.tolist()},
+        "trained_on": {"path": req["path"], "rows": len(values), "validation_steps": n_val,
+                       "data_until": trained_until},
+        "validation": {"errors": errors, "baseline": f"seasonal naive with season {season}", "blocks": n_blocks},
+        "best_epoch": best[2],
+        "stopped": stop_reason,
+        "history": job.history,
+        "parameters": n_params,
+        "device": device,
+        "library_version": __version__,
+        "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    (out_dir / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    return {
+        "model_id": job.job_id,
+        "validation_errors": errors,
+        "best_epoch": best[2],
+        "stopped": stop_reason,
+        "parameters": n_params,
+        "saved_to": f"{TRAINED_SUBDIR}/{job.job_id}",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Trained models
+# ---------------------------------------------------------------------------
+
+
+def trained_dir() -> Path:
+    """Directory where trained models are stored (inside the data directory)."""
+    from .tools import data_dir  # noqa: PLC0415
+
+    return data_dir() / TRAINED_SUBDIR
+
+
+def is_trained_model_id(name: str) -> bool:
+    """Return ``True`` if ``name`` looks like a trained-model id (``<model>-YYYYmmdd-HHMMSS``)."""
+    return bool(_MODEL_ID_RE.match(name or ""))
+
+
+def load_meta(model_id: str) -> dict[str, Any]:
+    """Return the metadata of a trained model.
+
+    Raises:
+        AgentToolError: If no trained model has that id.
+    """
+    path = trained_dir() / model_id / "meta.json"
+    if not is_trained_model_id(model_id) or not path.is_file():
+        available = sorted(p.name for p in trained_dir().glob("*") if (p / "meta.json").is_file()) \
+            if trained_dir().is_dir() else []
+        raise _error(
+            f"Unknown trained model {model_id!r}",
+            "no trained model with that id is stored in the data directory",
+            f"use one of {available}" if available else "train one with train_model first",
+        )
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+_LOADED: dict[str, Any] = {}
+
+
+def load_trained(model_id: str, device: str):
+    """Rebuild a trained model and load its weights (cached per id).
+
+    Returns:
+        ``(model, meta)`` with the model in eval mode on ``device``.
+    """
+    import torch  # noqa: PLC0415
+
+    from ..models import create_model, get_config_class  # noqa: PLC0415
+
+    meta = load_meta(model_id)
+    if model_id not in _LOADED:
+        model = create_model(meta["model"], config=get_config_class(meta["model"])(**meta["config"]))
+        state = torch.load(trained_dir() / model_id / "weights.pt", map_location="cpu", weights_only=True)
+        model.load_state_dict(state)
+        _LOADED[model_id] = model.eval()
+    return _LOADED[model_id].to(device), meta
+
+
+def new_job_id(key: str) -> str:
+    """Return a fresh job / trained-model id for ``key``."""
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    base = f"{key}-{stamp}"
+    job_id, n = base, 1
+    while job_id in manager().jobs or (trained_dir() / job_id).exists():
+        n += 1
+        job_id = f"{base}-{n}"
+    return job_id
+
+
+def validate_request(model: str, horizon: int, epochs: int, max_minutes: float, batch_size: int,
+                     learning_rate: float, context_length: int | None, validation_steps: int | None) -> str:
+    """Check a training request; return the canonical model key.
+
+    Raises:
+        AgentToolError: Unknown or untrainable model, or a value out of range.
+    """
+    from .tools import _check_horizon, _unknown_model  # noqa: PLC0415
+
+    try:
+        key = resolve_model_name(model)
+    except KeyError as exc:
+        raise _unknown_model(model) from exc
+    supported, reason = training_support(key)
+    if not supported:
+        raise _error(f"Cannot train {key}", reason,
+                     "pick a model whose recommend_models entry has needs_training=true and can_train_here=true")
+    _check_horizon(horizon, 1)
+    for name, value, lo, hi in (("epochs", epochs, 1, TRAINING_LIMITS["max_epochs"]),
+                                ("max_minutes", max_minutes, 0.1, TRAINING_LIMITS["max_minutes"]),
+                                ("batch_size", batch_size, 1, TRAINING_LIMITS["max_batch_size"])):
+        if not lo <= value <= hi:
+            raise _error(f"Invalid {name} {value}", f"it must be between {lo} and {hi}", f"pass a {name} in that range")
+    if not 0 < learning_rate <= 0.1:
+        raise _error(f"Invalid learning_rate {learning_rate}", "it must be in (0, 0.1]", "use 1e-3 or 1e-4")
+    if context_length is not None and context_length < 8:
+        raise _error(f"Invalid context_length {context_length}", "it must be at least 8",
+                     "omit it to use 96 steps (valid for every model)")
+    if validation_steps is not None and validation_steps < horizon:
+        raise _error(f"Invalid validation_steps {validation_steps}", f"it must be at least the horizon ({horizon})",
+                     "omit it to hold out 2 x horizon points")
+    return key

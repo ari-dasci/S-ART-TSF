@@ -83,11 +83,13 @@ class TestDiscoveryTools:
         with pytest.raises(AgentToolError, match="did you mean chronos_bolt"):
             tools.describe_model("chronos_bollt")
 
-    def test_recommend_defaults_to_available_pretrained(self, stub_inference):
-        """zero_shot_only (default) keeps the pretrained models that can run here."""
+    def test_recommend_lists_pretrained_and_trainable(self, stub_inference):
+        """Every pretrained model is listed with ready_here; models that need training follow."""
         out = tools.recommend_models(horizon=14, n_channels=2)
-        assert [c["name"] for c in out["candidates"]] == ["chronos_bolt"]
-        assert "backtest_forecast" in out["how_to_choose"]
+        ready = {c["name"]: c["ready_here"] for c in out["pretrained"]}
+        assert ready == {"chronos2": False, "chronos_bolt": True, "lag_llama": False, "toto2": False}
+        assert out["needs_training"] and all(c["needs_training"] for c in out["needs_training"])
+        assert "backtest_forecast" in out["how_to_choose"] and "train_model" in out["how_to_choose"]
 
     def test_recommend_invalid_horizon_is_an_error(self):
         """Invalid task descriptors become AgentToolError."""
@@ -139,7 +141,7 @@ class TestForecastSeries:
 
     def test_untrained_model_is_refused_with_alternatives(self, data_dir, stub_inference):
         """A model that needs training is refused, naming the pretrained alternatives."""
-        with pytest.raises(AgentToolError, match=r"cannot forecast through this server.*no pretrained weights.*chronos_bolt"):
+        with pytest.raises(AgentToolError, match=r"cannot forecast before it is trained.*no pretrained weights.*train_model.*chronos_bolt"):
             tools.forecast_series("patchtst", 7, path="sales.csv")
 
     def test_unavailable_pretrained_model_explains_why(self, data_dir, stub_inference):

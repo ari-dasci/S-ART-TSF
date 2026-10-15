@@ -2,3 +2,5 @@
 runs/
 # Files the agent saves through forecast_series.
 data/forecasts/
+# Models trained through train_model.
+data/trained_models/

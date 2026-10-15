@@ -8,11 +8,12 @@ tested, or called by another agent framework, directly.
 
 Design rules, kept on purpose:
 
-* **Pretrained models only.** ``forecast_series`` and ``backtest_forecast`` run
-  zero-shot foundation models. A model that must be trained first is refused
-  with an explanation: an untrained network returns meaningless numbers, and an
-  agent ignores warnings more easily than errors. Training goes through the
-  Python API (``create_model(...).fit(...)``).
+* **Every model, used the right way.** Pretrained (zero-shot) models forecast
+  directly. Models that need training are trained with ``train_model``, which
+  runs in the background (``training_status`` / ``cancel_training``) and stores
+  a trained model whose id ``forecast_series`` accepts. An untrained network is
+  never used to forecast: it would return meaningless numbers, and an agent
+  ignores warnings more easily than errors.
 * **Data stays local.** CSV files are read from one directory
   (``STLIB_MCP_DATA_DIR``, default: the current working directory); paths that
   leave it are rejected. Tools return metadata, errors and forecasts, never the
@@ -63,6 +64,10 @@ TOOL_NAMES: tuple[str, ...] = (
     "recommend_models",
     "inspect_csv",
     "backtest_forecast",
+    "train_model",
+    "training_status",
+    "cancel_training",
+    "list_trained_models",
     "forecast_series",
 )
 
@@ -411,11 +416,11 @@ def _require_pretrained(model: str) -> str:
         ready = [n for n, c in sorted(load_capabilities().items())
                  if c.is_pretrained_zeroshot and check_availability(n).can_forecast_zero_shot]
         raise AgentToolError(
-            f"{key} cannot forecast through this server",
+            f"{key} cannot forecast before it is trained",
             f"{key} has no pretrained weights: it must first be trained on the user's data (an untrained "
-            "model returns meaningless numbers), and this server does not train models",
-            f"forecast with a pretrained model available here: {ready}; to use {key}, train it with the "
-            f"Python API: create_model('{key}', ...).fit(...)",
+            "model returns meaningless numbers)",
+            f"train it first with train_model(model='{key}', ...) and forecast with the trained model id, "
+            f"or forecast with a pretrained model available here: {ready}",
         )
     availability = check_availability(key)
     if not availability.can_forecast_zero_shot:
@@ -550,9 +555,12 @@ def list_models(pretrained_only: bool = False) -> dict[str, Any]:
 
     Returns:
         ``{"count", "models": [{name, family, summary, is_pretrained_zeroshot,
-        needs_training, can_forecast_here}], "note"}``. ``can_forecast_here`` is
-        only ``True`` for pretrained models whose packages and weights are present.
+        needs_training, can_forecast_here, can_train_here}], "note"}``.
+        ``can_forecast_here`` is ``True`` for pretrained models whose packages and
+        weights are present; ``can_train_here`` for models ``train_model`` accepts.
     """
+    from .training import training_support  # noqa: PLC0415
+
     docs = load_model_docs()
     models = []
     for name, caps in sorted(load_capabilities().items()):
@@ -565,11 +573,12 @@ def list_models(pretrained_only: bool = False) -> dict[str, Any]:
             "is_pretrained_zeroshot": caps.is_pretrained_zeroshot,
             "needs_training": not caps.is_pretrained_zeroshot,
             "can_forecast_here": caps.is_pretrained_zeroshot and check_availability(name).can_forecast_zero_shot,
+            "can_train_here": training_support(name)[0],
         })
     return {
         "count": len(models),
         "models": models,
-        "note": "forecast_series and backtest_forecast run pretrained models only; the others must be trained with the Python API.",
+        "note": "Pretrained models forecast directly; the others are trained with train_model first.",
     }
 
 
@@ -604,10 +613,10 @@ def recommend_models(
     univariate: bool = False,
     exogenous: bool = False,
     irregular: bool = False,
-    zero_shot_only: bool = True,
-    top_k: int = 5,
+    zero_shot_only: bool = False,
+    top_k: int = 10,
 ) -> dict[str, Any]:
-    """Recommend models for a forecasting task, each with the reason.
+    """Recommend models for a forecasting task, split into pretrained and trainable ones.
 
     Args:
         horizon: Steps to forecast.
@@ -615,25 +624,50 @@ def recommend_models(
         univariate: A single series is forecast.
         exogenous: External covariates must be used.
         irregular: Observations are irregularly spaced.
-        zero_shot_only: Only pretrained models that can run here (default),
-            the ones the forecasting tools accept.
-        top_k: Maximum number of candidates (1-32).
+        zero_shot_only: Leave out the models that need training.
+        top_k: Maximum number of trainable candidates (1-32); every feasible
+            pretrained model is always listed.
 
     Returns:
-        ``{"task", "candidates": [...], "how_to_choose"}``.
+        ``{"task", "pretrained": [...], "needs_training": [...], "how_to_choose"}``.
+        Pretrained entries say whether they can forecast here (``ready_here``
+        and, if not, ``not_ready_because``); trainable entries say whether
+        ``train_model`` accepts them (``can_train_here``).
     """
+    from .training import training_support  # noqa: PLC0415
+
     try:
         task = TaskDescriptor(horizon=horizon, n_channels=n_channels, univariate=univariate,
                               exogenous=exogenous, irregular=irregular, zero_shot_only=zero_shot_only)
     except ValueError as exc:
         raise AgentToolError("Invalid task", str(exc), "pass a positive horizon and, if given, n_channels >= 1") from exc
-    candidates = _recommend_models(task, top_k=max(1, min(int(top_k), 32)), check_availability=zero_shot_only)
+    candidates = _recommend_models(task, top_k=64)
+    pretrained, trainable = [], []
+    for c in candidates:
+        if c["is_pretrained_zeroshot"]:
+            availability = check_availability(c["name"])
+            c["ready_here"] = availability.can_forecast_zero_shot
+            if not availability.can_forecast_zero_shot:
+                c["not_ready_because"] = availability.reasons
+            c["how_to_use"] = "backtest_forecast, then forecast_series (no training)"
+            pretrained.append(c)
+        else:
+            supported, reason = training_support(c["name"])
+            c["can_train_here"] = supported
+            if not supported:
+                c["cannot_train_because"] = reason
+            c["how_to_use"] = "train_model, wait with training_status, then forecast_series with the trained id"
+            trainable.append(c)
     return {
         "task": {"horizon": horizon, "n_channels": n_channels, "univariate": task.is_univariate,
                  "exogenous": exogenous, "irregular": irregular, "zero_shot_only": zero_shot_only},
-        "candidates": candidates,
-        "how_to_choose": "The order is not an accuracy ranking. Measure on the user's data with "
-                         "backtest_forecast and pick the candidate with the lowest error.",
+        "pretrained": pretrained,
+        "needs_training": trainable[: max(1, min(int(top_k), 32))],
+        "needs_training_total": len(trainable),
+        "how_to_choose": "Neither list is an accuracy ranking. Pretrained models are ready at once: compare "
+                         "them with backtest_forecast. Models that need training take minutes to hours; "
+                         "train_model reports their validation error on the same scale (relative to a "
+                         "seasonal-naive baseline), so the numbers can be compared.",
     }
 
 
@@ -735,6 +769,14 @@ def backtest_forecast(
         ``{"model", "horizon", "n_windows", "errors", "baseline", "notes",
         "provenance"}``. No series values are returned.
     """
+    from .training import is_trained_model_id  # noqa: PLC0415
+
+    if is_trained_model_id(model):
+        raise AgentToolError(
+            f"Cannot backtest the trained model {model!r}",
+            "it was tuned on the end of the series (early stopping), so backtesting there would be optimistic",
+            "use its validation errors from training_status or list_trained_models instead",
+        )
     key = _require_pretrained(model)
     if not 1 <= n_windows <= LIMITS["max_backtest_windows"]:
         raise AgentToolError(
@@ -792,10 +834,12 @@ def forecast_series(
     fill_missing: str = "linear",
     save_as: str | None = None,
 ) -> dict[str, Any]:
-    """Forecast the next ``horizon`` steps of one or more series with a pretrained model.
+    """Forecast the next ``horizon`` steps of one or more series.
 
     Args:
-        model: Pretrained model name (models that need training are refused).
+        model: A pretrained model name, or the id of a model trained with
+            ``train_model`` (its horizon and columns must match). Models that
+            need training and have not been trained are refused.
         horizon: Steps to forecast (1-1024).
         path: CSV path relative to the data directory. Give this or ``series``.
         series: Inline data ``{column: [numbers]}`` (small inputs only).
@@ -814,18 +858,29 @@ def forecast_series(
     """
     import pandas as pd  # noqa: PLC0415
 
-    key = _require_pretrained(model)
+    from .training import is_trained_model_id  # noqa: PLC0415
+
+    trained = is_trained_model_id(model)
+    key = model if trained else _require_pretrained(model)
     if save_as is not None and not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}\.csv", save_as):
         raise AgentToolError(
             f"Cannot save as {save_as!r}",
             "save_as must be a plain file name ending in .csv, without folders",
             "use a name like 'sales_forecast.csv'",
         )
+    if trained:
+        from .training import load_meta  # noqa: PLC0415
+
+        meta = load_meta(model)
+        columns = columns or meta["columns"]
     data = _load_series(path, series, columns, timestamp_column, fill_missing)
     values, cols = data["values"], data["columns"]
     _check_horizon(horizon, len(cols))
-    context = _context_length(key, len(values), context_length)
-    pred, device = _predict(key, values, horizon, context)
+    if trained:
+        pred, device, context = _predict_trained(model, meta, data, horizon)
+    else:
+        context = _context_length(key, len(values), context_length)
+        pred, device = _predict(key, values, horizon, context)
 
     notes = list(data["notes"])
     native = load_model_docs().get(key, {}).get("requirements", {}).get("native_prediction_length")
@@ -849,12 +904,225 @@ def forecast_series(
         saved_to = f"{FORECASTS_SUBDIR}/{save_as}"
 
     return {
-        "model": key,
+        "model": meta["model"] if trained else key,
+        "trained_model_id": model if trained else None,
         "horizon": horizon,
         "columns": cols,
         "timestamps": [t.isoformat() for t in future] if future is not None else None,
         "forecast": {c: _round(pred[:, i]) for i, c in enumerate(cols)},
         "saved_to": saved_to,
         "notes": notes,
-        "provenance": _provenance(key, device, context),
+        "provenance": _provenance(meta["model"] if trained else key, device, context)
+        | ({"trained_model_id": model, "trained_on": meta["trained_on"]} if trained else {}),
     }
+
+
+def _predict_trained(model_id: str, meta: dict[str, Any], data: dict[str, Any], horizon: int):
+    """Forecast with a model trained by ``train_model``.
+
+    Returns:
+        ``(forecast (horizon, C), device, context_length)`` in the original units.
+
+    Raises:
+        AgentToolError: If the horizon, the columns or the history length do not
+            match what the model was trained for.
+    """
+    import torch  # noqa: PLC0415
+
+    from ..interfaces.forecasting import ForecastInput  # noqa: PLC0415
+    from .training import _marks, load_trained  # noqa: PLC0415
+
+    if horizon != meta["horizon"]:
+        raise AgentToolError(
+            f"Cannot forecast {horizon} steps with {model_id}",
+            f"it was trained for a horizon of {meta['horizon']} steps",
+            f"call again with horizon={meta['horizon']}, or train a model for {horizon} steps",
+        )
+    if data["columns"] != meta["columns"]:
+        raise AgentToolError(
+            f"Cannot forecast these columns with {model_id}",
+            f"it was trained on {meta['columns']}, got {data['columns']}",
+            f"pass columns={meta['columns']} (in that order), or train a model for these columns",
+        )
+    context, label_len = meta["context_length"], meta["label_len"]
+    values = data["values"]
+    if len(values) < context:
+        raise AgentToolError(
+            f"Cannot forecast with {model_id}",
+            f"it needs the last {context} observations and the data has {len(values)}",
+            "provide a longer history",
+        )
+    mean, std = np.asarray(meta["scaler"]["mean"]), np.asarray(meta["scaler"]["std"])
+    marks = _marks(data["timestamps"], data["frequency"], len(values), horizon)
+    device = _device()
+    with _INFERENCE_LOCK, torch.no_grad():
+        net, _ = load_trained(model_id, device)
+        fi = ForecastInput(
+            x=torch.as_tensor(((values[-context:] - mean) / std)[None], dtype=torch.float32),
+            x_mark=torch.as_tensor(marks[None, len(values) - context:len(values)]),
+            y_mark=torch.as_tensor(marks[None, len(values) - label_len:len(values) + horizon]),
+        )
+        pred = net.predict(fi, device=device).prediction[0].cpu().numpy() * std + mean
+    if pred.shape != (horizon, len(meta["columns"])) or not np.isfinite(pred).all():
+        raise AgentToolError(
+            f"{model_id} returned an unusable forecast",
+            f"expected {horizon} finite values per column, got shape {pred.shape} or non-finite values",
+            "retrain it, or use another model",
+        )
+    return pred.astype(np.float64), device, context
+
+
+def train_model(
+    model: str,
+    path: str,
+    horizon: int,
+    columns: list[str] | None = None,
+    timestamp_column: str | None = None,
+    context_length: int | None = None,
+    validation_steps: int | None = None,
+    epochs: int = 20,
+    max_minutes: float = 15,
+    batch_size: int = 32,
+    learning_rate: float = 1e-3,
+    config: dict[str, Any] | None = None,
+    fill_missing: str = "linear",
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Start training a model on a CSV in the background and return a job id at once.
+
+    The last ``validation_steps`` points are held out (scaler fitted on the rest);
+    training stops at ``epochs``, after ``max_minutes``, or when the validation
+    loss stops improving for 3 epochs, keeping the best weights. Poll with
+    ``training_status``; when it succeeds, forecast with
+    ``forecast_series(model=<job id>, horizon=<same horizon>)``.
+
+    Args:
+        model: Name of a model that needs training (see ``recommend_models``).
+        path: CSV path relative to the data directory.
+        horizon: Steps the model will forecast (fixed at training time).
+        columns: Numeric columns to model (default: all numeric).
+        timestamp_column: Date column; detected automatically when omitted.
+        context_length: Input length (default 96, valid for every model).
+        validation_steps: Points held out for validation (default ``2 * horizon``).
+        epochs: Maximum epochs (1-100).
+        max_minutes: Time budget (0.1-120).
+        batch_size: Windows per batch (1-256).
+        learning_rate: Adam learning rate.
+        config: Model config overrides (fields from
+            ``describe_model(name, include_config_schema=True)``).
+        fill_missing: ``"linear"`` (default), ``"ffill"`` or ``"error"``.
+        seed: Random seed.
+
+    Returns:
+        The job (``job_id``, ``model``, ``state`` ``"queued"``, ...) plus ``next_step``.
+    """
+    from .training import TrainingJob, build_config, manager, new_job_id, validate_request  # noqa: PLC0415
+
+    key = validate_request(model, horizon, epochs, max_minutes, batch_size, learning_rate,
+                           context_length, validation_steps)
+    # Fail fast on the data (path, columns, dates, length) before queueing.
+    data = _load_series(path, None, columns, timestamp_column, fill_missing)
+    context = context_length or 96
+    n_val = validation_steps or 2 * horizon
+    needed = context + horizon + n_val
+    if len(data["values"]) < needed:
+        raise AgentToolError(
+            f"Cannot train {key} on {path!r}",
+            f"{len(data['values'])} observations are fewer than context_length + horizon + "
+            f"validation_steps = {needed}",
+            "use a shorter context_length, horizon or validation_steps, or a longer history",
+        )
+    # Fail fast on the configuration too (unknown override keys, model constraints).
+    build_config(key, len(data["columns"]), context, horizon, config)
+    job = TrainingJob(job_id=new_job_id(key), model=key, request={
+        "path": path, "horizon": horizon, "columns": data["columns"], "timestamp_column": timestamp_column,
+        "context_length": context, "validation_steps": n_val, "epochs": epochs, "max_minutes": max_minutes,
+        "batch_size": batch_size, "learning_rate": learning_rate, "config": config or {},
+        "fill_missing": fill_missing, "seed": seed,
+    })
+    manager().submit(job)
+    out = job.to_dict()
+    out["next_step"] = (f"call training_status(job_id='{job.job_id}', wait_seconds=60) until the state is "
+                        "succeeded, failed or cancelled")
+    return out
+
+
+def training_status(job_id: str, wait_seconds: float = 0) -> dict[str, Any]:
+    """Report a training job: state, epochs, losses and, when done, validation errors.
+
+    Args:
+        job_id: The id returned by ``train_model``.
+        wait_seconds: Wait up to this long (0-60 s) for the next epoch or the end
+            of the job before answering; saves repeated calls.
+
+    Returns:
+        The job. ``state`` is ``queued``, ``running``, ``succeeded``, ``failed``
+        or ``cancelled``; ``error`` holds ``problem`` / ``cause`` / ``fix`` when it
+        failed; ``result`` holds the validation errors when it succeeded.
+    """
+    from .training import TRAINING_LIMITS, load_meta, manager  # noqa: PLC0415
+
+    jobs = manager().jobs
+    if job_id not in jobs:
+        meta = load_meta(job_id)  # trained by an earlier server process (or an error)
+        return {"job_id": job_id, "model": meta["model"], "state": "succeeded",
+                "message": "trained in an earlier server session", "result": {
+                    "model_id": job_id, "validation_errors": meta["validation"]["errors"],
+                    "best_epoch": meta["best_epoch"], "stopped": meta["stopped"]}}
+    wait = max(0.0, min(float(wait_seconds), TRAINING_LIMITS["max_status_wait_seconds"]))
+    if wait:
+        manager().wait(job_id, wait)
+    return jobs[job_id].to_dict()
+
+
+def cancel_training(job_id: str) -> dict[str, Any]:
+    """Stop a queued or running training job (nothing is saved).
+
+    Args:
+        job_id: The id returned by ``train_model``.
+
+    Returns:
+        The job after the request (a running job stops at the next batch).
+    """
+    from .training import manager  # noqa: PLC0415
+
+    job = manager().jobs.get(job_id)
+    if job is None:
+        raise AgentToolError(
+            f"Cannot cancel {job_id!r}",
+            "no job with that id exists in this server session",
+            "check the id with training_status, or list_trained_models for finished models",
+        )
+    if job.state not in ("queued", "running"):
+        raise AgentToolError(
+            f"Cannot cancel {job_id!r}",
+            f"the job already ended ({job.state})",
+            "nothing to do; a succeeded job's model stays available",
+        )
+    manager().cancel(job_id)
+    return job.to_dict()
+
+
+def list_trained_models() -> dict[str, Any]:
+    """List the models trained with ``train_model`` and stored in the data directory.
+
+    Returns:
+        ``{"count", "trained_models": [{model_id, model, horizon, columns,
+        context_length, data_until, validation_mean_relative_mae, created_utc}]}``.
+    """
+    import json  # noqa: PLC0415
+
+    from .training import trained_dir  # noqa: PLC0415
+
+    out = []
+    root = trained_dir()
+    for meta_file in sorted(root.glob("*/meta.json")) if root.is_dir() else []:
+        meta = json.loads(meta_file.read_text(encoding="utf-8"))
+        out.append({
+            "model_id": meta["model_id"], "model": meta["model"], "horizon": meta["horizon"],
+            "columns": meta["columns"], "context_length": meta["context_length"],
+            "data_until": meta["trained_on"]["data_until"],
+            "validation_mean_relative_mae": meta["validation"]["errors"].get("mean_relative_mae"),
+            "created_utc": meta["created_utc"],
+        })
+    return {"count": len(out), "trained_models": out}
