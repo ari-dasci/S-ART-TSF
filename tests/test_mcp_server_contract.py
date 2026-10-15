@@ -38,6 +38,12 @@ from s_transformers_lib import check_availability  # noqa: E402
 from s_transformers_lib.agent import mcp_server, tools  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _no_audit_log(monkeypatch):
+    """Keep tests that use no data directory from writing an audit log into the CWD."""
+    monkeypatch.setenv(mcp_server.AUDIT_ENV, "off")
+
+
 @pytest.fixture
 def data_dir(tmp_path, monkeypatch):
     """A data directory with a daily sales CSV (two stores, weekly pattern)."""

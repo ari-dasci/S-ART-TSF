@@ -85,7 +85,7 @@ class TestDiscoveryTools:
 
     def test_recommend_lists_pretrained_and_trainable(self, stub_inference):
         """Every pretrained model is listed with ready_here; models that need training follow."""
-        out = tools.recommend_models(horizon=14, n_channels=2)
+        out = tools.recommend_models(horizon=14, n_channels=2, response_format="detailed")
         ready = {c["name"]: c["ready_here"] for c in out["pretrained"]}
         assert ready == {"chronos2": False, "chronos_bolt": True, "lag_llama": False, "toto2": False}
         assert out["needs_training"] and all(c["needs_training"] for c in out["needs_training"])

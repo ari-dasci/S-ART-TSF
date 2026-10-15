@@ -63,6 +63,17 @@ TRAINING_LIMITS: dict[str, int] = {
     "max_status_wait_seconds": 60,
 }
 
+#: Stored trained models beyond which train_model warns before training again.
+STORAGE_WARNINGS: dict[str, float] = {
+    "many_models": 20,
+    "many_gigabytes": 2.0,
+    "min_free_gigabytes": 1.0,
+}
+
+# Request fields that define "the same training" (max_minutes only bounds the run).
+_IDENTITY_FIELDS = ("path", "columns", "horizon", "context_length", "validation_steps", "epochs",
+                    "batch_size", "learning_rate", "config", "fill_missing", "seed")
+
 #: Sub-directory of the data directory where trained models are stored.
 TRAINED_SUBDIR = "trained_models"
 
@@ -494,6 +505,7 @@ def _train(job: TrainingJob, cancel: threading.Event, update) -> dict[str, Any]:
         "scaler": {"mean": mean.tolist(), "std": std.tolist()},
         "trained_on": {"path": req["path"], "rows": len(values), "validation_steps": n_val,
                        "data_until": trained_until},
+        "request": {k: req[k] for k in _IDENTITY_FIELDS},
         "validation": {"errors": errors, "baseline": f"seasonal naive with season {season}", "blocks": n_blocks},
         "best_epoch": best[2],
         "stopped": stop_reason,
@@ -614,3 +626,100 @@ def validate_request(model: str, horizon: int, epochs: int, max_minutes: float, 
         raise _error(f"Invalid validation_steps {validation_steps}", f"it must be at least the horizon ({horizon})",
                      "omit it to hold out 2 x horizon points")
     return key
+
+
+# ---------------------------------------------------------------------------
+# Storage and warnings (nothing is ever deleted automatically)
+# ---------------------------------------------------------------------------
+
+
+def _dir_bytes(path: Path) -> int:
+    """Total size of the files under ``path``."""
+    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+
+
+def stored_models() -> list[dict[str, Any]]:
+    """Metadata of every stored trained model, each with its ``size_bytes``."""
+    root = trained_dir()
+    out = []
+    for meta_file in sorted(root.glob("*/meta.json")) if root.is_dir() else []:
+        try:
+            meta = json.loads(meta_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue  # a model being written, or a damaged one: not counted
+        meta["size_bytes"] = _dir_bytes(meta_file.parent)
+        out.append(meta)
+    return out
+
+
+def storage_summary() -> dict[str, Any]:
+    """Count and size of the stored trained models, and the free disk space."""
+    import shutil  # noqa: PLC0415
+
+    from .tools import data_dir  # noqa: PLC0415
+
+    models = stored_models()
+    return {
+        "trained_models": len(models),
+        "trained_models_mb": round(sum(m["size_bytes"] for m in models) / 1e6, 1),
+        "disk_free_gb": round(shutil.disk_usage(data_dir()).free / 1e9, 2),
+    }
+
+
+def training_warnings(key: str, request: dict[str, Any], data: dict[str, Any], n_params: int) -> list[str]:
+    """Reasons to check with the user before training (empty when there are none).
+
+    * an identical training (same model, data and hyperparameters) already
+      exists or is queued: it would give the same result;
+    * trained models for the same columns and horizon already exist: one may do;
+    * many models are stored, or the disk is short of space for the new weights.
+
+    Nothing is deleted: the warnings only inform the decision.
+    """
+    from .tools import safe_label  # noqa: PLC0415
+
+    warnings: list[str] = []
+    wanted = {k: request[k] for k in _IDENTITY_FIELDS}
+    rows = len(data["values"])
+    until = str(data["timestamps"][-1].isoformat()) if data["timestamps"] is not None else None
+    models = stored_models()
+
+    same = [m for m in models if m.get("model") == key and m.get("request") == wanted
+            and m["trained_on"]["rows"] == rows and m["trained_on"]["data_until"] == until]
+    if same:
+        warnings.append(
+            f"an identical training already exists: {[m['model_id'] for m in same]} (same model, data and "
+            "hyperparameters); training again would give the same model. Forecast with it instead, or change "
+            "a hyperparameter or the seed"
+        )
+    running = [j.job_id for j in manager().jobs.values()
+               if j.model == key and j.state in ("queued", "running")
+               and {k: j.request[k] for k in _IDENTITY_FIELDS} == wanted]
+    if running:
+        warnings.append(f"an identical training is already queued or running: {running}")
+
+    similar = [m for m in models if m["columns"] == request["columns"] and m["horizon"] == request["horizon"]
+               and m not in same]
+    if similar:
+        best = min(similar, key=lambda m: m["validation"]["errors"].get("mean_relative_mae") or math.inf)
+        warnings.append(
+            f"{len(similar)} trained model(s) already forecast these columns "
+            f"({[safe_label(c) for c in request['columns']][:5]}) {request['horizon']} steps ahead; the best is "
+            f"{best['model_id']} (validation mean_relative_mae "
+            f"{best['validation']['errors'].get('mean_relative_mae')}). A new model may not be needed"
+        )
+
+    summary = storage_summary()
+    if (summary["trained_models"] >= STORAGE_WARNINGS["many_models"]
+            or summary["trained_models_mb"] / 1e3 >= STORAGE_WARNINGS["many_gigabytes"]):
+        warnings.append(
+            f"{summary['trained_models']} trained models are stored ({summary['trained_models_mb']} MB) in "
+            f"{TRAINED_SUBDIR}/; consider reusing one (list_trained_models) or asking the user to remove old ones"
+        )
+    need_gb = max(STORAGE_WARNINGS["min_free_gigabytes"], 10 * n_params * 4 / 1e9)
+    if summary["disk_free_gb"] < need_gb:
+        warnings.append(
+            f"only {summary['disk_free_gb']} GB free on the disk of the data directory; the new weights need "
+            f"about {n_params * 4 / 1e6:.1f} MB and saving them may fail"
+        )
+    return warnings
