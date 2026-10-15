@@ -30,6 +30,7 @@ class DSWEmbedding(nn.Module):
     """
 
     def __init__(self, seg_len: int, d_model: int):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.seg_len = seg_len
         self.linear = nn.Linear(seg_len, d_model)

@@ -69,12 +69,11 @@ def cuboid_reorder(
         cuboid_size: ``(n_t, n_h, n_w)`` cuboid dimensions.
 
     Returns:
-        Tuple of:
-        - Reordered tensor ``(B, N, V, C)`` where
-          ``N = Nt * Nh * Nw`` is the number of cuboids and
-          ``V = n_t * n_h * n_w`` is the cuboid volume.
-        - ``(T_p, H_p, W_p, Nt, Nh, Nw)`` padding / grid info for
-          reverse.
+        Tuple of the reordered tensor ``(B, N, V, C)``, where
+        ``N = Nt * Nh * Nw`` is the number of cuboids and
+        ``V = n_t * n_h * n_w`` is the cuboid volume, and the
+        padding / grid info ``(T_p, H_p, W_p, Nt, Nh, Nw)`` used to
+        reverse the partition.
     """
     B, T, H, W, C = x.shape
     n_t, n_h, n_w = cuboid_size
@@ -152,10 +151,9 @@ def window_reorder(
         window_size: Number of time steps per window.
 
     Returns:
-        Tuple of:
-        - Reordered tensor ``(B, N_w, W, C)`` where ``N_w`` is the
-          number of windows and ``W = window_size``.
-        - ``(T_p, N_w)`` padding / grid info for reverse.
+        Tuple of the reordered tensor ``(B, N_w, W, C)``, where ``N_w``
+        is the number of windows and ``W = window_size``, and the
+        padding / grid info ``(T_p, N_w)`` used to reverse the partition.
     """
     B, T, C = x.shape
 
@@ -217,6 +215,7 @@ class CuboidSelfAttentionLayer(nn.Module):
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.dim = dim
         self.num_heads = num_heads
@@ -295,6 +294,7 @@ class CuboidCrossAttentionLayer(nn.Module):
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.dim = dim
         self.num_heads = num_heads
@@ -469,6 +469,7 @@ class WindowSelfAttentionLayer(nn.Module):
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.dim = dim
         self.num_heads = num_heads
@@ -546,6 +547,7 @@ class WindowCrossAttentionLayer(nn.Module):
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.dim = dim
         self.num_heads = num_heads

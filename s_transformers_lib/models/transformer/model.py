@@ -26,6 +26,11 @@ class VanillaTransformer(BaseTransformerModel):
     """
 
     def __init__(self, config: Dict[str, Any] | TransformerConfig):
+        """Build the embeddings, the encoder-decoder and the projection.
+
+        Args:
+            config: A :class:`TransformerConfig` or a dict of its fields.
+        """
         if isinstance(config, dict):
             config = TransformerConfig(**config)
 
@@ -107,6 +112,11 @@ class VanillaTransformer(BaseTransformerModel):
     # ------------------------------------------------------------------ #
 
     def _validate_config(self) -> None:
+        """Check that the required config keys are present.
+
+        Raises:
+            ValueError: If a required key is missing.
+        """
         required = [
             "seq_len", "label_len", "pred_len",
             "enc_in", "dec_in", "c_out",
@@ -118,6 +128,7 @@ class VanillaTransformer(BaseTransformerModel):
                 raise ValueError(f"Missing required config parameter: {key}")
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         c = self.config_obj
         return [
             ("hidden_size", c.hidden_size),
@@ -172,6 +183,20 @@ class VanillaTransformer(BaseTransformerModel):
         loss_fn: nn.Module,
         device: str = "cpu",
     ) -> float:
+        """Run one optimisation step on ``batch``.
+
+        The decoder input is the first ``label_len`` steps of ``y_full`` (the end of
+        the history; ``y`` if absent) followed by ``pred_len`` zeros.
+
+        Args:
+            batch: Dict with ``x``, ``y`` and optionally ``x_mark``, ``y_mark``, ``y_full``.
+            optimizer: Optimizer to step.
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        Returns:
+            The loss value.
+        """
         x = batch["x"].float().to(device)
         _xm = batch.get("x_mark")
         x_mark = _xm.float().to(device) if _xm is not None else None
@@ -204,6 +229,20 @@ class VanillaTransformer(BaseTransformerModel):
         loss_fn: nn.Module,
         device: str = "cpu",
     ) -> Tuple[float, Dict[str, Any]]:
+        """Evaluate the model on ``batch`` without gradients.
+
+        The decoder input is the first ``label_len`` steps of ``y_full`` (the end of
+        the history; ``y`` if absent) followed by ``pred_len`` zeros.
+
+        Args:
+            batch: Same layout as in :meth:`train_step`.
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        Returns:
+            ``(loss, {"mse": loss, "mae": ...})``; the ``"mse"`` entry holds the value
+            of ``loss_fn``.
+        """
         with torch.no_grad():
             x = batch["x"].float().to(device)
             _xm = batch.get("x_mark")

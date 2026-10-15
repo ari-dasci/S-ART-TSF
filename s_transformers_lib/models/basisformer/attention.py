@@ -20,6 +20,15 @@ class ChannelCrossAttention(nn.Module):
         d_values: int | None = None,
         dropout: float = 0.0,
     ) -> None:
+        """Create the weight-normalised Q, K, V and output projections.
+
+        Args:
+            d_model: Model width.
+            n_heads: Number of heads.
+            d_keys: Width per head of queries and keys (default ``d_model // n_heads``).
+            d_values: Width per head of values (default ``d_model // n_heads``).
+            dropout: Dropout on the attention weights.
+        """
         super().__init__()
         d_keys = d_keys or (d_model // n_heads)
         d_values = d_values or (d_model // n_heads)
@@ -90,6 +99,13 @@ class LastLayer(nn.Module):
         n_heads: int,
         d_keys: int | None = None,
     ) -> None:
+        """Create the weight-normalised query and key projections.
+
+        Args:
+            d_model: Model width.
+            n_heads: Number of heads.
+            d_keys: Width per head (default ``d_model // n_heads``).
+        """
         super().__init__()
         d_keys = d_keys or (d_model // n_heads)
 

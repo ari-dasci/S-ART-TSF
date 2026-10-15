@@ -51,6 +51,7 @@ class DecoderLayer(nn.Module):
         out_seg_num: int = 10,
         factor: int = 10,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.self_attention = TwoStageAttentionLayer(
             out_seg_num, factor, d_model, n_heads, d_ff, dropout,
@@ -143,6 +144,7 @@ class Decoder(nn.Module):
         out_seg_num: int = 10,
         factor: int = 10,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.decode_layers = nn.ModuleList([
             DecoderLayer(

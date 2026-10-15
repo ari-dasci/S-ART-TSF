@@ -47,30 +47,23 @@ def _to_float_tensor(data: Arraylike) -> torch.Tensor:
 class TimeSeriesDataset(Dataset):
     """Sliding-window dataset for time-series forecasting.
 
-    Parameters
-    ----------
-    data : array-like
-        2-D array of shape ``(total_len, n_features)``.
-    seq_len : int
-        Encoder / history window length.
-    pred_len : int
-        Prediction / forecast horizon.
-    label_len : int
-        Overlap between encoder and decoder (decoder start token).  Only used
-        when ``mode="encoder_decoder"``.  Default ``0``.
-    stride : int
-        Step size between consecutive windows.  Default ``1``.
-    time_stamps : array-like, optional
-        2-D time-mark array ``(total_len, n_time_features)``.  When provided
-        the corresponding slices are included in every sample.
-    mode : str
-        Batch format convention:
+    Args:
+        data (array-like): 2-D array of shape ``(total_len, n_features)``.
+        seq_len (int): Encoder / history window length.
+        pred_len (int): Prediction / forecast horizon.
+        label_len (int): Overlap between encoder and decoder (decoder start token).
+            Only used when ``mode="encoder_decoder"``. Default ``0``.
+        stride (int): Step size between consecutive windows. Default ``1``.
+        time_stamps (array-like, optional): 2-D time-mark array
+            ``(total_len, n_time_features)``. When provided, the matching
+            ``x_mark`` / ``y_mark`` slices are included in every sample.
+        mode (str): Batch format. Each sample is a dict of tensors:
 
-        * ``"encoder_decoder"`` — returns ``(x, x_mark, y, y_mark)`` matching
-          the Informer / Autoformer / FEDformer convention.  ``y`` includes
-          the ``label_len`` overlap.
-        * ``"encoder_only"`` — returns ``(x, y)`` suitable for PatchTST /
-          DLinear style models.
+            * ``"encoder_only"``: ``x`` ``(seq_len, C)`` and ``y`` ``(pred_len, C)``,
+              for PatchTST-style models.
+            * ``"encoder_decoder"``: also ``y_full`` ``(label_len + pred_len, C)``,
+              the decoder target including the ``label_len`` overlap
+              (Informer / Autoformer / FEDformer convention).
     """
 
     def __init__(
@@ -83,6 +76,7 @@ class TimeSeriesDataset(Dataset):
         time_stamps: Optional[Arraylike] = None,
         mode: str = "encoder_only",
     ) -> None:
+        """Build the window index over ``data``; see the class docstring for the arguments."""
         super().__init__()
 
         self.data = _to_float_tensor(data)
@@ -102,9 +96,20 @@ class TimeSeriesDataset(Dataset):
         self._indices = list(range(0, total - window + 1, stride))
 
     def __len__(self) -> int:
+        """Return the number of windows."""
         return len(self._indices)
 
     def __getitem__(self, idx: int) -> dict[str, torch.Tensor]:
+        """Return window ``idx`` as a dict of tensors.
+
+        Args:
+            idx: Window index.
+
+        Returns:
+            ``x`` ``(seq_len, C)`` and ``y`` ``(pred_len, C)``; in ``encoder_decoder``
+            mode also ``y_full`` ``(label_len + pred_len, C)``; with time stamps,
+            the matching ``x_mark`` / ``y_mark`` slices.
+        """
         start = self._indices[idx]
         s_end = start + self.seq_len
         r_end = s_end + self.pred_len
@@ -153,24 +158,22 @@ def create_dataloaders(
     The split is done **before** window creation so no sample leaks across
     partitions.
 
-    Parameters
-    ----------
-    data : array-like
-        ``(total_len, n_features)``
-    seq_len, pred_len, label_len, stride, time_stamps, mode
-        Forwarded to :class:`TimeSeriesDataset`.
-    train_ratio : float
-        Fraction of time steps for training.
-    val_ratio : float
-        Fraction for validation.  Test gets ``1 - train_ratio - val_ratio``.
-    batch_size : int
-    num_workers : int
-    shuffle_train : bool
-        Shuffle the training DataLoader (others are never shuffled).
+    Args:
+        data (array-like): ``(total_len, n_features)``.
+        seq_len (int): Forwarded to :class:`TimeSeriesDataset`.
+        pred_len (int): Forwarded to :class:`TimeSeriesDataset`.
+        label_len (int): Forwarded to :class:`TimeSeriesDataset`.
+        stride (int): Forwarded to :class:`TimeSeriesDataset`.
+        time_stamps (array-like, optional): Forwarded to :class:`TimeSeriesDataset`.
+        mode (str): Forwarded to :class:`TimeSeriesDataset`.
+        train_ratio (float): Fraction of time steps for training.
+        val_ratio (float): Fraction for validation. Test gets ``1 - train_ratio - val_ratio``.
+        batch_size (int): Batch size of the three loaders.
+        num_workers (int): Worker processes of the three loaders.
+        shuffle_train (bool): Shuffle the training DataLoader (the others are never shuffled).
 
-    Returns
-    -------
-    (train_loader, val_loader, test_loader)
+    Returns:
+        ``(train_loader, val_loader, test_loader)``.
     """
     tensor = _to_float_tensor(data)
     total = tensor.shape[0]

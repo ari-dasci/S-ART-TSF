@@ -34,6 +34,25 @@ class DAttentionBaseline(nn.Module):
         ksize: int,
         log_cpb: bool,
     ) -> None:
+        """Create the offset network, the Q/K/V/output projections and the position bias.
+
+        Args:
+            q_size: Length of the query sequence.
+            kv_size: Length of the key/value sequence (recomputed from ``stride``).
+            n_heads: Number of heads.
+            n_head_channels: Width per head.
+            n_groups: Offset groups (each predicts its own offsets).
+            attn_drop: Dropout on the attention weights.
+            proj_drop: Dropout after the output projection.
+            stride: Stride of the offset network (sampling density).
+            offset_range_factor: Scale of the predicted offsets.
+            use_pe: Add a relative position bias.
+            dwc_pe: Use a depth-wise convolution as position encoding.
+            no_off: Freeze the offset network (sample at the reference points).
+            fixed_pe: Use a learned, input-independent bias table.
+            ksize: Kernel size of the offset network.
+            log_cpb: Use a log-spaced continuous position bias (small MLP).
+        """
         super().__init__()
 
         self.n_head_channels = n_head_channels
@@ -111,6 +130,17 @@ class DAttentionBaseline(nn.Module):
 
     @torch.no_grad()
     def _get_ref_points(self, L_key: int, B: int, dtype, device):
+        """Return the reference points of the keys, normalised to ``[-1, 1]``.
+
+        Args:
+            L_key: Number of key positions.
+            B: Batch size.
+            dtype: Floating-point type.
+            device: Device.
+
+        Returns:
+            Tensor ``(B * n_groups, L_key, 1, 1)``.
+        """
         ref = torch.linspace(0.5, L_key - 0.5, L_key, dtype=dtype, device=device)
         ref = ref.div_(L_key - 1.0).mul_(2.0).sub_(1.0)
         ref = ref[None, :, None, None].expand(B * self.n_groups, -1, -1, -1)
@@ -118,6 +148,17 @@ class DAttentionBaseline(nn.Module):
 
     @torch.no_grad()
     def _get_q_grid(self, L: int, B: int, dtype, device):
+        """Return the query positions, normalised to ``[-1, 1]``.
+
+        Args:
+            L: Number of query positions.
+            B: Batch size.
+            dtype: Floating-point type.
+            device: Device.
+
+        Returns:
+            Tensor ``(B * n_groups, L, 1, 1)``.
+        """
         ref = torch.arange(0, L, dtype=dtype, device=device)
         ref = ref.div_(L - 1.0).mul_(2.0).sub_(1.0)
         ref = ref[None, :, None, None].expand(B * self.n_groups, -1, -1, -1)

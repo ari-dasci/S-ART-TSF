@@ -14,6 +14,14 @@ class MLPBottleneck(nn.Module):
     def __init__(
         self, input_len: int, output_len: int, bottleneck: int, bias: bool = True
     ) -> None:
+        """Create the two-stage bottleneck MLP and its linear skip connection.
+
+        Args:
+            input_len: Input width.
+            output_len: Output width.
+            bottleneck: Hidden width.
+            bias: Use biases in the first stage and the skip connection.
+        """
         super().__init__()
         self.linear1 = nn.Sequential(
             weight_norm(nn.Linear(input_len, bottleneck, bias=bias)),
@@ -29,6 +37,14 @@ class MLPBottleneck(nn.Module):
         self.act = nn.ReLU()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Map the last dimension from ``input_len`` to ``output_len``.
+
+        Args:
+            x: Input ``(..., input_len)``.
+
+        Returns:
+            Output ``(..., output_len)``.
+        """
         x = self.act(self.linear1(x) + self.skip(x))
         return self.linear2(x)
 
@@ -44,6 +60,15 @@ class BCAB(nn.Module):
         dropout: float = 0.1,
         activation: str = "relu",
     ) -> None:
+        """Create the two cross-attention branches (basis <- series and series <- basis).
+
+        Args:
+            d_model: Model width.
+            n_heads: Number of heads.
+            d_ff: Feed-forward width (default ``4 * d_model``).
+            dropout: Dropout probability.
+            activation: ``"relu"`` or anything else for GELU.
+        """
         super().__init__()
         d_ff = d_ff or 4 * d_model
 
@@ -104,6 +129,15 @@ class Coefnet(nn.Module):
         d_ff: int | None = None,
         dropout: float = 0.1,
     ) -> None:
+        """Stack ``block_nums`` BCAB blocks and the final coefficient layer.
+
+        Args:
+            block_nums: Number of BCAB blocks.
+            d_model: Model width.
+            n_heads: Number of heads.
+            d_ff: Feed-forward width (default ``4 * d_model``).
+            dropout: Dropout probability.
+        """
         super().__init__()
         self.layers = nn.ModuleList(
             [BCAB(d_model, n_heads, d_ff=d_ff, dropout=dropout) for _ in range(block_nums)]

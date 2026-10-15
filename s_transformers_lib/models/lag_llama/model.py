@@ -44,6 +44,11 @@ class LagLlama(PretrainedZeroShotModel):
     """
 
     def __init__(self, config: Dict[str, Any] | LagLlamaConfig) -> None:
+        """Store the configuration; the backbone weights load on the first ``predict()``.
+
+        Args:
+            config: A :class:`LagLlamaConfig` or a dict of its fields (unknown keys are dropped).
+        """
         if isinstance(config, dict):
             valid = {f.name for f in dataclasses.fields(LagLlamaConfig)}
             config = LagLlamaConfig(**{k: v for k, v in config.items() if k in valid})
@@ -75,6 +80,7 @@ class LagLlama(PretrainedZeroShotModel):
     # ------------------------------------------------------------------
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         return [
             ("hf_repo", self._hf_repo),
             ("d_model", self._d_model),

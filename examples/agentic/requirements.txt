@@ -1,0 +1,7 @@
+# Tested versions of the agentic example (Python 3.11, 2026-10).
+# Install with: pip install -r examples/agentic/requirements.txt
+s-transformers-lib[agent-example]
+mcp==2.3.0
+claude-agent-sdk==0.2.166
+chronos-forecasting==2.3.2
+transformers==4.57.6

@@ -26,6 +26,12 @@ class TokenEmbedding(nn.Module):
     """1-D convolution that maps raw features to *d_model* channels."""
 
     def __init__(self, c_in: int, d_model: int):
+        """Create the circular 1D convolution that embeds the values.
+
+        Args:
+            c_in: Number of input channels.
+            d_model: Model width.
+        """
         super().__init__()
         self.conv = nn.Conv1d(
             in_channels=c_in,
@@ -40,6 +46,14 @@ class TokenEmbedding(nn.Module):
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Embed the values with a kernel-3 circular convolution over time.
+
+        Args:
+            x: Input ``(B, L, c_in)``.
+
+        Returns:
+            Tensor ``(B, L, d_model)``.
+        """
         # x: (B, L, C)
         return self.conv(x.transpose(1, 2)).transpose(1, 2)  # (B, L, d_model)
 
@@ -57,6 +71,12 @@ class ScaleAwarePositionalEmbedding(nn.Module):
     """
 
     def __init__(self, d_model: int, max_len: int = 5000):
+        """Precompute the fixed sinusoidal table.
+
+        Args:
+            d_model: Model width.
+            max_len: Longest supported sequence.
+        """
         super().__init__()
         pe = torch.zeros(max_len, d_model)
         position = torch.arange(0, max_len, dtype=torch.float32).unsqueeze(1)
@@ -70,7 +90,15 @@ class ScaleAwarePositionalEmbedding(nn.Module):
         self.register_buffer("pe", pe)
 
     def forward(self, x: torch.Tensor, scale: int = 1) -> torch.Tensor:
-        """Return positional encoding strided by *scale*."""
+        """Return positional encodings strided by ``scale`` (positions ``scale, 2*scale, ...``).
+
+        Args:
+            x: Input ``(B, L, ...)`` (only its length is used).
+            scale: Stride between the positions of consecutive steps.
+
+        Returns:
+            Tensor ``(1, L, d_model)``.
+        """
         L = x.size(1)
         return self.pe[:, scale : L * scale + 1 : scale]  # (1, L, d_model)
 
@@ -86,6 +114,12 @@ class ScaleAwareTemporalEmbedding(nn.Module):
     """
 
     def __init__(self, d_model: int, n_time_features: int = 4):
+        """Create the projection of the time features plus the scale channel.
+
+        Args:
+            d_model: Model width.
+            n_time_features: Number of time features (one scale channel is added).
+        """
         super().__init__()
         # +1 for the additional scale channel
         self.proj = nn.Linear(n_time_features + 1, d_model, bias=False)
@@ -129,6 +163,15 @@ class ScaleAwareDataEmbedding(nn.Module):
         dropout: float = 0.1,
         is_decoder: bool = False,
     ):
+        """Create the token, positional and temporal embeddings.
+
+        Args:
+            c_in: Number of input channels.
+            d_model: Model width.
+            n_time_features: Number of time features.
+            dropout: Dropout on the summed embedding.
+            is_decoder: Add the extra "known label / placeholder" input channel.
+        """
         super().__init__()
         self.is_decoder = is_decoder
         actual_c_in = c_in + 1 if is_decoder else c_in

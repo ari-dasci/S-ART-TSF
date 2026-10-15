@@ -35,6 +35,7 @@ class FullAttention(nn.Module):
         scale: Optional[float] = None,
         attention_dropout: float = 0.0,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.scale = scale
         self.dropout = nn.Dropout(attention_dropout)
@@ -97,6 +98,7 @@ class AttentionLayer(nn.Module):
         d_keys: Optional[int] = None,
         d_values: Optional[int] = None,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         d_keys = d_keys or (d_model // n_heads)
         d_values = d_values or (d_model // n_heads)
@@ -165,6 +167,7 @@ class TwoStageAttentionLayer(nn.Module):
         d_ff: int = 1024,
         dropout: float = 0.0,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         # Cross-Time
         self.time_attention = AttentionLayer(

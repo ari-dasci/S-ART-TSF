@@ -41,6 +41,7 @@ class SegMerging(nn.Module):
         win_size: int,
         norm_layer: type = nn.LayerNorm,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.d_model = d_model
         self.win_size = win_size
@@ -102,6 +103,7 @@ class ScaleBlock(nn.Module):
         seg_num: int,
         factor: int,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         if win_size > 1:
             self.merge_layer = SegMerging(d_model, win_size)
@@ -162,6 +164,7 @@ class Encoder(nn.Module):
         in_seg_num: int,
         factor: int,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.encode_blocks = nn.ModuleList()
 

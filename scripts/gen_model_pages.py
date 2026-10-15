@@ -53,6 +53,8 @@ def _render_card(name: str) -> str:
     """Render the generated model card as Markdown."""
     card = describe_model(name, with_config_schema=False)
     lines = [f"# {name}", ""]
+    if card.known_issue:
+        lines += ['!!! warning "Known issue"', f"    {card.known_issue}", ""]
     if card.summary:
         lines += [card.summary, ""]
     if card.paper:
@@ -73,6 +75,20 @@ def _render_card(name: str) -> str:
             if values:
                 title = "Good for" if key == "good_for" else "Avoid when"
                 lines.append(f"- **{title}:** {', '.join(values)}")
+        lines.append("")
+
+    if card.requirements:
+        req = card.requirements
+        lines += ["## Requirements (pretrained weights)", ""]
+        if req.get("install"):
+            lines.append(f"- **Install:** `{req['install']}`")
+        if req.get("python_min"):
+            lines.append(f"- **Python:** {req['python_min']} or newer")
+        if req.get("weights"):
+            lines.append(f"- **Weights:** {', '.join(f'`{w}`' for w in req['weights'])} (downloaded on first use)")
+        for key, label in (("max_context_length", "Max context"), ("native_prediction_length", "Native horizon")):
+            if req.get(key):
+                lines.append(f"- **{label}:** {req[key]} steps")
         lines.append("")
 
     if card.runtime:

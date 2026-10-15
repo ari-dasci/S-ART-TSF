@@ -111,6 +111,18 @@ class LSHAttention(nn.Module):
         n_chunks_after: int = 0,
         dropout: float = 0.0,
     ):
+        """Create the shared query/key projection, the value and output projections.
+
+        Args:
+            d_model: Model width (divisible by ``n_heads``).
+            n_heads: Number of heads.
+            n_hashes: Rounds of locality-sensitive hashing.
+            n_buckets: Hash buckets; ``None`` picks ``max(2, 2 * (L // chunk_len))``.
+            chunk_len: Length of the chunks attention is computed in.
+            n_chunks_before: Neighbouring chunks attended to on the left.
+            n_chunks_after: Neighbouring chunks attended to on the right.
+            dropout: Dropout on the attention weights.
+        """
         super().__init__()
         assert d_model % n_heads == 0, "d_model must be divisible by n_heads"
 
@@ -272,6 +284,13 @@ class FullAttention(nn.Module):
     """Standard multi-head self-attention via ``scaled_dot_product_attention``."""
 
     def __init__(self, d_model: int, n_heads: int, dropout: float = 0.0):
+        """Create the bias-free Q, K, V and output projections.
+
+        Args:
+            d_model: Model width (divisible by ``n_heads``).
+            n_heads: Number of heads.
+            dropout: Attention dropout, used only in training mode.
+        """
         super().__init__()
         assert d_model % n_heads == 0
         self.d_model = d_model
@@ -289,6 +308,15 @@ class FullAttention(nn.Module):
         x: torch.Tensor,
         attn_mask: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
+        """Standard multi-head self-attention.
+
+        Args:
+            x: Input ``(B, L, d_model)``.
+            attn_mask: Optional mask for ``scaled_dot_product_attention``.
+
+        Returns:
+            Tensor ``(B, L, d_model)``.
+        """
         B, L, D = x.shape
         H, d_k = self.n_heads, self.d_k
 

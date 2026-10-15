@@ -29,6 +29,15 @@ class ChunkedFeedForward(nn.Module):
         activation: str = 'gelu',
         chunk_size: int = 0,
     ):
+        """Create the two linear layers.
+
+        Args:
+            d_model: Model width.
+            d_ff: Hidden width.
+            dropout: Dropout probability.
+            activation: ``"gelu"`` or anything else for ReLU.
+            chunk_size: Process the sequence in chunks of this length during training (0 = no chunking).
+        """
         super().__init__()
         self.linear1 = nn.Linear(d_model, d_ff)
         self.linear2 = nn.Linear(d_ff, d_model)
@@ -37,9 +46,18 @@ class ChunkedFeedForward(nn.Module):
         self.chunk_size = chunk_size
 
     def _ff(self, x: torch.Tensor) -> torch.Tensor:
+        """Apply ``linear2(dropout(activation(linear1(x))))``."""
         return self.linear2(self.dropout(self.act(self.linear1(x))))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Feed-forward over the sequence, in chunks along time when training with ``chunk_size > 0``.
+
+        Args:
+            x: Input ``(B, L, d_model)``.
+
+        Returns:
+            Tensor ``(B, L, d_model)``.
+        """
         if self.chunk_size <= 0 or not self.training:
             return self._ff(x)
         return torch.cat(
@@ -68,6 +86,14 @@ class ReversibleBlock(nn.Module):
         d_model: int,
         dropout: float = 0.1,
     ):
+        """Create the norms and dropouts of a reversible block.
+
+        Args:
+            attention: Attention sub-layer (``F``).
+            feed_forward: Feed-forward sub-layer (``G``).
+            d_model: Model width.
+            dropout: Dropout probability.
+        """
         super().__init__()
         self.attn = attention
         self.ff = feed_forward
@@ -81,6 +107,15 @@ class ReversibleBlock(nn.Module):
         x1: torch.Tensor,
         x2: torch.Tensor,
     ) -> tuple:
+        """Reversible residual step: ``y1 = x1 + F(x2)``, ``y2 = x2 + G(y1)``.
+
+        Args:
+            x1: First stream ``(B, L, d_model)``.
+            x2: Second stream ``(B, L, d_model)``.
+
+        Returns:
+            ``(y1, y2)``.
+        """
         y1 = x1 + self.drop1(self.attn(self.norm1(x2)))
         y2 = x2 + self.drop2(self.ff(self.norm2(y1)))
         return y1, y2
@@ -96,6 +131,14 @@ class StandardBlock(nn.Module):
         d_model: int,
         dropout: float = 0.1,
     ):
+        """Create the norms and dropouts of a pre-norm residual block.
+
+        Args:
+            attention: Attention sub-layer.
+            feed_forward: Feed-forward sub-layer.
+            d_model: Model width.
+            dropout: Dropout probability.
+        """
         super().__init__()
         self.attn = attention
         self.ff = feed_forward
@@ -105,6 +148,14 @@ class StandardBlock(nn.Module):
         self.drop2 = nn.Dropout(dropout)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Pre-norm residual attention and feed-forward.
+
+        Args:
+            x: Input ``(B, L, d_model)``.
+
+        Returns:
+            Tensor ``(B, L, d_model)``.
+        """
         x = x + self.drop1(self.attn(self.norm1(x)))
         x = x + self.drop2(self.ff(self.norm2(x)))
         return x
@@ -125,6 +176,14 @@ class ReformerEncoder(nn.Module):
         use_reversible: bool = True,
         use_gradient_checkpointing: bool = False,
     ):
+        """Store the blocks and create the final norm.
+
+        Args:
+            blocks: :class:`ReversibleBlock` or :class:`StandardBlock` instances.
+            d_model: Model width.
+            use_reversible: Run the blocks on two streams (reversible residuals).
+            use_gradient_checkpointing: Recompute each block in the backward pass.
+        """
         super().__init__()
         self.blocks = nn.ModuleList(blocks)
         self.norm = nn.LayerNorm(d_model)
@@ -132,6 +191,14 @@ class ReformerEncoder(nn.Module):
         self.use_gradient_checkpointing = use_gradient_checkpointing
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Run every block, then the final norm.
+
+        Args:
+            x: Input ``(B, L, d_model)``.
+
+        Returns:
+            Tensor ``(B, L, d_model)``; in reversible mode, the mean of the two streams.
+        """
         if self.use_reversible:
             x1, x2 = x, x.clone()
             for blk in self.blocks:

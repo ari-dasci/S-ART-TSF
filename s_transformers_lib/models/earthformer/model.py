@@ -11,7 +11,7 @@ two operating modes:
   ``(B, T, C)`` through window attention — a natural temporal-only
   adaptation of the cuboid paradigm.
 
-When ``data_mode="auto"`` (default) the mode is selected based on the
+The config default is ``data_mode="1d"``. With ``data_mode="auto"`` the mode is selected based on the
 spatial dimensions: if ``input_height == input_width == 1`` the model
 uses **1D** mode, otherwise **3D**.
 
@@ -78,6 +78,7 @@ class Earthformer(BaseTransformerModel):
     """
 
     def __init__(self, config: Dict[str, Any]):
+        """Build the 1D or 3D encoder-decoder from the config; see the class docstring for the arguments."""
         if isinstance(config, dict):
             config_obj = EarthformerConfig(**config)
         else:

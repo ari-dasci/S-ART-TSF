@@ -199,7 +199,14 @@ class Transpose(nn.Module):
         self.contiguous = contiguous
     
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Transpose the specified dimensions of ``x``."""
+        """Transpose the configured dimensions of ``x`` (made contiguous if requested).
+
+        Args:
+            x: Input tensor.
+
+        Returns:
+            The transposed tensor.
+        """
         if self.contiguous:
             return x.transpose(*self.dims).contiguous()
         else:

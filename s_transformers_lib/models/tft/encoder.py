@@ -21,6 +21,14 @@ class VariableSelectionNetwork(nn.Module):
         dropout: float = 0.0,
         context_dim: int | None = None,
     ):
+        """Create the GRN that weights the variables and one GRN per variable.
+
+        Args:
+            d_model: Model width of each variable embedding.
+            num_vars: Number of variables.
+            dropout: Dropout probability.
+            context_dim: Width of the optional static context.
+        """
         super().__init__()
         self.num_vars = num_vars
         self.d_model = d_model
@@ -85,6 +93,13 @@ class StaticCovariateEncoder(nn.Module):
     """
 
     def __init__(self, d_model: int, n_static: int = 0, dropout: float = 0.0):
+        """Create the static embeddings, their selection network and the context GRNs.
+
+        Args:
+            d_model: Model width.
+            n_static: Number of static covariates (0 uses a learned constant context).
+            dropout: Dropout probability.
+        """
         super().__init__()
         self.n_static = n_static
         self.d_model = d_model

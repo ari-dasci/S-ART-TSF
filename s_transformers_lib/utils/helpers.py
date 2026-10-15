@@ -16,10 +16,24 @@ class DropPath(nn.Module):
     """
 
     def __init__(self, drop_prob: float = 0.0) -> None:
+        """Store the drop probability.
+
+        Args:
+            drop_prob: Probability of dropping the whole residual branch of a sample.
+        """
         super().__init__()
         self.drop_prob = drop_prob
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Drop the branch per sample during training (stochastic depth).
+
+        Args:
+            x: Input of shape ``(B, ...)``.
+
+        Returns:
+            ``x`` with each sample zeroed with probability ``drop_prob`` and the
+            survivors scaled by ``1 / (1 - drop_prob)``; ``x`` unchanged in eval mode.
+        """
         if self.drop_prob == 0.0 or not self.training:
             return x
         keep_prob = 1.0 - self.drop_prob
@@ -30,6 +44,7 @@ class DropPath(nn.Module):
         return x / keep_prob * random_tensor
 
     def extra_repr(self) -> str:
+        """Return the drop probability for the module's repr."""
         return f"drop_prob={self.drop_prob:.3f}"
 
 

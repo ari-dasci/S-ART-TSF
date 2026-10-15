@@ -44,6 +44,36 @@ class Stage(nn.Module):
         fixed_pe: bool,
         log_cpb: bool,
     ) -> None:
+        """Stack ``depths`` blocks of (local perception unit, deformable attention, feed-forward).
+
+        Args:
+            fmap_size: Sequence length at this stage.
+            dim_embed: Channel width (divisible by ``heads``).
+            depths: Number of blocks.
+            drop_path_rate: Stochastic-depth rate of each block.
+            layer_scale_value: Initial value of the layer-scale weights.
+            use_pe: Add a relative position bias in attention.
+            use_lpu: Add a depth-wise convolution (local perception unit) before each block.
+            local_kernel_size: Kernel size of the LPU and of the convolutional MLP.
+            expansion: MLP expansion factor.
+            drop: Dropout in the MLP.
+            use_dwc_mlp: Use the MLP with a depth-wise convolution.
+            heads: Attention heads.
+            attn_drop: Dropout on the attention weights.
+            proj_drop: Dropout after the attention projection.
+            stage_spec: Block types of the stage (accepted for configuration
+                compatibility; every block uses deformable attention).
+            window_size: Accepted for configuration compatibility; unused.
+            nat_ksize: Accepted for configuration compatibility; unused.
+            ksize: Kernel size of the offset network.
+            stride: Stride of the offset network.
+            n_groups: Offset groups.
+            offset_range_factor: Scale of the predicted offsets.
+            no_off: Freeze the offsets.
+            dwc_pe: Depth-wise convolution position encoding.
+            fixed_pe: Learned, input-independent bias table.
+            log_cpb: Log-spaced continuous position bias.
+        """
         super().__init__()
 
         hc = dim_embed // heads

@@ -43,6 +43,16 @@ class WeightGenerator(nn.Module):
         factorized: bool,
         number_of_weights: int = 4,
     ) -> None:
+        """Create the weight matrices, or the memory and generator that produce them.
+
+        Args:
+            in_dim: Input width of each generated matrix.
+            out_dim: Output width of each generated matrix.
+            mem_dim: Width of the per-node memory (factorised mode).
+            num_nodes: Number of nodes (channels).
+            factorized: Generate node-specific weights from a per-node memory.
+            number_of_weights: Number of weight matrices produced.
+        """
         super().__init__()
         self.number_of_weights = number_of_weights
         self.num_nodes = num_nodes
@@ -81,6 +91,7 @@ class WeightGenerator(nn.Module):
     # ------------------------------------------------------------------
 
     def _reset_parameters(self) -> None:
+        """Kaiming-uniform initialise the weight matrices and, when not factorised, the biases."""
         param_lists: List[nn.ParameterList] = (
             [self.P, self.Q, self.B] if self.factorized else [self.P]
         )
@@ -118,6 +129,12 @@ class CustomLinear(nn.Module):
     """Apply weight matrices (possibly node-specific) to input."""
 
     def __init__(self, factorized: bool) -> None:
+        """Store whether the weights are node-specific.
+
+        Args:
+            factorized: ``True`` for node-specific weights ``(N, D_in, D_out)``,
+                ``False`` for shared weights ``(D_in, D_out)``.
+        """
         super().__init__()
         self.factorized = factorized
 
@@ -127,6 +144,16 @@ class CustomLinear(nn.Module):
         weight: torch.Tensor,
         bias: torch.Tensor,
     ) -> torch.Tensor:
+        """Apply ``x @ weight + bias``, per node when factorised.
+
+        Args:
+            x: Input ``(B, L, N, D_in)``.
+            weight: ``(N, D_in, D_out)`` when factorised, else ``(D_in, D_out)``.
+            bias: Bias broadcastable to the output.
+
+        Returns:
+            Tensor ``(B, L, N, D_out)``.
+        """
         if self.factorized:
             # weight: (N, D_in, D_out),  x: (B, L, N, D_in)
             return torch.matmul(x.unsqueeze(3), weight).squeeze(3) + bias
@@ -148,6 +175,15 @@ class IntraPatchAttention(nn.Module):
     N_HEADS = 2
 
     def __init__(self, d_model: int, factorized: bool) -> None:
+        """Create the node-aware projection.
+
+        Args:
+            d_model: Model width (divisible by ``N_HEADS``).
+            factorized: Use node-specific key/value weights.
+
+        Raises:
+            ValueError: If ``d_model`` is not divisible by ``N_HEADS``.
+        """
         super().__init__()
         if d_model % self.N_HEADS != 0:
             raise ValueError(f"d_model ({d_model}) must be divisible by {self.N_HEADS}")
@@ -184,6 +220,7 @@ class IntraPatchAttention(nn.Module):
 
         # Reshape for SDPA:  (B, L, N, D) → (B*N, h, L, hd)
         def _to_sdpa(t: torch.Tensor) -> torch.Tensor:
+            """Reshape ``(B, L, N, D)`` to ``(B*N, heads, L, head_dim)`` for scaled dot-product attention."""
             b, l, n, d = t.shape
             return t.permute(0, 2, 1, 3).reshape(b * n, l, h, hd).transpose(1, 2)
 
@@ -221,6 +258,13 @@ class InterPatchAttention(nn.Module):
         n_heads: int,
         proj_dropout: float = 0.1,
     ) -> None:
+        """Create the Q, K, V and output projections.
+
+        Args:
+            d_model: Model width (divisible by ``n_heads``).
+            n_heads: Number of heads.
+            proj_dropout: Dropout after the output projection.
+        """
         super().__init__()
         assert d_model % n_heads == 0
         self.n_heads = n_heads

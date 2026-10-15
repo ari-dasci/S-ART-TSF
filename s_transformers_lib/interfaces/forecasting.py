@@ -79,6 +79,7 @@ class ForecastInput:
         """Slice the batch dimension while preserving non-batched fields."""
 
         def _slice_value(value: Any) -> Any:
+            """Slice ``value`` along the batch axis if it is a batched tensor; return it unchanged otherwise."""
             if torch.is_tensor(value) and value.ndim > 0 and value.shape[0] == self.batch_size:
                 return value[start:stop]
             return value
@@ -160,6 +161,11 @@ class TrainingConfig:
     verbose: bool = False
 
     def __post_init__(self) -> None:
+        """Validate ``epochs`` and ``batch_size``.
+
+        Raises:
+            ValueError: If ``epochs < 1`` or ``batch_size < 1``.
+        """
         if self.epochs < 1:
             raise ValueError("TrainingConfig.epochs must be >= 1.")
         if self.batch_size is not None and self.batch_size < 1:

@@ -55,6 +55,11 @@ class PretrainedZeroShotModel(BaseTransformerModel):
     _is_pretrained_zeroshot: bool = True
 
     def __init__(self, config: Dict[str, Any]) -> None:
+        """Store the config and register a frozen dummy parameter.
+
+        Args:
+            config: The model's configuration as a dict.
+        """
         super().__init__(config)
         # Dummy parameter so nn.Module.parameters() is not empty.
         self._dummy = nn.Parameter(torch.zeros(1), requires_grad=False)
@@ -67,11 +72,18 @@ class PretrainedZeroShotModel(BaseTransformerModel):
         """Validation delegated to the concrete config's __post_init__."""
 
     def forward(self, *args: Any, **kwargs: Any) -> torch.Tensor:
-        """Not used — inference goes through predict().
+        """Not used: inference goes through :meth:`predict`.
 
         Pretrained foundation models bypass the standard
-        ``BaseTransformerModel.predict() → forward()`` chain.  Calling
+        ``BaseTransformerModel.predict() -> forward()`` chain. Calling
         ``forward()`` directly is an error.
+
+        Args:
+            *args: Ignored.
+            **kwargs: Ignored.
+
+        Raises:
+            NotImplementedError: Always.
         """
         raise NotImplementedError(
             f"{type(self).__name__} does not use forward(). "

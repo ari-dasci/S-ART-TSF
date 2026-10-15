@@ -30,11 +30,25 @@ class _RMSNorm(nn.Module):
     """Root-mean-square normalisation (no bias, weight-only)."""
 
     def __init__(self, dim: int, eps: float = 1e-6) -> None:
+        """Create the learnable scale.
+
+        Args:
+            dim: Size of the normalised (last) dimension.
+            eps: Added to the mean square for stability.
+        """
         super().__init__()
         self.eps = eps
         self.weight = nn.Parameter(torch.ones(dim))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Normalise ``x`` by its root mean square over the last dimension and scale it.
+
+        Args:
+            x: Input ``(..., dim)``.
+
+        Returns:
+            Tensor of the same shape.
+        """
         norm = torch.rsqrt(x.pow(2).mean(dim=-1, keepdim=True) + self.eps)
         return x * norm * self.weight
 
@@ -63,6 +77,13 @@ class _SelfAttn(nn.Module):
     """Causal multi-head self-attention with separate Q/K/V/O projections and RoPE."""
 
     def __init__(self, d_model: int, n_head: int, dropout: float = 0.0) -> None:
+        """Create the bias-free Q, K, V and output projections.
+
+        Args:
+            d_model: Model width.
+            n_head: Number of heads (``d_model`` must be divisible by it).
+            dropout: Attention dropout, used only in training mode.
+        """
         super().__init__()
         self.n_head = n_head
         self.head_dim = d_model // n_head
@@ -73,6 +94,14 @@ class _SelfAttn(nn.Module):
         self.dropout = dropout
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Causal multi-head self-attention with rotary position embeddings.
+
+        Args:
+            x: Input ``(B, T, d_model)``.
+
+        Returns:
+            Output ``(B, T, d_model)``.
+        """
         B, T, C = x.shape
         q = self.q_proj(x).view(B, T, self.n_head, self.head_dim).transpose(1, 2)
         k = self.k_proj(x).view(B, T, self.n_head, self.head_dim).transpose(1, 2)
@@ -90,12 +119,26 @@ class _MLP(nn.Module):
     """SwiGLU feed-forward network (gate_proj × SiLU(up_proj) → down_proj)."""
 
     def __init__(self, d_model: int, d_ff: int) -> None:
+        """Create the gate, up and down projections (no biases).
+
+        Args:
+            d_model: Model width.
+            d_ff: Hidden width.
+        """
         super().__init__()
         self.gate_proj = nn.Linear(d_model, d_ff, bias=False)
         self.up_proj   = nn.Linear(d_model, d_ff, bias=False)
         self.down_proj = nn.Linear(d_ff, d_model, bias=False)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """SwiGLU feed-forward: ``down(silu(gate(x)) * up(x))``.
+
+        Args:
+            x: Input ``(..., d_model)``.
+
+        Returns:
+            Tensor ``(..., d_model)``.
+        """
         return self.down_proj(F.silu(self.gate_proj(x)) * self.up_proj(x))
 
 
@@ -103,6 +146,14 @@ class _DecoderLayer(nn.Module):
     """One LLaMA decoder block: pre-norm + attention + pre-norm + MLP."""
 
     def __init__(self, d_model: int, n_head: int, d_ff: int, dropout: float = 0.0) -> None:
+        """Create the pre-norm attention and MLP sub-layers.
+
+        Args:
+            d_model: Model width.
+            n_head: Number of attention heads.
+            d_ff: MLP hidden width.
+            dropout: Attention dropout.
+        """
         super().__init__()
         self.input_layernorm         = _RMSNorm(d_model)
         self.self_attn               = _SelfAttn(d_model, n_head, dropout)
@@ -110,6 +161,14 @@ class _DecoderLayer(nn.Module):
         self.mlp                     = _MLP(d_model, d_ff)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Apply the residual attention and MLP sub-layers (pre-norm).
+
+        Args:
+            x: Input ``(B, T, d_model)``.
+
+        Returns:
+            Output ``(B, T, d_model)``.
+        """
         x = x + self.self_attn(self.input_layernorm(x))
         x = x + self.mlp(self.post_attention_layernorm(x))
         return x
@@ -126,11 +185,23 @@ class _ParameterProjection(nn.Module):
     """
 
     def __init__(self, d_model: int) -> None:
+        """Create one linear head per Student-t parameter (three heads of width 1).
+
+        Args:
+            d_model: Model width.
+        """
         super().__init__()
         self.proj = nn.ModuleList([nn.Linear(d_model, 1) for _ in range(3)])
 
     def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        """Return (loc, scale, df) each of shape (B, T, 1)."""
+        """Project the hidden states to the raw Student-t parameters.
+
+        Args:
+            x: Hidden states ``(B, T, d_model)``.
+
+        Returns:
+            ``(loc, scale, df)``, each ``(B, T, 1)``.
+        """
         loc   = self.proj[0](x)
         scale = self.proj[1](x)
         df    = self.proj[2](x)
@@ -167,6 +238,7 @@ class LagLlamaBackbone(nn.Module):
         n_dist: int = 3,
         dropout: float = 0.0,
     ) -> None:
+        """Build the decoder core and the distribution head; see the class docstring for the arguments."""
         super().__init__()
 
         # Named ``model`` to match top-level key in the safetensors.
@@ -205,6 +277,16 @@ class _BackboneCore(nn.Module):
         d_ff: int,
         dropout: float,
     ) -> None:
+        """Create the input embedding, the decoder layers and the final norm.
+
+        Args:
+            input_dim: Features per time step (lags plus static features).
+            d_model: Model width.
+            n_layers: Number of decoder layers.
+            n_heads: Attention heads per layer.
+            d_ff: MLP hidden width.
+            dropout: Attention dropout.
+        """
         super().__init__()
         self.embed_inputs = nn.Linear(input_dim, d_model, bias=True)
         self.layers = nn.ModuleList([
@@ -214,6 +296,14 @@ class _BackboneCore(nn.Module):
         self.norm = _RMSNorm(d_model)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Embed the features and run the decoder stack.
+
+        Args:
+            x: Features ``(B, T, input_dim)``.
+
+        Returns:
+            Hidden states ``(B, T, d_model)``.
+        """
         h = self.embed_inputs(x)
         for layer in self.layers:
             h = layer(h)

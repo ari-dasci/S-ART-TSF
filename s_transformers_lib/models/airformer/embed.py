@@ -66,7 +66,7 @@ class TokenEmbedding(nn.Module):
 
         Args:
             x: Input tensor of shape ``[B, T, N]`` where ``N`` is the number
-               of variates.
+                of variates.
 
         Returns:
             Embedded tensor of shape ``[B, d_model, N, T]``.

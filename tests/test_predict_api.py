@@ -172,8 +172,30 @@ def _build_predict_input(model_name: str, model: BaseTransformerModel) -> Foreca
     )
 
 
-@pytest.mark.parametrize("model_name", list_models())
+def _model_params() -> list:
+    """All models; the pretrained ones carry the ``pretrained_weights`` marker."""
+    from s_transformers_lib import capabilities  # noqa: PLC0415
+
+    return [
+        pytest.param(name, marks=pytest.mark.pretrained_weights)
+        if capabilities(name).is_pretrained_zeroshot else name
+        for name in list_models()
+    ]
+
+
+@pytest.mark.parametrize("model_name", _model_params())
 def test_predict_all_canonical_models(model_name: str) -> None:
+    from s_transformers_lib import capabilities, check_availability  # noqa: PLC0415
+
+    if capabilities(model_name).is_pretrained_zeroshot:
+        # A pretrained wrapper can only run where its package, Python version
+        # and weights are present; say exactly what is missing instead of failing.
+        # (A documented known issue is about forecast quality, not about the
+        # predict() contract tested here, so it does not skip the test.)
+        availability = check_availability(model_name)
+        blocking = [r for r in availability.reasons if not r.startswith("known issue")]
+        if blocking:
+            pytest.skip(f"{model_name} cannot run here: {'; '.join(blocking)}")
     model = _build_model(model_name)
     model.eval()
 

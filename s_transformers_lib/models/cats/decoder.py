@@ -25,6 +25,21 @@ class DecoderLayer(nn.Module):
         res_attention: bool = False,
         store_attn: bool = False,
     ) -> None:
+        """Create the cross-attention, query-adaptive masking and feed-forward sub-layers.
+
+        Args:
+            seq_patch_num: Number of input patches.
+            d_model: Model width.
+            pred_patch_num: Number of forecast patches (queries).
+            n_heads: Number of heads.
+            d_ff: Feed-forward width.
+            qam_start: Masking probability of the first query.
+            qam_end: Masking probability of the last query.
+            attn_dropout: Dropout on the attention weights.
+            dropout: Dropout after the attention and the feed-forward.
+            res_attention: Pass raw attention scores to the next layer.
+            store_attn: Keep the last attention map in ``self.attn``.
+        """
         super().__init__()
         assert d_model % n_heads == 0
 
@@ -55,6 +70,17 @@ class DecoderLayer(nn.Module):
         pred: Tensor,
         prev: Tensor | None = None,
     ):
+        """Update the forecast queries by attending to the input patches.
+
+        Args:
+            seq: Input patch embeddings ``(B*C, seq_patch_num, d_model)`` (keys and values).
+            pred: Forecast queries ``(B*C, pred_patch_num, d_model)``.
+            prev: Scores of the previous layer when ``res_attention`` is set.
+
+        Returns:
+            ``(seq, pred)``, plus the scores when ``res_attention`` is set; ``seq`` is
+            returned unchanged.
+        """
         # Cross-attention
         if self.res_attention:
             pred2, attn, scores = self.cross_attn(pred, seq, seq, prev)
@@ -94,6 +120,7 @@ class Decoder(nn.Module):
         n_layers: int = 1,
         store_attn: bool = False,
     ) -> None:
+        """Stack ``n_layers`` decoder layers; the arguments are those of :class:`DecoderLayer`."""
         super().__init__()
         self.res_attention = res_attention
         self.layers = nn.ModuleList([
@@ -108,6 +135,15 @@ class Decoder(nn.Module):
         ])
 
     def forward(self, seq: Tensor, pred: Tensor) -> Tensor:
+        """Run the queries through every layer.
+
+        Args:
+            seq: Input patch embeddings ``(B*C, seq_patch_num, d_model)``.
+            pred: Forecast queries ``(B*C, pred_patch_num, d_model)``.
+
+        Returns:
+            The updated queries ``(B*C, pred_patch_num, d_model)``.
+        """
         scores = None
         if self.res_attention:
             for mod in self.layers:

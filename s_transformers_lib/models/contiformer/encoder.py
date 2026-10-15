@@ -61,6 +61,7 @@ class EncoderLayer(nn.Module):
         normalize_before: bool = True,
         args_ode: object | None = None,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.slf_attn = MultiHeadAttention(
             n_head=n_head,
@@ -183,6 +184,7 @@ class Encoder(nn.Module):
         add_pe: bool = False,
         normalize_before: bool = True,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.d_model = d_model
 

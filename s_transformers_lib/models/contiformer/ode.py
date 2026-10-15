@@ -40,6 +40,7 @@ class ConcatLinear(nn.Module):
     """
 
     def __init__(self, dim_in: int, dim_out: int):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self._layer = nn.Linear(dim_in, dim_out)
         self._hyper_bias = nn.Linear(1, dim_out, bias=False)
@@ -69,6 +70,7 @@ class ConcatSquashLinear(nn.Module):
     """
 
     def __init__(self, dim_in: int, dim_out: int):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self._layer = nn.Linear(dim_in, dim_out)
         self._hyper_bias = nn.Linear(1, dim_out, bias=False)
@@ -105,6 +107,11 @@ class DiffEqWrapper(nn.Module):
     """
 
     def __init__(self, module: nn.Module):
+        """Build the module; see the class docstring for the arguments.
+
+        Raises:
+            ValueError: If ``module.forward`` takes neither ``(t, y)`` nor ``(y,)``.
+        """
         super().__init__()
         self.module = module
         # Inspect the wrapped signature once.  This wrapper is called on every
@@ -143,6 +150,7 @@ class SequentialDiffEq(nn.Module):
     """
 
     def __init__(self, *layers: nn.Module):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.layers = nn.ModuleList([DiffEqWrapper(layer) for layer in layers])
 
@@ -173,6 +181,7 @@ class TimeDependentSwish(nn.Module):
     """
 
     def __init__(self, dim: int):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.dim = dim
         self.beta = nn.Sequential(
@@ -227,11 +236,30 @@ class WrapRegularization(torch.autograd.Function):
 
     @staticmethod
     def forward(ctx, reg: torch.Tensor, *x):  # type: ignore[override]
+        """Pass ``x`` through unchanged and keep ``reg`` for the backward pass.
+
+        Args:
+            ctx: Autograd context.
+            reg: Regularisation term.
+            *x: Tensors returned unchanged.
+
+        Returns:
+            ``x``.
+        """
         ctx.save_for_backward(reg)
         return x
 
     @staticmethod
     def backward(ctx, *grad_x):  # type: ignore[override]
+        """Return a gradient of one for ``reg`` and pass the other gradients through.
+
+        Args:
+            ctx: Autograd context.
+            *grad_x: Gradients of the outputs.
+
+        Returns:
+            ``(ones_like(reg), *grad_x)``.
+        """
         (reg,) = ctx.saved_tensors
         return (torch.ones_like(reg), *grad_x)
 
@@ -453,6 +481,7 @@ class TimeVariableODE(nn.Module):
         regularize: bool = False,
         gradient_checkpointing: bool = False,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.func = func
         self.gradient_checkpointing = gradient_checkpointing

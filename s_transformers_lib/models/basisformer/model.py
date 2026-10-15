@@ -24,6 +24,11 @@ class BasisFormer(BaseTransformerModel):
     """
 
     def __init__(self, config) -> None:
+        """Build the basis generator, the coefficient network and the projections.
+
+        Args:
+            config: A :class:`BasisFormerConfig` or a dict of its fields.
+        """
         if isinstance(config, dict):
             config = BasisFormerConfig(**config)
         super().__init__(config.to_dict())
@@ -95,6 +100,7 @@ class BasisFormer(BaseTransformerModel):
     # ------------------------------------------------------------------ #
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         c = self.config_obj
         return [
             ("d_model", c.d_model),
@@ -107,6 +113,11 @@ class BasisFormer(BaseTransformerModel):
         ]
 
     def _validate_config(self) -> None:
+        """Check that the required config keys are present.
+
+        Raises:
+            ValueError: If a required key is missing.
+        """
         required = ["seq_len", "pred_len", "enc_in", "c_out", "d_model", "n_heads", "basis_nums"]
         for p in required:
             if p not in self.config:
@@ -222,6 +233,21 @@ class BasisFormer(BaseTransformerModel):
         loss_fn: nn.Module,
         device: torch.device,
     ) -> float:
+        """Run one optimisation step on ``batch``.
+
+        Args:
+            batch: Dict with ``x`` ``(B, seq_len, C)`` and ``y`` ``(B, pred_len, C)``
+                and optionally ``x_mark``, or a tuple whose first and last items are
+                ``x`` and ``y``.
+            optimizer: Optimizer to step.
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        The loss adds BasisFormer's entropy and smoothness terms.
+
+        Returns:
+            The loss value. Gradients are clipped to norm 1.
+        """
         self.train()
         self.to(device)
 
@@ -249,6 +275,16 @@ class BasisFormer(BaseTransformerModel):
         loss_fn: nn.Module,
         device: torch.device,
     ) -> Tuple[float, Dict[str, Any]]:
+        """Evaluate the model on ``batch`` without gradients.
+
+        Args:
+            batch: Same layout as in :meth:`train_step`.
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        Returns:
+            ``(loss, {"mse": ..., "mae": ...})``.
+        """
         self.eval()
         self.to(device)
 

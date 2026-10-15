@@ -17,6 +17,7 @@ A library of Transformer models for time series forecasting.
 - [Terminology Glossary](docs/glossary.md)
 - [Model-Specific Notes and Peculiarities](#model-specific-notes-and-peculiarities)
 - [Extended Model Notes Document](docs/model_notes.md)
+- [Using the Library with an AI Agent](#using-the-library-with-an-ai-agent)
 - [Installation](#installation)
 - [Tests](#tests)
 - [Quick Example](#quick-example)
@@ -31,7 +32,7 @@ A library of Transformer models for time series forecasting.
 | CARD | 52/52 | ✅ OK |
 | CATS | 20/20 | ✅ OK |
 | **Chronos-2** *(pretrained)* | 12/12 | ✅ OK |
-| **Chronos-Bolt** *(pretrained)* | — | ✅ OK |
+| **Chronos-Bolt** *(pretrained)* | 13/13 | ✅ OK |
 | ContiFormer | 65/65 | ✅ OK |
 | ContiFormer-fast *(S-TransformerTS variant)* | 19/19 | ✅ OK |
 | Crossformer | 63/63 | ✅ OK |
@@ -41,7 +42,7 @@ A library of Transformer models for time series forecasting.
 | FEDformer | 38/38 | ✅ OK |
 | Informer | 25/25 | ✅ OK |
 | iTransformer | 52/52 | ✅ OK |
-| **Lag-Llama** *(pretrained)* | 9/9 | ✅ OK |
+| **Lag-Llama** *(pretrained)* | 9/9 | ⚠️ Known issue: forecasts far off, under review |
 | MultiPatchFormer | 54/54 | ✅ OK |
 | Non-stationary Transformer | 49/49 | ✅ OK |
 | PatchTST | 45/45 | ✅ OK |
@@ -54,14 +55,15 @@ A library of Transformer models for time series forecasting.
 | t-PatchGNN | 68/68 | ✅ OK |
 | TFT (Temporal Fusion Transformer) | 58/58 | ✅ OK |
 | TimeXer | 61/61 | ✅ OK |
+| **Toto 2.0** *(pretrained)* | 7/7 (Python 3.12 env) | ✅ OK |
 | Triformer | 45/45 | ✅ OK |
 | Vanilla Transformer | 47/47 | ✅ OK |
 
-**Total: 1553+ tests passed.**
+**Total: 1800+ tests passed** (full suite, including the agentic layer).
 
 **Total models: 32** (28 trained from scratch + 4 pretrained foundation models).
 
-> Pretrained models (marked *pretrained*) do not have dedicated unit tests for training because `fit()` is a no-op. Integration is validated through the benchmark pipeline.
+> The pretrained wrappers' unit tests use stub pipelines (no download); real-weight inference is tested when the weights are cached. `fit()` is a no-op for them.
 
 Testing and contribution standards are documented in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -73,7 +75,7 @@ Four official pretrained foundation models are included as baselines. They follo
 |-------|-------------|--------|------|-------|
 | **Chronos-2** | `chronos2` | `amazon/chronos-2` | ~120 M params | Successor of Chronos-Bolt (Amazon, 2025). Encoder-only with group attention: by default the channels of each window are forecast **jointly** (multivariate); `multivariate=False` forecasts each channel independently. Parallel decoding; median of the quantile head used as point forecast. |
 | **Chronos-Bolt** | `chronos_bolt` | `amazon/chronos-bolt-small` | ~48 M params | Predecessor of Chronos-2 (Amazon, 2024). Parallel (direct multi-step) decoding. Multi-channel via per-channel univariate inference. Other sizes: `tiny` ~9 M, `mini` ~21 M, `base` ~205 M. |
-| **Lag-Llama** | `lag_llama` | `time-series-foundation-models/Lag-Llama` | ~2.5 M params | Autoregressive decoding (~pred_len× slower). Intrinsically univariate. |
+| **Lag-Llama** | `lag_llama` | `time-series-foundation-models/Lag-Llama` | ~2.5 M params | Autoregressive decoding (~pred_len× slower). Intrinsically univariate. ⚠️ **Known issue:** the wrapper's forecasts are currently far off (benchmark MAE 8-15x the other models); under review, do not use it yet. |
 | **Toto 2.0** *(pretrained)* | `toto2` | `Datadog/Toto-2.0-22m` | ~22 M params | Natively multivariate (joint time/variate attention); quantile head (0.5 used). **Requires its own Python 3.12+ environment** — see [Toto 2.0 environment setup](#toto-20-environment-setup) below. |
 
 ### Toto 2.0 environment setup
@@ -180,7 +182,7 @@ Use the table below to match your data type and forecasting goal to the right mo
 | FEDformer | Regular MTS | Long periodic sequences where frequency-domain sparse attention reduces memory while preserving spectral structure. |
 | Informer | Regular MTS | Long-input encoder-decoder forecasting (seq_len ≥ 720) under moderate memory budget via ProbSparse attention. |
 | iTransformer | Regular MTS | Large number of highly correlated variables; inverted tokenization makes cross-variate attention O(N²) instead of O(L²). |
-| **Lag-Llama** *(pretrained)* | Univariate | **Zero-shot baseline** — no training required. Official pretrained weights; autoregressive decoding, best for short-horizon univariate series. Slow at long horizons (pred_len sequential passes). |
+| **Lag-Llama** *(pretrained)* | Univariate | **Zero-shot baseline** — no training required. Official pretrained weights; autoregressive decoding, best for short-horizon univariate series. Slow at long horizons (pred_len sequential passes). ⚠️ Known issue: forecasts currently far off, under review. |
 | MultiPatchFormer | Regular MTS | Multi-scale multivariate patterns with semi-autoregressive decoding; suits mid-scale datasets without time marks. |
 | Non-stationary Transformer | Regular MTS | Financial, economic, or sensor data with distribution drift where standard normalisation destroys non-stationary structure. |
 | PatchTST | Regular MTS | Versatile long-horizon multivariate baseline; channel-independent patch tokenization with optional RevIN and decomposition. |
@@ -228,7 +230,7 @@ All models follow the same high-level API:
 ### Canonical API (Recommended)
 
 ```python
-from src import ForecastInput, TrainingConfig
+from s_transformers_lib import ForecastInput, TrainingConfig
 from s_transformers_lib.models.informer import Informer, InformerConfig
 
 config = InformerConfig()
@@ -290,6 +292,30 @@ pred = out.prediction
 
 Extended model notes are available in [docs/model_notes.md](docs/model_notes.md).
 
+## Using the Library with an AI Agent
+
+The library ships an **MCP server** so that an AI agent (Claude Code, Claude Desktop, the Claude Agent SDK or any MCP client) can forecast with it: inspect a CSV, compare pretrained models on the user's own data, train any other model, and forecast. The library does every computation; the agent decides the steps.
+
+```bash
+pip install "s-transformers-lib[agent,pretrained]"
+claude mcp add stlib -e STLIB_MCP_DATA_DIR="$PWD" -- python -m s_transformers_lib.agent.mcp_server
+```
+
+| Tool | Does |
+|---|---|
+| `list_models`, `describe_model`, `recommend_models` | Discover the models, read their cards, get candidates for a task |
+| `inspect_csv` | Columns, rows, dates and frequency of a CSV (never its values) |
+| `backtest_forecast` | Error of a pretrained model on the end of your own series vs a seasonal-naive baseline |
+| `train_model`, `training_status`, `cancel_training`, `list_trained_models` | Train any other model in the background, follow it, stop it, list the trained models |
+| `forecast_series` | The forecast, in your data's units, with a pretrained model or a trained model id, optionally saved as CSV |
+
+The tools never forecast with an untrained model, only read files under `STLIB_MCP_DATA_DIR`, treat column and file names as data (never as instructions), warn before training a model that may not be needed or may not fit on disk (and never delete one), keep their answers short, log every call, and every error says what failed, why and what to do. The same functions are available in Python (`s_transformers_lib.agent.tools`), together with the selection API (`recommend_models`, `describe_model`, `check_availability`, `model_config_schema`).
+
+- `examples/agentic_quickstart.ipynb`: the three layers (Python API, MCP server, Claude agent) step by step.
+- `examples/agentic/`: a complete Claude Agent SDK example with a least-privilege configuration, verification in code against held-out data, and outputs (`summary.json`, `transcript.jsonl`, `forecast.csv`).
+- `examples/agentic/evals/`: 14 realistic tasks to evaluate an agent that uses these tools, scored in code, with cost and tool-error counts.
+- Documentation: *Forecast with an AI agent* (tutorial) and *The agentic layer* (explanation).
+
 ## Installation
 
 ```bash
@@ -297,13 +323,20 @@ Extended model notes are available in [docs/model_notes.md](docs/model_notes.md)
 git clone https://github.com/ari-dasci/S-TransformerTS.git
 cd S-TransformerTS
 
-# Create conda environment
-conda create -n S-TransformerTS python=3.11
-conda activate S-TransformerTS
-
-# Install dependencies
-pip install -r requirements.txt
+# Create an environment (Python 3.10+) and install the library in editable mode
+python -m venv .venv && source .venv/bin/activate      # or: uv venv && source .venv/bin/activate
+pip install -e .
 ```
+
+Optional extras, combinable as `pip install -e ".[pretrained,agent]"`:
+
+| Extra | Adds |
+|---|---|
+| `pretrained` | runtime of the pretrained models (`chronos-forecasting`, `transformers<5`, `huggingface_hub`, `safetensors`) |
+| `agent` | the MCP server (`mcp>=2.3`) |
+| `agent-example` | `agent` + `pretrained` + `claude-agent-sdk`, for `examples/agentic/` |
+| `docs` | the documentation site (MkDocs) |
+| `test` | `pytest` |
 
 ## Tests
 
@@ -315,12 +348,14 @@ python -m pytest tests/ -v
 python -m pytest tests/test_informer.py -v
 ```
 
+Tests that need optional pieces skip themselves with the reason: the MCP contract tests need the `agent` extra, real-weight tests need the weights in the HuggingFace cache (marker `pretrained_weights`), and the live agent test (marker `live_llm`) runs only with `ANTHROPIC_API_KEY` **and** `STLIB_RUN_LIVE=1`.
+
 ## Quick Example
 
 ```python
 import torch
 
-from src import ForecastInput, TrainingConfig
+from s_transformers_lib import ForecastInput, TrainingConfig
 from s_transformers_lib.models.informer import Informer, InformerConfig
 
 config = InformerConfig(
@@ -355,4 +390,4 @@ output = model.predict(
 print(output.prediction.shape)
 ```
 
-See the `examples/` folder for detailed notebooks with examples of each model.
+See the `examples/` folder for quickstart notebooks of most models, and `examples/agentic_quickstart.ipynb` for the agentic workflow.

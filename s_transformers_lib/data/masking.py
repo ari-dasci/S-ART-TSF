@@ -15,18 +15,13 @@ import torch
 def create_padding_mask(lengths: torch.Tensor, max_len: int) -> torch.Tensor:
     """Create a boolean padding mask from per-sample lengths.
 
-    Parameters
-    ----------
-    lengths : Tensor
-        1-D integer tensor of shape ``(B,)`` with valid lengths.
-    max_len : int
-        Maximum (padded) sequence length.
+    Args:
+        lengths (Tensor): 1-D integer tensor of shape ``(B,)`` with valid lengths.
+        max_len (int): Maximum (padded) sequence length.
 
-    Returns
-    -------
-    Tensor
-        Boolean tensor of shape ``(B, max_len)`` where ``True`` indicates
-        a **padded** (invalid) position.
+    Returns:
+        Tensor: Boolean tensor of shape ``(B, max_len)`` where ``True`` indicates
+            a **padded** (invalid) position.
     """
     arange = torch.arange(max_len, device=lengths.device).unsqueeze(0)  # (1, T)
     return arange >= lengths.unsqueeze(1)  # (B, T)
@@ -35,15 +30,11 @@ def create_padding_mask(lengths: torch.Tensor, max_len: int) -> torch.Tensor:
 def create_nan_mask(x: torch.Tensor) -> torch.Tensor:
     """Create a boolean mask that is ``True`` wherever *x* is NaN.
 
-    Parameters
-    ----------
-    x : Tensor
-        Arbitrary shape (typically ``(B, T, C)``).
+    Args:
+        x (Tensor): Arbitrary shape (typically ``(B, T, C)``).
 
-    Returns
-    -------
-    Tensor
-        Same shape as *x*, ``True`` at NaN positions.
+    Returns:
+        Tensor: Same shape as *x*, ``True`` at NaN positions.
     """
     return torch.isnan(x)
 
@@ -51,15 +42,11 @@ def create_nan_mask(x: torch.Tensor) -> torch.Tensor:
 def combine_masks(*masks: torch.Tensor) -> torch.Tensor:
     """Logical-OR any number of boolean masks of the same shape.
 
-    Parameters
-    ----------
-    *masks : Tensor
-        Boolean tensors with identical shapes.
+    Args:
+        *masks (Tensor): Boolean tensors with identical shapes.
 
-    Returns
-    -------
-    Tensor
-        Combined mask (``True`` if **any** input is ``True``).
+    Returns:
+        Tensor: Combined mask (``True`` if **any** input is ``True``).
     """
     result = masks[0]
     for m in masks[1:]:
@@ -78,20 +65,14 @@ def to_attention_mask(
     ``torch.nn.functional.scaled_dot_product_attention`` (additive format
     where ``-inf`` blocks attention).
 
-    Parameters
-    ----------
-    key_padding_mask : Tensor
-        Boolean ``(B, S)`` where ``True`` = masked-out position.
-    n_heads : int
-        Number of attention heads (for broadcasting).
-    query_len : int, optional
-        Query length.  If given the output is ``(B, n_heads, Q, S)``;
-        otherwise ``(B, 1, 1, S)`` which still broadcasts correctly.
+    Args:
+        key_padding_mask (Tensor): Boolean ``(B, S)`` where ``True`` = masked-out position.
+        n_heads (int): Number of attention heads (for broadcasting).
+        query_len (int, optional): Query length.  If given the output is ``(B, n_heads, Q, S)``;
+            otherwise ``(B, 1, 1, S)`` which still broadcasts correctly.
 
-    Returns
-    -------
-    Tensor
-        Float mask with ``0`` for valid positions and ``-inf`` for masked.
+    Returns:
+        Tensor: Float mask with ``0`` for valid positions and ``-inf`` for masked.
     """
     # (B, S) → (B, 1, 1, S)
     mask = key_padding_mask.unsqueeze(1).unsqueeze(2).float()

@@ -1,7 +1,7 @@
 [project]
 name = "s-transformers-lib"
 version = "0.1.0"
-description = "Unified sklearn-style API for 29 state-of-the-art transformer models for time-series forecasting."
+description = "Unified sklearn-style API for 32 transformer models for time-series forecasting (28 trained from scratch, 4 pretrained foundation models), with an MCP server for AI agents."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -21,12 +21,37 @@ dependencies = [
     "numpy>=1.24",
     "pandas>=1.5",
     "pyyaml>=6.0",
+    "scipy>=1.10",   # ETSformer (scipy.fftpack.next_fast_len)
 ]
 
 [project.optional-dependencies]
-# Agentic integration layer transport (capabilities/schemas/cards/selection are
-# in the dependency-light core; only the MCP server needs this extra).
-agent = ["mcp"]
+# MCP server for AI agents (s-transformers-mcp). Capabilities, schemas, model
+# cards and selection live in the dependency-light core; only the server needs
+# this. mcp 2.x renamed FastMCP to MCPServer: the server targets 2.x.
+agent = ["mcp>=2.3,<3"]
+
+# Runtime packages of the pretrained foundation-model wrappers (chronos2,
+# chronos_bolt, lag_llama). toto2 needs Python >= 3.12 and its own package
+# (pip install toto-models), so it is not part of this extra.
+# transformers is held below 5: 5.x fails to import its model classes with
+# torch 2.6 on machines without a visible GPU ("Cannot access accelerator
+# device"), while 4.57 works (verified on the project's cluster).
+pretrained = [
+    "chronos-forecasting>=2.0",
+    "transformers>=4.41,<5",
+    "huggingface_hub>=0.23",
+    "safetensors>=0.4",
+]
+
+# Everything the agentic example (examples/agentic/) needs: the MCP server, the
+# pretrained models and the Claude Agent SDK (which bundles the Claude Code CLI).
+agent-example = [
+    "s-transformers-lib[agent,pretrained]",
+    "claude-agent-sdk>=0.2.166,<0.3",
+]
+
+# Test runner (the MCP contract tests also need the agent extra).
+test = ["pytest>=8"]
 
 # Documentation site (MkDocs + Material + mkdocstrings). The API reference and
 # the per-model pages are generated from the source and the model cards, so this
@@ -62,3 +87,7 @@ extra-index-url = ["https://download.pytorch.org/whl/cu124"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+    "live_llm: calls a real LLM through the Claude Agent SDK (costs money; also needs ANTHROPIC_API_KEY and STLIB_RUN_LIVE=1)",
+    "pretrained_weights: loads real pretrained weights from the HuggingFace cache",
+]

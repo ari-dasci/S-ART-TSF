@@ -71,6 +71,7 @@ class PositionwiseFFN(nn.Module):
         normalization: str = "layer_norm",
         pre_norm: bool = False,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self._pre_norm = pre_norm
         self._gated_proj = gated_proj
@@ -109,6 +110,7 @@ class PositionwiseFFN(nn.Module):
         return out
 
     def __repr__(self) -> str:
+        """Return the class name and its main settings."""
         return (
             f"{self.__class__.__name__}("
             f"in={self.ffn_1.in_features}, "
@@ -163,6 +165,7 @@ class StackCuboidSelfAttentionBlock(nn.Module):
         norm_layer: str = "layer_norm",
         use_inter_ffn: bool = True,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.depth = depth
         self.num_attn = num_attn
@@ -261,8 +264,6 @@ class CuboidTransformerEncoder(nn.Module):
         downsample: Spatial downsampling factor.
         downsample_type: ``'patch_merge'``.
         block_cuboid_size: Cuboid sizes.
-        block_strategy: Strategies.
-        block_shift_size: Shift sizes.
         num_heads: Attention heads.
         attn_drop: Attention dropout.
         proj_drop: Projection dropout.
@@ -297,6 +298,7 @@ class CuboidTransformerEncoder(nn.Module):
         use_inter_ffn: bool = True,
         padding_type: str = "ignore",
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.input_shape = input_shape
         self.depth = list(depth)
@@ -437,6 +439,7 @@ class StackWindowSelfAttentionBlock(nn.Module):
         norm_layer: str = "layer_norm",
         use_inter_ffn: bool = True,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.depth = depth
         self.num_attn = num_attn
@@ -557,6 +560,7 @@ class WindowTransformerEncoder(nn.Module):
         use_inter_ffn: bool = True,
         padding_type: str = "nearest",
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.input_shape = input_shape
         self.depth = list(depth)

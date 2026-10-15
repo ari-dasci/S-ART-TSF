@@ -28,6 +28,15 @@ class TimeXerEncoderLayer(nn.Module):
     def __init__(self, d_model: int, n_heads: int,
                  d_ff: int | None = None, dropout: float = 0.1,
                  activation: str = "relu"):
+        """Create self-attention over the endogenous tokens, cross-attention to the exogenous tokens and the feed-forward.
+
+        Args:
+            d_model: Model width.
+            n_heads: Number of heads.
+            d_ff: Feed-forward width (default ``4 * d_model``).
+            dropout: Dropout probability.
+            activation: ``"relu"`` or anything else for GELU.
+        """
         super().__init__()
         d_ff = d_ff or 4 * d_model
 
@@ -93,6 +102,13 @@ class TimeXerEncoder(nn.Module):
     def __init__(self, layers: list[TimeXerEncoderLayer],
                  d_model: int,
                  use_gradient_checkpointing: bool = False):
+        """Store the layers and create the final norm.
+
+        Args:
+            layers: Encoder layers.
+            d_model: Model width.
+            use_gradient_checkpointing: Recompute each layer in the backward pass.
+        """
         super().__init__()
         self.layers = nn.ModuleList(layers)
         self.norm = nn.LayerNorm(d_model)
@@ -100,6 +116,16 @@ class TimeXerEncoder(nn.Module):
 
     def forward(self, x: torch.Tensor,
                 cross: torch.Tensor) -> torch.Tensor:
+        """Run every layer, then the final norm.
+
+        Args:
+            x: Endogenous tokens ``(B * n_vars, n_tokens, d_model)``.
+            cross: Exogenous tokens ``(B, n_exogenous_tokens, d_model)`` (one per exogenous
+                series and time feature).
+
+        Returns:
+            Tensor with the shape of ``x``.
+        """
         for layer in self.layers:
             if self.use_gradient_checkpointing and self.training:
                 x = checkpoint(layer, x, cross, use_reentrant=False)

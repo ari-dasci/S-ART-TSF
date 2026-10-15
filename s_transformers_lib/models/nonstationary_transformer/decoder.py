@@ -23,6 +23,16 @@ class DecoderLayer(nn.Module):
         dropout: float = 0.1,
         activation: str = "relu",
     ) -> None:
+        """Create the feed-forward and normalisation layers around the two attentions.
+
+        Args:
+            self_attention: Masked self-attention.
+            cross_attention: Attention over the encoder output.
+            d_model: Model width.
+            d_ff: Feed-forward width.
+            dropout: Dropout probability.
+            activation: ``"relu"`` or anything else for GELU.
+        """
         super().__init__()
         self.self_attention = self_attention
         self.cross_attention = cross_attention
@@ -41,6 +51,17 @@ class DecoderLayer(nn.Module):
         tau: Optional[torch.Tensor] = None,
         delta: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
+        """Self-attention, cross-attention and feed-forward, each with residual and norm.
+
+        Args:
+            x: Decoder input ``(B, label_len + pred_len, d_model)``.
+            cross: Encoder output ``(B, seq_len, d_model)``.
+            tau: De-stationary scale factor ``(B, 1)``.
+            delta: De-stationary shift ``(B, seq_len)``; used only in cross-attention.
+
+        Returns:
+            Tensor of the same shape as ``x``.
+        """
         # Self-attention — delta=None per paper (no shift for decoder self-attn)
         x = x + self.dropout(
             self.self_attention(x, x, x, tau=tau, delta=None)[0]
@@ -69,6 +90,13 @@ class Decoder(nn.Module):
         norm_layer: Optional[nn.Module] = None,
         projection: Optional[nn.Module] = None,
     ) -> None:
+        """Store the layers and the optional final norm and projection.
+
+        Args:
+            layers: Decoder layers.
+            norm_layer: Applied after the last layer, if given.
+            projection: Applied after the norm, if given.
+        """
         super().__init__()
         self.layers = nn.ModuleList(layers)
         self.norm = norm_layer
@@ -81,6 +109,18 @@ class Decoder(nn.Module):
         tau: Optional[torch.Tensor] = None,
         delta: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
+        """Run every decoder layer, then the norm and the projection.
+
+        Args:
+            x: Decoder input ``(B, label_len + pred_len, d_model)``.
+            cross: Encoder output ``(B, seq_len, d_model)``.
+            tau: De-stationary scale factor.
+            delta: De-stationary shift.
+
+        Returns:
+            Tensor ``(B, label_len + pred_len, d_model)``, or the projected output
+            when a projection is set.
+        """
         for layer in self.layers:
             x = layer(x, cross, tau=tau, delta=delta)
 

@@ -33,6 +33,11 @@ class Triformer(BaseTransformerModel):
     """
 
     def __init__(self, config: Dict[str, Any] | TriformerConfig):
+        """Build the triangular patch layers and the output projections.
+
+        Args:
+            config: A :class:`TriformerConfig` or a dict of its fields.
+        """
         if isinstance(config, dict):
             config = TriformerConfig(**config)
 
@@ -52,6 +57,11 @@ class Triformer(BaseTransformerModel):
     # ------------------------------------------------------------------ #
 
     def _build_model(self, c: TriformerConfig) -> None:
+        """Create the input projection, one Triformer layer per patch size (each shortens the sequence) and the skip/output layers.
+
+        Args:
+            c: The configuration.
+        """
         # Initial projection: (B, T, N, 1) → (B, T, N, C)
         self.start_fc = nn.Linear(1, self.channels)
 
@@ -104,6 +114,13 @@ class Triformer(BaseTransformerModel):
     # ------------------------------------------------------------------ #
 
     def _validate_config(self) -> None:
+        """Check the required keys and the size constraints.
+
+        Raises:
+            ValueError: If a key is missing, a patch size does not divide the
+                remaining length, or ``hidden_size`` is not divisible by
+                ``num_attention_heads``.
+        """
         required = [
             "seq_len", "pred_len", "enc_in", "c_out",
             "hidden_size", "num_attention_heads", "patch_sizes",
@@ -131,6 +148,7 @@ class Triformer(BaseTransformerModel):
             )
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         c = self.config_obj
         return [
             ("hidden_size", c.hidden_size),
@@ -194,6 +212,17 @@ class Triformer(BaseTransformerModel):
         loss_fn: nn.Module,
         device: str = "cpu",
     ) -> float:
+        """Run one optimisation step on ``batch``.
+
+        Args:
+            batch: Dict with ``x`` ``(B, seq_len, C)`` and ``y`` ``(B, pred_len, C)``.
+            optimizer: Optimizer to step.
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        Returns:
+            The loss value.
+        """
         x = batch["x"].float().to(device)
         y = batch["y"].float().to(device)
 
@@ -212,6 +241,17 @@ class Triformer(BaseTransformerModel):
         loss_fn: nn.Module,
         device: str = "cpu",
     ) -> Tuple[float, Dict[str, Any]]:
+        """Evaluate the model on ``batch`` without gradients.
+
+        Args:
+            batch: Dict with ``x`` and ``y``.
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        Returns:
+            ``(loss, {"mse": loss, "mae": ...})``; the ``"mse"`` entry holds the value
+            of ``loss_fn``.
+        """
         with torch.no_grad():
             x = batch["x"].float().to(device)
             y = batch["y"].float().to(device)

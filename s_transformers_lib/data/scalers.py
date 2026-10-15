@@ -87,9 +87,15 @@ class _BaseScaler:
     # -- private ----------------------------------------------------------
 
     def _stat_names(self) -> list[str]:
+        """Return the names of the fitted statistic attributes (implemented by subclasses)."""
         raise NotImplementedError
 
     def _ensure_fitted(self) -> None:
+        """Raise if :meth:`fit` has not been called.
+
+        Raises:
+            RuntimeError: If the scaler is not fitted.
+        """
         if not self._fitted:
             raise RuntimeError(
                 f"{self.__class__.__name__} has not been fitted yet. "
@@ -109,26 +115,33 @@ class _BaseScaler:
 class StandardScaler(_BaseScaler):
     """Per-channel zero-mean, unit-variance scaling.
 
-    Parameters
-    ----------
-    dim : int
-        The *feature* (channel) dimension that should **not** be reduced.
-        Statistics are computed over all other dims.  Default ``-1`` means the
-        last axis is treated as channels.
-    eps : float
-        Added to std to prevent division by zero for constant features.
+    Args:
+        dim (int): The *feature* (channel) dimension that should **not** be reduced.
+            Statistics are computed over all other dims.  Default ``-1`` means the
+            last axis is treated as channels.
+        eps (float): Added to std to prevent division by zero for constant features.
     """
 
     def __init__(self, dim: int = -1, eps: float = 1e-8) -> None:
+        """Store the settings; see the class docstring for the arguments."""
         self.dim = dim
         self.eps = eps
         self.mean_: Optional[torch.Tensor] = None
         self.std_: Optional[torch.Tensor] = None
 
     def _stat_names(self) -> list[str]:
+        """Return the fitted statistics: ``mean_`` and ``std_``."""
         return ["mean_", "std_"]
 
     def fit(self, data: Arraylike) -> "StandardScaler":
+        """Compute the mean and standard deviation over every axis except ``dim``.
+
+        Args:
+            data: Array or tensor to fit on.
+
+        Returns:
+            The scaler itself.
+        """
         t = _to_tensor(data)
         rdims = self._reduce(t, self.dim)
         self.mean_ = t.mean(dim=rdims, keepdim=True)
@@ -137,12 +150,28 @@ class StandardScaler(_BaseScaler):
         return self
 
     def transform(self, data: Arraylike) -> Arraylike:
+        """Standardise ``data`` with the fitted statistics.
+
+        Args:
+            data: Array or tensor with the fitted layout.
+
+        Returns:
+            ``(data - mean_) / std_``, of the same type as ``data``.
+        """
         self._ensure_fitted()
         t = _to_tensor(data)
         result = (t - self.mean_.to(t.device)) / self.std_.to(t.device)
         return _match_output(result, data)
 
     def inverse_transform(self, data: Arraylike) -> Arraylike:
+        """Undo :meth:`transform`.
+
+        Args:
+            data: Standardised array or tensor.
+
+        Returns:
+            ``data * std_ + mean_``, of the same type as ``data``.
+        """
         self._ensure_fitted()
         t = _to_tensor(data)
         result = t * self.std_.to(t.device) + self.mean_.to(t.device)
@@ -156,14 +185,10 @@ class StandardScaler(_BaseScaler):
 class MinMaxScaler(_BaseScaler):
     """Per-channel min-max scaling to ``[feature_range[0], feature_range[1]]``.
 
-    Parameters
-    ----------
-    feature_range : tuple[float, float]
-        Target range.
-    dim : int
-        Channel dimension (not reduced).
-    eps : float
-        Stability term for constant features.
+    Args:
+        feature_range (tuple[float, float]): Target range.
+        dim (int): Channel dimension (not reduced).
+        eps (float): Stability term for constant features.
     """
 
     def __init__(
@@ -172,6 +197,7 @@ class MinMaxScaler(_BaseScaler):
         dim: int = -1,
         eps: float = 1e-8,
     ) -> None:
+        """Store the settings; see the class docstring for the arguments."""
         self.feature_range = feature_range
         self.dim = dim
         self.eps = eps
@@ -179,9 +205,18 @@ class MinMaxScaler(_BaseScaler):
         self.max_: Optional[torch.Tensor] = None
 
     def _stat_names(self) -> list[str]:
+        """Return the fitted statistics: ``min_`` and ``max_``."""
         return ["min_", "max_"]
 
     def fit(self, data: Arraylike) -> "MinMaxScaler":
+        """Compute the minimum and maximum over every axis except ``dim``.
+
+        Args:
+            data: Array or tensor to fit on.
+
+        Returns:
+            The scaler itself.
+        """
         t = _to_tensor(data)
         rdims = self._reduce(t, self.dim)
         self.min_ = t.amin(dim=rdims, keepdim=True)
@@ -190,6 +225,14 @@ class MinMaxScaler(_BaseScaler):
         return self
 
     def transform(self, data: Arraylike) -> Arraylike:
+        """Rescale ``data`` linearly into ``feature_range``.
+
+        Args:
+            data: Array or tensor with the fitted layout.
+
+        Returns:
+            The rescaled data, of the same type as ``data``.
+        """
         self._ensure_fitted()
         t = _to_tensor(data)
         d_min = self.min_.to(t.device)
@@ -200,6 +243,14 @@ class MinMaxScaler(_BaseScaler):
         return _match_output(result, data)
 
     def inverse_transform(self, data: Arraylike) -> Arraylike:
+        """Undo :meth:`transform`.
+
+        Args:
+            data: Rescaled array or tensor.
+
+        Returns:
+            The data in its original range, of the same type as ``data``.
+        """
         self._ensure_fitted()
         t = _to_tensor(data)
         d_min = self.min_.to(t.device)
@@ -217,24 +268,31 @@ class MinMaxScaler(_BaseScaler):
 class RobustScaler(_BaseScaler):
     """Per-channel scaling using median and IQR, robust to outliers.
 
-    Parameters
-    ----------
-    dim : int
-        Channel dimension (not reduced).
-    eps : float
-        Stability term.
+    Args:
+        dim (int): Channel dimension (not reduced).
+        eps (float): Stability term.
     """
 
     def __init__(self, dim: int = -1, eps: float = 1e-8) -> None:
+        """Store the settings; see the class docstring for the arguments."""
         self.dim = dim
         self.eps = eps
         self.median_: Optional[torch.Tensor] = None
         self.iqr_: Optional[torch.Tensor] = None
 
     def _stat_names(self) -> list[str]:
+        """Return the fitted statistics: ``median_`` and ``iqr_``."""
         return ["median_", "iqr_"]
 
     def fit(self, data: Arraylike) -> "RobustScaler":
+        """Compute the median and the interquartile range for each index of ``dim``.
+
+        Args:
+            data: Array or tensor to fit on.
+
+        Returns:
+            The scaler itself.
+        """
         t = _to_tensor(data)
         # Flatten all dims except channel dim into one, then compute quantiles
         dim = self.dim if self.dim >= 0 else t.ndim + self.dim
@@ -253,12 +311,28 @@ class RobustScaler(_BaseScaler):
         return self
 
     def transform(self, data: Arraylike) -> Arraylike:
+        """Centre on the median and divide by the interquartile range.
+
+        Args:
+            data: Array or tensor with the fitted layout.
+
+        Returns:
+            ``(data - median_) / iqr_``, of the same type as ``data``.
+        """
         self._ensure_fitted()
         t = _to_tensor(data)
         result = (t - self.median_.to(t.device)) / self.iqr_.to(t.device)
         return _match_output(result, data)
 
     def inverse_transform(self, data: Arraylike) -> Arraylike:
+        """Undo :meth:`transform`.
+
+        Args:
+            data: Scaled array or tensor.
+
+        Returns:
+            ``data * iqr_ + median_``, of the same type as ``data``.
+        """
         self._ensure_fitted()
         t = _to_tensor(data)
         result = t * self.iqr_.to(t.device) + self.median_.to(t.device)

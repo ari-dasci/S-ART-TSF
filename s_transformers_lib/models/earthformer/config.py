@@ -25,7 +25,7 @@ class EarthformerConfig(ForecastBaseConfig):
     - **1D mode** (``data_mode="1d"``): standard time series
       ``(B, T, C)`` with window attention.
 
-    When ``data_mode="auto"`` (default), the mode is chosen based
+    The default is ``data_mode="1d"``. With ``data_mode="auto"`` the mode is chosen based
     on ``input_height`` and ``input_width``: if both are 1 the model
     uses 1D mode, otherwise 3D.
 
@@ -34,7 +34,7 @@ class EarthformerConfig(ForecastBaseConfig):
         pred_len: Prediction horizon length.
         enc_in: Number of input channels / variables.
         c_out: Number of output channels / variables.
-        data_mode: ``"auto"``, ``"1d"``, or ``"3d"``.
+        data_mode: ``"1d"`` (default), ``"3d"`` or ``"auto"``.
         input_height: Spatial height (only for 3D mode, default 1).
         input_width: Spatial width (only for 3D mode, default 1).
         base_units: Base channel dimension inside the transformer.
@@ -92,6 +92,7 @@ class EarthformerConfig(ForecastBaseConfig):
         num_conv_layers: int = 2,
         **kwargs,
     ):
+        """Build the module; see the class docstring for the arguments."""
         # Filter out any BaseConfig-incompatible keys from kwargs
         super().__init__()
 

@@ -66,6 +66,12 @@ class LagLlamaConfig(ForecastBaseConfig):
     scaling: str = "mean"  # "mean" = mean-abs, "std" = std-based
 
     def __post_init__(self) -> None:
+        """Validate the configuration.
+
+        Raises:
+            ValueError: If a length is not positive or ``d_model`` is not
+                divisible by ``n_heads``.
+        """
         if self.seq_len <= 0 or self.pred_len <= 0:
             raise ValueError("seq_len and pred_len must be positive")
         n_lags = len(self.lags_seq)
@@ -76,6 +82,7 @@ class LagLlamaConfig(ForecastBaseConfig):
         # input_dim is not stored explicitly; derived at model-build time.
 
     def to_dict(self) -> Dict[str, Any]:
+        """Return the configuration as a dict."""
         d = dataclasses.asdict(self)
         return d
 

@@ -13,6 +13,12 @@ class FullAttention(nn.Module):
     """Scaled dot-product attention backed by F.scaled_dot_product_attention."""
 
     def __init__(self, mask_flag: bool = True, attention_dropout: float = 0.1):
+        """Store the masking flag and the dropout.
+
+        Args:
+            mask_flag: Apply a causal mask (used in decoder self-attention).
+            attention_dropout: Attention dropout, used only in training mode.
+        """
         super().__init__()
         self.mask_flag = mask_flag
         self.dropout_p = attention_dropout
@@ -56,6 +62,15 @@ class AttentionLayer(nn.Module):
         d_keys: int | None = None,
         d_values: int | None = None,
     ):
+        """Wrap an inner attention with Q, K, V and output projections.
+
+        Args:
+            attention: Inner attention (for example :class:`FullAttention`).
+            d_model: Model width.
+            n_heads: Number of heads.
+            d_keys: Width per head of queries and keys (default ``d_model // n_heads``).
+            d_values: Width per head of values (default ``d_model // n_heads``).
+        """
         super().__init__()
         d_keys = d_keys or (d_model // n_heads)
         d_values = d_values or (d_model // n_heads)

@@ -34,6 +34,15 @@ class TimeXer(BaseTransformerModel):
     """
 
     def __init__(self, config: TimeXerConfig):
+        """Validate the configuration and build the model.
+
+        Args:
+            config: A :class:`TimeXerConfig`.
+
+        Raises:
+            TypeError: If ``config`` is not a :class:`TimeXerConfig`.
+            AssertionError: If ``TimeXerConfig.validate()`` rejects a value.
+        """
         self.config = config
         self._validate_config()
         super().__init__(config)
@@ -42,6 +51,7 @@ class TimeXer(BaseTransformerModel):
     # ---------------------------------------------------------------- repr
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         c = self.config
         return [
             ("d_model", c.d_model),
@@ -56,6 +66,12 @@ class TimeXer(BaseTransformerModel):
     # -------------------------------------------------------------- config
 
     def _validate_config(self) -> None:
+        """Check the config type and run its own validation.
+
+        Raises:
+            TypeError: If the config is not a :class:`TimeXerConfig`.
+            AssertionError: If ``TimeXerConfig.validate()`` rejects a value.
+        """
         if not isinstance(self.config, TimeXerConfig):
             raise TypeError(
                 f"config must be TimeXerConfig, got {type(self.config)}"
@@ -65,6 +81,7 @@ class TimeXer(BaseTransformerModel):
     # --------------------------------------------------------- build model
 
     def _build_model(self) -> None:
+        """Create the endogenous and exogenous embeddings, the encoder and the flatten head (with ``features='MS'`` the last channel is the target and the others are exogenous; otherwise every channel is both)."""
         c = self.config
         patch_num = c.seq_len // c.patch_len
 
@@ -222,6 +239,18 @@ class TimeXer(BaseTransformerModel):
         loss_fn: nn.Module,
         device: str = "cpu",
     ) -> Tuple[float, Dict[str, Any]]:
+        """Evaluate the model on ``batch`` without gradients.
+
+        Args:
+            batch: Dict with ``x``, ``y`` and optionally ``x_mark`` (time features, embedded as
+                extra exogenous tokens).
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        Returns:
+            ``(loss, {"mse": loss, "mae": ...})``; the ``"mse"`` entry holds the value
+            of ``loss_fn``.
+        """
         self.eval()
         self.to(device)
 

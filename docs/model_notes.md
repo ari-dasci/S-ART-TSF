@@ -50,23 +50,31 @@ Recurring terminology and abbreviations are defined in [glossary.md](glossary.md
 ### Chronos-2
 - [Paper](https://arxiv.org/abs/2510.15821) — *Chronos-2: From Univariate to Universal Forecasting* (Abdul Fatir Ansari et al., 2025).
 - [Reference repository](https://github.com/amazon-science/chronos-forecasting).
-- **Implementation fidelity:** this library includes a **Chronos-2-inspired implementation**, not a strict 1:1 reproduction of Amazon's official `chronos-forecasting` codebase.
-- What is kept faithful: patch-token pipeline, time/value/mask patch features, temporal attention + group attention, and direct quantile forecasting head.
-- What is intentionally adapted to this library: local `BaseTransformerModel` API (`train_step/eval_step/predict`), lightweight module split, and dependency-free workflow focused on local/easy usage.
-- Implements a **Chronos-2-inspired architecture** with patch tokenization, temporal self-attention, and **group attention** to share information among related series.
-- Uses patch-level token features `[time_encoding, values, validity_mask]`, aligned with the Chronos-2 design principle for robust handling of missing/irregular values.
-- Produces **multi-quantile forecasts** (`quantiles=(0.1, 0.5, 0.9)` by default) and returns median (or quantile mean fallback) as the point forecast.
-- Supports optional future covariates through query-token conditioning and optional pinball loss regularization during training.
-- Key parameters: `input_patch_size`, `input_patch_stride`, `output_patch_size`, `max_output_patches`, `quantiles`, `use_group_attention`, `use_revin`.
+- **Pretrained foundation model, zero-shot.** The library wraps the official `Chronos2Pipeline` (`chronos-forecasting>=2.0`) with the official weights `amazon/chronos-2` (120 M parameters); it is not a re-implementation and `fit()` is a no-op. There is no from-scratch variant.
+- By default the channels of each window are forecast **jointly** (`multivariate=True`), so group attention shares information across them; `multivariate=False` forecasts every channel independently.
+- The point forecast is the median (0.5 quantile). Checkpoint limits (from its `config.json`): context up to 8192 steps, 1024 steps predicted natively.
+- Install: `pip install "s-transformers-lib[pretrained]"`. Weights (about 0.5 GB) download on the first `predict()`.
+
+### Chronos-Bolt
+- [Paper](https://arxiv.org/abs/2403.07815) — *Chronos: Learning the Language of Time Series* (Abdul Fatir Ansari et al., TMLR 2024). Chronos-Bolt is Amazon's faster follow-up of Chronos and the predecessor of Chronos-2; it has no separate paper.
+- **Pretrained foundation model, zero-shot.** Wraps the official `ChronosBoltPipeline` (`chronos-forecasting`) with weights `amazon/chronos-bolt-{tiny,mini,small,base}` (9 M / 21 M / 48 M / 205 M parameters; `small` by default).
+- Every channel is forecast as an independent univariate series; the point forecast is the median quantile.
+- Checkpoint limits (`chronos-bolt-small`): context up to 2048 steps, 64 steps predicted natively; longer horizons are extrapolated autoregressively.
+- Fast enough on CPU: the agentic example (`examples/agentic/`) uses it.
 
 ### ContiFormer
 - [Paper](https://proceedings.neurips.cc/paper_files/paper/2023/hash/9328208f88ec69420031647e6ff97727-Abstract-Conference.html) — *ContiFormer: Continuous-Time Transformer for Irregular Time Series Modeling* (Yuqi Chen et al., 2023).
 - [Reference repository](https://github.com/microsoft/physiopro).
 - Integrates **Neural ODE** with continuous-time attention.
-- Requires a **timestamps** tensor `t` of shape `[B, T]` as the second argument to `forward()`.
-- Supports different ODE solvers: `rk4`, `euler`, `midpoint` (configured via `method_ode`).
-- More computationally expensive than other models due to ODE integration.
-- Needs the `torchdiffeq` dependency or integrated ODE solver.
+- Accepts an optional **timestamps** tensor `t` of shape `[B, T]` (`ForecastInput.t`); evenly spaced times are used when it is omitted.
+- Supports different ODE solvers: `rk4`, `euler`, `midpoint` (configured via `method_ode`); the solver is built in (no `torchdiffeq` dependency).
+- Expensive: one ODE solve per pair of time steps (T² solves). Training memory is bounded by gradient checkpointing of the ODE solve (`use_gradient_checkpointing=True` by default).
+
+### ContiFormer-fast
+- A **library variant** of ContiFormer (not the published implementation), registered as `contiformer_fast`.
+- All pairs that start at the same observation lie on one ODE trajectory, so it integrates one trajectory per start point (forward and backward sweeps) instead of T² independent solves. Same model and parameters as ContiFormer; outputs agree with it to about 5e-7.
+- About 80x faster per training step at `seq_len=96` and with a fraction of the memory; on a GPU the sweeps are replayed from CUDA graphs (`use_cuda_graphs=True`).
+- Requires `approximate_method='last'` and `regularize=False`.
 
 ### Crossformer
 - [Paper](https://openreview.net/forum?id=vSVLM2j9eie) — *Crossformer: Transformer Utilizing Cross-Dimension Dependency for Multivariate Time Series Forecasting* (Yunhao Zhang et al., 2023).
@@ -142,12 +150,10 @@ Recurring terminology and abbreviations are defined in [glossary.md](glossary.md
 ### Lag-Llama
 - [Paper](https://arxiv.org/abs/2310.08278) — *Lag-Llama: Towards Foundation Models for Probabilistic Time Series Forecasting* (Kashif Rasul et al., 2024).
 - [Reference repository](https://github.com/time-series-foundation-models/lag-llama).
-- **Implementation fidelity:** this library includes a **Lag-Llama-inspired implementation**, not a strict 1:1 reproduction of the official codebase.
-- Core ideas preserved: lagged target covariates, causal decoder-only Transformer blocks, RMSNorm + RoPE-ready attention, and probabilistic quantile outputs.
-- Adapted to local API: unified `BaseTransformerModel` flow (`train_step/eval_step/predict`) with lightweight dependencies and direct multivariate handling.
-- Produces quantile forecasts (`quantiles=(0.1, 0.5, 0.9)` by default) and uses median as point forecast when `0.5` is included.
-- Key parameters: `lags_seq`, `n_layer`, `n_head`, `n_embd_per_head`, `scaling`, `quantiles`, `use_pinball_loss`.
-- **Does not require decoder input or time marks**: encoder-only API with autoregressive horizon generation.
+- **Pretrained foundation model, zero-shot.** Loads the official weights (`time-series-foundation-models/Lag-Llama`, `model.safetensors`) into a local decoder-only backbone; `fit()` is a no-op. There is no from-scratch variant. The former name `lag_llama_pretrained` is an alias.
+- Univariate: every channel is forecast separately, autoregressively (one forward pass per step and channel), so long horizons are slow on CPU. The point forecast is the median.
+- **Known issue (2026-10):** the wrapper's forecasts are far off (MAE 8-15x that of the other models in the benchmark, negative values on positive series). Its architecture settings are being checked against the official implementation; until then `check_availability("lag_llama")` reports it as not ready and the agent tools do not offer it.
+- Install: `pip install "s-transformers-lib[pretrained]"` (needs `safetensors` and `huggingface_hub`).
 
 ### MultiPatchFormer
 - [Paper](https://www.nature.com/articles/s41598-024-82417-4) — *A multiscale model for multivariate time series forecasting* (Vahid Naghashi et al., 2025).
@@ -310,6 +316,11 @@ Recurring terminology and abbreviations are defined in [glossary.md](glossary.md
 - Encoder combines **self-attention** over endogenous patches (including global token) and **cross-attention** where global token queries exogenous tokens.
 - **Does not require decoder input**: encoder-only model. Time marks (`x_mark`) concatenated as additional exogenous tokens.
 - Uses `F.scaled_dot_product_attention`. Supports **gradient checkpointing** (`use_gradient_checkpointing=True`).
+
+### Toto 2.0
+- Datadog's Toto 2.0, successor of *Toto: Time Series Optimized Transformer for Observability* (Ben Cohen et al., 2024). [Repository](https://github.com/DataDog/toto).
+- **Pretrained foundation model, zero-shot**, natively multivariate (attention over time and over variates); 4 M to 2.5 B parameters (`Datadog/Toto-2.0-22m` by default).
+- Needs **Python 3.12+** and its own package (`pip install toto-models`), so it usually lives in a separate environment; `check_availability("toto2")` says what is missing.
 
 ### Triformer
 - [Paper](https://arxiv.org/abs/2204.13767) — *Triformer: Triangular, Variable-Specific Attentions for Long Sequence Multivariate Time Series Forecasting* (Cirstea et al., IJCAI 2022).

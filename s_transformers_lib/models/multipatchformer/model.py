@@ -47,6 +47,7 @@ class MultiPatchFormer(BaseTransformerModel):
     """
 
     def __init__(self, config: Dict[str, Any] | MultiPatchFormerConfig):
+        """Build the module; see the class docstring for the arguments."""
         if isinstance(config, dict):
             config = MultiPatchFormerConfig(**config)
 
@@ -123,6 +124,7 @@ class MultiPatchFormer(BaseTransformerModel):
     # ==================================================================
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         c = self.config_obj
         return [
             ("d_model", c.d_model),
@@ -135,6 +137,11 @@ class MultiPatchFormer(BaseTransformerModel):
         ]
 
     def _validate_config(self) -> None:
+        """Check that the required config keys are present.
+
+        Raises:
+            ValueError: If a required key is missing.
+        """
         required = [
             "seq_len", "pred_len", "enc_in", "c_out",
             "d_model", "n_heads", "e_layers",

@@ -32,6 +32,11 @@ class Quatformer(BaseTransformerModel):
     """
 
     def __init__(self, config) -> None:
+        """Build the embeddings, the quaternion encoder-decoder and the projection.
+
+        Args:
+            config: A :class:`QuatformerConfig` or a dict of its fields.
+        """
         if isinstance(config, dict):
             config = QuatformerConfig(**config)
         super().__init__(config.to_dict())
@@ -130,6 +135,7 @@ class Quatformer(BaseTransformerModel):
     # ------------------------------------------------------------------ #
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         c = self.config_obj
         return [
             ("d_model", c.d_model),
@@ -143,6 +149,11 @@ class Quatformer(BaseTransformerModel):
         ]
 
     def _validate_config(self) -> None:
+        """Check that the required config keys are present.
+
+        Raises:
+            ValueError: If a required key is missing.
+        """
         required = [
             "seq_len", "label_len", "pred_len",
             "enc_in", "dec_in", "c_out",
@@ -255,6 +266,20 @@ class Quatformer(BaseTransformerModel):
         loss_fn: nn.Module,
         device: torch.device,
     ) -> float:
+        """Run one optimisation step on ``batch``.
+
+        Args:
+            batch: Dict with ``x`` and ``y`` and optionally ``x_mark`` (zeros of width
+                ``d_mark`` when absent), ``x_dec`` and ``x_mark_dec``; or a tuple
+                ``(x, x_mark, [x_dec, [x_mark_dec,]] y)``.
+            optimizer: Optimizer to step.
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        Returns:
+            The loss value, including Quatformer's regularisation term. Gradients are
+            clipped to norm 1.
+        """
         self.train()
         self.to(device)
 
@@ -293,6 +318,16 @@ class Quatformer(BaseTransformerModel):
         loss_fn: nn.Module,
         device: torch.device,
     ) -> Tuple[float, Dict[str, Any]]:
+        """Evaluate the model on ``batch`` without gradients.
+
+        Args:
+            batch: Same layout as in :meth:`train_step`.
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        Returns:
+            ``(loss, {"mse": ..., "mae": ...})``.
+        """
         self.eval()
         self.to(device)
 

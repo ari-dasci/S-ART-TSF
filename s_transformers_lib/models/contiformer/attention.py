@@ -105,6 +105,7 @@ class _LinearInterpolation:
     """
 
     def __init__(self, coeffs: torch.Tensor, t: torch.Tensor):
+        """Store the interpolation coefficients and their time stamps; see the class docstring."""
         self.coeffs = coeffs
         self.t = t
 
@@ -165,6 +166,7 @@ class ODELinear(nn.Module):
         args_ode: object | None = None,
         norm: bool = True,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         d_out = d_out or d_model
         self.norm = norm
@@ -403,10 +405,26 @@ class _EagerSweepRunner:
     """Runs sweeps eagerly (CPU, or CUDA without graph capture)."""
 
     def __init__(self, method: str, func: nn.Module, params: List[torch.Tensor]):
+        """Store what a sweep needs.
+
+        Args:
+            method: Fixed-step solver (``"rk4"``, ``"euler"`` or ``"midpoint"``).
+            func: The ODE function.
+            params: The ODE function's parameters (gradients are returned for them).
+        """
         self.method, self.func, self.params = method, func, params
 
     def forward(self, state0, tau_all, dt_all) -> torch.Tensor:
-        """All states of the sweep ``[S + 1, R, D]`` (no autograd graph)."""
+        """Run the sweep eagerly, without an autograd graph.
+
+        Args:
+            state0: Initial states ``[R, D]``.
+            tau_all: Times of every solver step ``[S, R]``.
+            dt_all: Step sizes ``[S, R]``.
+
+        Returns:
+            All states of the sweep ``[S + 1, R, D]``.
+        """
         with torch.no_grad():
             return _run_sweep(self.method, self.func, state0, tau_all, dt_all)
 
@@ -438,6 +456,18 @@ class _GraphedSweepRunner:
     def __init__(self, method: str, func: nn.Module, params: List[torch.Tensor],
                  n_rows: int, dim: int, n_steps: int,
                  dtype: torch.dtype, device: torch.device):
+        """Allocate the static buffers and capture the forward sweep in a CUDA graph.
+
+        Args:
+            method: Fixed-step solver (``"rk4"``, ``"euler"`` or ``"midpoint"``).
+            func: The ODE function.
+            params: The ODE function's parameters.
+            n_rows: Row capacity (smaller inputs are padded with frozen rows).
+            dim: State width.
+            n_steps: Solver steps per sweep.
+            dtype: Floating-point type of the state.
+            device: CUDA device.
+        """
         self.method, self.func, self.params = method, func, params
         self.n_rows, self.device = n_rows, device
         mk = dict(dtype=dtype, device=device)
@@ -479,7 +509,16 @@ class _GraphedSweepRunner:
         return n
 
     def forward(self, state0, tau_all, dt_all) -> torch.Tensor:
-        """All states of the sweep ``[S + 1, R, D]`` (graph replay)."""
+        """Run the sweep by replaying the captured CUDA graph.
+
+        Args:
+            state0: Initial states ``[R, D]`` (``R`` up to the runner's capacity).
+            tau_all: Times of every solver step ``[S, R]``.
+            dt_all: Step sizes ``[S, R]``.
+
+        Returns:
+            All states of the sweep ``[S + 1, R, D]`` (a copy, not graph memory).
+        """
         n = self._load(tau_all, dt_all)
         self.state0[:n].copy_(state0)
         self.fwd_graph.replay()
@@ -523,7 +562,19 @@ class _SharedSweepFunction(torch.autograd.Function):
 
     @staticmethod
     def forward(ctx, runner, state0, tau_all, dt_all, *params):  # type: ignore[override]
-        """Run the sweep; ``params`` are listed so autograd routes their grads."""
+        """Run the sweep and keep what the backward pass recomputes from.
+
+        Args:
+            ctx: Autograd context.
+            runner: Eager or graphed sweep runner.
+            state0: Initial states ``[R, D]``.
+            tau_all: Times of every solver step ``[S, R]``.
+            dt_all: Step sizes ``[S, R]``.
+            *params: The ODE function's parameters, listed so autograd routes their gradients.
+
+        Returns:
+            All states of the sweep ``[S + 1, R, D]``.
+        """
         states = runner.forward(state0, tau_all, dt_all)
         ctx.runner = runner
         ctx.save_for_backward(states, tau_all, dt_all)
@@ -593,6 +644,12 @@ class SharedTrajectoryODELinear(ODELinear):
         args_ode: object | None = None,
         norm: bool = True,
     ):
+        """Build the module; see the class docstring for the arguments.
+
+        Raises:
+            ValueError: If ``approximate_method`` is not ``"last"``, energy
+                regularisation is requested, or ``steps_per_interval < 1``.
+        """
         super().__init__(d_model, d_out, args_ode, norm)
         if self.approximate_method != "last":
             raise ValueError(
@@ -790,6 +847,7 @@ class InterpLinear(nn.Module):
         args_interp: object | None = None,
         norm: bool = True,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         d_out = d_out or d_model
         self.d_model = d_model
@@ -937,6 +995,7 @@ class ScaledDotProductAttention(nn.Module):
     """
 
     def __init__(self, temperature: float, attn_dropout: float = 0.2):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.temperature = temperature
         self.dropout = nn.Dropout(attn_dropout)
@@ -1007,6 +1066,7 @@ class MultiHeadAttention(nn.Module):
         normalize_before: bool = True,
         args_ode: object | None = None,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.normalize_before = normalize_before
         self.n_head = n_head
@@ -1126,6 +1186,7 @@ class PositionwiseFeedForward(nn.Module):
         dropout: float = 0.1,
         normalize_before: bool = True,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.normalize_before = normalize_before
         self.w_1 = nn.Linear(d_in, d_hid)

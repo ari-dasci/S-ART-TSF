@@ -43,6 +43,7 @@ class DampingLayer(nn.Module):
         nhead: int,
         dropout: float = 0.1,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.pred_len = pred_len
         self.nhead = nhead
@@ -105,6 +106,7 @@ class DecoderLayer(nn.Module):
         pred_len: int,
         dropout: float = 0.1,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.d_model = d_model
         self.nhead = nhead
@@ -144,6 +146,12 @@ class Decoder(nn.Module):
     """
 
     def __init__(self, layers: List[DecoderLayer]):
+        """Stack the decoder layers and add the output projection.
+
+        Args:
+            layers: Decoder layers (all with the same ``d_model``, ``c_out``,
+                ``pred_len`` and ``nhead``).
+        """
         super().__init__()
         self.d_model = layers[0].d_model
         self.c_out = layers[0].c_out

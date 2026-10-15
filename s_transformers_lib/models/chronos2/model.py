@@ -45,6 +45,11 @@ class Chronos2(PretrainedZeroShotModel):
     """
 
     def __init__(self, config: Dict[str, Any] | Chronos2Config) -> None:
+        """Store the configuration; the pipeline and its weights load on the first ``predict()``.
+
+        Args:
+            config: A :class:`Chronos2Config` or a dict of its fields (unknown keys are dropped).
+        """
         if isinstance(config, dict):
             valid = {f.name for f in dataclasses.fields(Chronos2Config)}
             config = Chronos2Config(**{k: v for k, v in config.items() if k in valid})

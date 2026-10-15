@@ -36,12 +36,24 @@ class MovingAvg(nn.Module):
     """Moving average block (causal-style, same-length output)."""
 
     def __init__(self, kernel_size: int) -> None:
+        """Create the average pooling.
+
+        Args:
+            kernel_size: Window of the moving average.
+        """
         super().__init__()
         self.kernel_size = kernel_size
         self.avg = nn.AvgPool1d(kernel_size=kernel_size, stride=1, padding=0)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """x: (B, T, N)  →  (B, T, N) (padding preserves length)."""
+        """Moving average along time, padded so the length is preserved.
+
+        Args:
+            x: Input ``(B, T, N)``.
+
+        Returns:
+            Tensor ``(B, T, N)``.
+        """
         # asymmetric padding: total pad = kernel_size - 1
         pad_end = (self.kernel_size - 1) // 2
         pad_front = (self.kernel_size - 1) - pad_end
@@ -56,12 +68,24 @@ class SeriesDecompMulti(nn.Module):
     """Multi-kernel decomposition with learned mixing weights."""
 
     def __init__(self, kernel_sizes: Tuple[int, ...]) -> None:
+        """Create one moving average per kernel and the layer that mixes them.
+
+        Args:
+            kernel_sizes: Windows of the moving averages.
+        """
         super().__init__()
         self.moving_avgs = nn.ModuleList([MovingAvg(k) for k in kernel_sizes])
         self.layer = nn.Linear(1, len(kernel_sizes))
 
     def forward(self, x: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
-        """x: (B, T, N) → (seasonal, trend) each (B, T, N)."""
+        """Decompose ``x`` with a learned mixture of moving averages.
+
+        Args:
+            x: Input ``(B, T, N)``.
+
+        Returns:
+            ``(seasonal, trend)``, each ``(B, T, N)``.
+        """
         trends = [m(x) for m in self.moving_avgs]
         trends = torch.stack(trends, dim=-1)                 # (B, T, N, K)
         weights = torch.softmax(
@@ -81,6 +105,12 @@ class FourierLayer(nn.Module):
     """Extract top-*k* Fourier components and reconstruct signal."""
 
     def __init__(self, pred_len: int = 0, k: int = 3) -> None:
+        """Store the number of Fourier components kept.
+
+        Args:
+            pred_len: Steps to extrapolate beyond the input (0 reconstructs the input only).
+            k: Number of strongest frequencies kept.
+        """
         super().__init__()
         self.pred_len = pred_len
         self.k = k
@@ -257,11 +287,26 @@ class SparseDispatcher:
 # ===================================================================
 
 class _Transpose(nn.Module):
+    """Swap two dimensions (lets BatchNorm1d run inside an ``nn.Sequential``)."""
     def __init__(self, d0: int, d1: int) -> None:
+        """Store the dimensions to swap.
+
+        Args:
+            d0: First dimension.
+            d1: Second dimension.
+        """
         super().__init__()
         self.d0, self.d1 = d0, d1
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Return ``x.transpose(d0, d1)``.
+
+        Args:
+            x: Input tensor.
+
+        Returns:
+            The transposed tensor.
+        """
         return x.transpose(self.d0, self.d1)
 
 
@@ -288,6 +333,17 @@ class TransformerLayer(nn.Module):
         batch_norm: bool = False,
         dropout: float = 0.1,
     ) -> None:
+        """Build the intra-patch, inter-patch and feed-forward sub-layers for one patch size.
+
+        Args:
+            seq_len: Input length (divisible by ``patch_size``).
+            d_model: Model width.
+            d_ff: Feed-forward width.
+            num_nodes: Number of channels.
+            patch_size: Patch length handled by this expert.
+            batch_norm: Use batch normalisation instead of layer normalisation.
+            dropout: Dropout probability.
+        """
         super().__init__()
 
         self.d_model = d_model
@@ -448,6 +504,24 @@ class AMS(nn.Module):
         balance_loss_coef: float = 1e-2,
         residual_connection: bool = False,
     ) -> None:
+        """Build the router (decomposition and noisy top-k gating) and one expert per patch size.
+
+        Args:
+            seq_len: Input length.
+            pred_len: Forecast horizon.
+            d_model: Model width.
+            d_ff: Feed-forward width of the experts.
+            num_nodes: Number of channels.
+            patch_sizes: Patch length of each expert.
+            k: Experts selected per sample.
+            noisy_gating: Add learned noise to the gate logits during training.
+            batch_norm: Use batch normalisation in the experts.
+            dropout: Dropout probability.
+            fourier_k: Fourier components kept by the router's seasonal part.
+            decomp_kernels: Moving-average windows of the router's trend part.
+            balance_loss_coef: Weight of the load-balancing loss.
+            residual_connection: Add the input to the combined expert output.
+        """
         super().__init__()
 
         self.num_experts = len(patch_sizes)

@@ -51,6 +51,7 @@ class GrowthLayer(nn.Module):
         d_head: int | None = None,
         dropout: float = 0.1,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.d_head = d_head or (d_model // nhead)
         self.d_model = d_model
@@ -121,6 +122,7 @@ class FourierLayer(nn.Module):
         k: int | None = None,
         low_freq: int = 1,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.d_model = d_model
         self.pred_len = pred_len
@@ -210,6 +212,7 @@ class LevelLayer(nn.Module):
     """
 
     def __init__(self, d_model: int, c_out: int, dropout: float = 0.1):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.d_model = d_model
         self.c_out = c_out
@@ -276,6 +279,7 @@ class EncoderLayer(nn.Module):
         activation: str = "sigmoid",
         layer_norm_eps: float = 1e-5,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.d_model = d_model
         self.nhead = nhead
@@ -330,10 +334,26 @@ class EncoderLayer(nn.Module):
         return res, level, growth, season, season_attn, growth_attn
 
     def _growth_block(self, x: torch.Tensor):
+        """Apply the growth (exponential-smoothing attention) layer and dropout.
+
+        Args:
+            x: Residual ``(B, T, d_model)``.
+
+        Returns:
+            ``(growth, growth_attn)``.
+        """
         x, growth_attn = self.growth_layer(x)
         return self.dropout1(x), growth_attn
 
     def _season_block(self, x: torch.Tensor):
+        """Apply the seasonal (Fourier) layer and dropout.
+
+        Args:
+            x: Residual ``(B, T, d_model)``.
+
+        Returns:
+            ``(season, season_attn)``.
+        """
         x, season_attn = self.seasonal_layer(x)
         return self.dropout2(x), season_attn
 
@@ -342,6 +362,11 @@ class Encoder(nn.Module):
     """Stack of :class:`EncoderLayer` blocks."""
 
     def __init__(self, layers: List[EncoderLayer]):
+        """Store the encoder layers.
+
+        Args:
+            layers: Encoder layers, applied in order.
+        """
         super().__init__()
         self.layers = nn.ModuleList(layers)
 
@@ -357,9 +382,16 @@ class Encoder(nn.Module):
         List,
         List,
     ]:
-        """
+        """Run every encoder layer, collecting growth and season components.
+
+        Args:
+            res: Embedded residual ``(B, T, d_model)``.
+            level: Raw input series ``(B, T, C)`` (the level component).
+            attn_mask: Passed to every layer.
+
         Returns:
-            level, growths, seasons, season_attns, growth_attns
+            ``(level, growths, seasons, season_attns, growth_attns)``, the lists
+            holding one entry per layer.
         """
         growths: List[torch.Tensor] = []
         seasons: List[torch.Tensor] = []

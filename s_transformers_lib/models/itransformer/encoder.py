@@ -32,6 +32,7 @@ class MultiHeadAttention(nn.Module):
     """
 
     def __init__(self, d_model: int, n_heads: int, dropout: float = 0.0):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         assert d_model % n_heads == 0, "d_model must be divisible by n_heads"
         self.d_model = d_model
@@ -101,6 +102,7 @@ class FeedForward(nn.Module):
         dropout: float = 0.1,
         activation: str = "gelu",
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.conv1 = nn.Conv1d(d_model, d_ff, kernel_size=1)
         self.conv2 = nn.Conv1d(d_ff, d_model, kernel_size=1)
@@ -148,6 +150,7 @@ class EncoderLayer(nn.Module):
         dropout: float = 0.1,
         activation: str = "gelu",
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.attention = MultiHeadAttention(d_model, n_heads, dropout=dropout)
         self.ffn = FeedForward(d_model, d_ff, dropout=dropout, activation=activation)
@@ -196,6 +199,7 @@ class Encoder(nn.Module):
         layers: List[EncoderLayer],
         norm_layer: Optional[nn.Module] = None,
     ):
+        """Build the module; see the class docstring for the arguments."""
         super().__init__()
         self.layers = nn.ModuleList(layers)
         self.norm = norm_layer

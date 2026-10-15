@@ -31,6 +31,16 @@ class QuaternionAttention(nn.Module):
         attention_dropout: float = 0.1,
         output_attention: bool = False,
     ) -> None:
+        """Store the settings and the normalised query/key positions.
+
+        Args:
+            query_size: Query length.
+            key_size: Key length.
+            mask_flag: Apply a causal mask.
+            scale: Score scale (default ``1 / sqrt(d)``).
+            attention_dropout: Dropout on the attention weights.
+            output_attention: Also return the attention weights.
+        """
         super().__init__()
         self.scale = scale
         self.mask_flag = mask_flag
@@ -60,8 +70,10 @@ class QuaternionAttention(nn.Module):
             queries: (B, L, H, E)
             keys:    (B, S, H, E)
             values:  (B, S, H, D)
-            query_omegas / query_thetas: (B, L, H, M)
-            key_omegas / key_thetas:     (B, S, H, M)
+            query_omegas: (B, L, H, M)
+            query_thetas: (B, L, H, M)
+            key_omegas:   (B, S, H, M)
+            key_thetas:   (B, S, H, M)
         """
         B, L, H, E = queries.shape
         _, S, _, _ = keys.shape
@@ -130,6 +142,20 @@ class LearningToRotateAttentionLayer(nn.Module):
         d_keys: int | None = None,
         d_values: int | None = None,
     ) -> None:
+        """Create the Q/K/V projections and the networks that predict rotation frequencies and phases.
+
+        Args:
+            attention: Inner :class:`QuaternionAttention`.
+            query_size: Query length.
+            key_size: Key length.
+            d_model: Model width.
+            n_heads: Number of heads.
+            period_type: ``"variant"`` for frequencies that vary along the sequence; otherwise
+                one set per sequence, predicted from the time-averaged input.
+            n_periods: Number of periods (frequencies) per head.
+            d_keys: Width per head of queries and keys (default ``d_model // n_heads``).
+            d_values: Width per head of values (default ``d_model // n_heads``).
+        """
         super().__init__()
         d_keys = d_keys or (d_model // n_heads)
         d_values = d_values or (d_model // n_heads)
@@ -176,6 +202,19 @@ class LearningToRotateAttentionLayer(nn.Module):
     # ----------------------------------------------------------- #
 
     def forward(self, queries, keys, values, attn_mask=None, is_training=False):
+        """Project the inputs, predict frequencies and phases, and apply quaternion attention.
+
+        Args:
+            queries: ``(B, L, d_model)``.
+            keys: ``(B, S, d_model)``.
+            values: ``(B, S, d_model)``.
+            attn_mask: Optional attention mask.
+            is_training: Unused here (kept for a uniform signature).
+
+        Returns:
+            ``(output, attention, omegas_penalty, thetas_penalty)``; the penalties regularise
+            the smoothness of the learned frequencies and the size of the phases. Output ``(B, L, d_model)``.
+        """
         B, L, _ = queries.shape
         _, S, _ = keys.shape
         H = self.n_heads
@@ -263,6 +302,26 @@ class DecouplingLearningToRotateAttentionLayer(nn.Module):
         output_attention: bool = False,
         inducing_size: int = 96,
     ) -> None:
+        """Create the two attention stages that pass through learned inducing points.
+
+        Attention from the queries to the keys is decoupled into keys -> inducing
+        points -> queries, so its cost is linear in the sequence length.
+
+        Args:
+            query_size: Query length.
+            key_size: Key length.
+            d_model: Model width.
+            n_heads: Number of heads.
+            period_type: ``"variant"`` for frequencies that vary along the sequence.
+            n_periods: Number of periods per head.
+            d_keys: Width per head of queries and keys.
+            d_values: Width per head of values.
+            mask_flag: Apply a causal mask.
+            scale: Score scale.
+            attention_dropout: Dropout on the attention weights.
+            output_attention: Also return the attention weights.
+            inducing_size: Number of inducing points.
+        """
         super().__init__()
         self.inducing_size = inducing_size
 
@@ -293,6 +352,21 @@ class DecouplingLearningToRotateAttentionLayer(nn.Module):
         )
 
     def forward(self, queries, keys, values, attn_mask=None, is_training=False):
+        """Attend keys -> inducing points -> queries.
+
+        In training mode the inducing points are updated as a slow moving average
+        (rate 1e-4) of their batch mean.
+
+        Args:
+            queries: ``(B, L, d_model)``.
+            keys: ``(B, S, d_model)``.
+            values: ``(B, S, d_model)``.
+            attn_mask: Unused (kept for a uniform signature).
+            is_training: Update the inducing points.
+
+        Returns:
+            ``(output, None, omegas_penalty, thetas_penalty)`` with output ``(B, L, d_model)``.
+        """
         inducings = self.I.expand(queries.size(0), -1, -1)
 
         inducings, _, omegas_penalty_1, thetas_penalty_1 = self.attn_layer_1(
@@ -314,6 +388,7 @@ class DecouplingLearningToRotateAttentionLayer(nn.Module):
 
     @staticmethod
     def _init_tensor(tensor: torch.Tensor) -> torch.Tensor:
+        """Fill ``tensor`` uniformly in ``[-1/sqrt(dim), 1/sqrt(dim)]`` and return it."""
         dim = tensor.shape[-1]
         std = 1.0 / math.sqrt(dim)
         tensor.uniform_(-std, std)

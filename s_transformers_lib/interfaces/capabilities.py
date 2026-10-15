@@ -33,25 +33,19 @@ _CAPS_FILE = Path(__file__).resolve().parent.parent / "capabilities.yaml"
 class ModelCapabilities:
     """What a model intrinsically requires and supports.
 
-    Attributes
-    ----------
-    supports_regular_mts : bool
-        Handles regularly-sampled multivariate time series.
-    supports_univariate : bool
-        Handles single-channel series.
-    requires_time_marks : bool
-        Needs calendar/time-feature tensors (``x_mark`` / ``y_mark``).
-    requires_exogenous : bool
-        Needs exogenous covariates.
-    requires_irregular_times : bool
-        Needs irregular-sampling inputs (``x_time`` / ``x_mask`` / ``pred_time``).
-    requires_spatial_structure : bool
-        Needs an explicit spatial/graph structure.
-    is_pretrained_zeroshot : bool
-        Ships pretrained weights and can forecast with little or no training.
-    family : str
-        Batch/architecture family: ``"encoder_only"``, ``"seq2seq"``,
-        ``"exogenous_aware"``, ``"irregular"``, ``"pretrained_zeroshot"``.
+    Attributes:
+        supports_regular_mts: Handles regularly-sampled multivariate time series.
+        supports_univariate: Handles single-channel series.
+        requires_time_marks: Needs calendar/time-feature tensors
+            (``x_mark`` / ``y_mark``).
+        requires_exogenous: Needs exogenous covariates.
+        requires_irregular_times: Needs irregular-sampling inputs
+            (``x_time`` / ``x_mask`` / ``pred_time``).
+        requires_spatial_structure: Needs an explicit spatial/graph structure.
+        is_pretrained_zeroshot: Ships pretrained weights and forecasts without
+            training.
+        family: Batch/architecture family: ``"encoder_only"``, ``"seq2seq"``,
+            ``"exogenous_aware"``, ``"irregular"``, ``"pretrained_zeroshot"``.
     """
 
     supports_regular_mts: bool
@@ -66,7 +60,11 @@ class ModelCapabilities:
 
 @lru_cache(maxsize=1)
 def load_capabilities() -> dict[str, ModelCapabilities]:
-    """Return ``{model_name: ModelCapabilities}`` for every known model."""
+    """Return ``{model_name: ModelCapabilities}`` for every known model.
+
+    Reads the generated ``capabilities.yaml`` cache, so no model (and no torch)
+    is imported. The result is cached for the life of the process.
+    """
     raw = yaml.safe_load(_CAPS_FILE.read_text())
     valid = {f.name for f in fields(ModelCapabilities)}
     return {
@@ -78,31 +76,39 @@ def load_capabilities() -> dict[str, ModelCapabilities]:
 def capabilities(name: str) -> ModelCapabilities:
     """Return the :class:`ModelCapabilities` for ``name``.
 
-    Parameters
-    ----------
-    name : str
-        Canonical model key (as in ``list_models()``).
+    Args:
+        name: Canonical model key or alias (``"Chronos-Bolt"``,
+            ``"lag_llama_pretrained"``); see
+            :func:`~s_transformers_lib.models.registry.resolve_model_name`.
 
-    Returns
-    -------
-    ModelCapabilities
+    Returns:
+        The declared capabilities of the model.
 
-    Raises
-    ------
-    KeyError
-        If ``name`` has no declared capabilities.
+    Raises:
+        KeyError: If the name is unknown (the message suggests close names)
+            or the model has no declared capabilities.
     """
+    from ..models.registry import resolve_model_name  # noqa: PLC0415  (light: no torch)
+
+    key = resolve_model_name(name)
     caps = load_capabilities()
-    if name not in caps:
-        raise KeyError(f"No declared capabilities for model {name!r}.")
-    return caps[name]
+    if key not in caps:
+        raise KeyError(f"No declared capabilities for model {key!r}.")
+    return caps[key]
 
 
 def filter_models(predicate: Callable[[ModelCapabilities], bool]) -> list[str]:
     """Return model names whose capabilities satisfy ``predicate``.
 
-    Examples
-    --------
-    >>> filter_models(lambda c: c.supports_regular_mts and not c.requires_irregular_times)
+    Args:
+        predicate: Function that receives a :class:`ModelCapabilities` and
+            returns ``True`` to keep the model.
+
+    Returns:
+        Sorted canonical model keys.
+
+    Example:
+        >>> filter_models(lambda c: c.is_pretrained_zeroshot)
+        ['chronos2', 'chronos_bolt', 'lag_llama', 'toto2']
     """
     return sorted(n for n, c in load_capabilities().items() if predicate(c))

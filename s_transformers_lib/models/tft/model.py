@@ -37,6 +37,15 @@ class TemporalFusionTransformer(BaseTransformerModel):
     """
 
     def __init__(self, config: TFTConfig):
+        """Validate the configuration and build the model.
+
+        Args:
+            config: A :class:`TFTConfig`.
+
+        Raises:
+            TypeError: If ``config`` is not a :class:`TFTConfig`.
+            AssertionError: If ``TFTConfig.validate()`` rejects a value.
+        """
         self.config = config
         self._validate_config()
         super().__init__(config)
@@ -45,6 +54,7 @@ class TemporalFusionTransformer(BaseTransformerModel):
     # ---------------------------------------------------------------- repr
 
     def _repr_params(self) -> List[Tuple[str, Any]]:
+        """Return the architecture parameters shown in ``repr(model)``."""
         c = self.config
         return [
             ("d_model", c.d_model),
@@ -58,6 +68,12 @@ class TemporalFusionTransformer(BaseTransformerModel):
     # -------------------------------------------------------------- config
 
     def _validate_config(self) -> None:
+        """Check the config type and run its own validation.
+
+        Raises:
+            TypeError: If the config is not a :class:`TFTConfig`.
+            AssertionError: If ``TFTConfig.validate()`` rejects a value.
+        """
         if not isinstance(self.config, TFTConfig):
             raise TypeError(
                 f"config must be TFTConfig, got {type(self.config)}"
@@ -67,6 +83,7 @@ class TemporalFusionTransformer(BaseTransformerModel):
     # --------------------------------------------------------- build model
 
     def _build_model(self) -> None:
+        """Create the per-variable embeddings, the static encoder, the variable selection networks, the LSTM encoder-decoder, the attention block and the output layer."""
         c = self.config
         n_hist_vars = c.enc_in + c.d_mark  # observed + known for history
         n_future_vars = c.d_mark  # only known for future
@@ -298,6 +315,20 @@ class TemporalFusionTransformer(BaseTransformerModel):
         loss_fn: nn.Module,
         device: str = "cpu",
     ) -> Tuple[float, Dict[str, Any]]:
+        """Evaluate the model on ``batch`` without gradients.
+
+        The decoder input is the first ``label_len`` steps of ``y_full`` (built from
+        the end of ``x`` and ``y`` when absent) followed by ``pred_len`` zeros.
+
+        Args:
+            batch: Dict with ``x``, ``y`` and optionally ``x_mark``, ``y_mark``, ``y_full``, ``static``.
+            loss_fn: Loss between the forecast and ``y``.
+            device: Device to run on.
+
+        Returns:
+            ``(loss, {"mse": loss, "mae": ...})``; the ``"mse"`` entry holds the value
+            of ``loss_fn``.
+        """
         self.eval()
         self.to(device)
         c = self.config

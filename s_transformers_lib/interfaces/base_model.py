@@ -42,7 +42,8 @@ class BaseTransformerModel(nn.Module, ABC):
         Forward pass of the model.
         
         Args:
-            input_ids: Input tensor of shape (batch_size, seq_length)
+            *args: Model-specific inputs; typically the input window
+                ``(batch, seq_len, channels)`` first.
             **kwargs: Additional arguments specific to the model
             
         Returns:

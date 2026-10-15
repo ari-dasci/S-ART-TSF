@@ -105,6 +105,11 @@ class FullAttention(nn.Module):
     """Standard scaled dot-product attention via ``F.scaled_dot_product_attention``."""
 
     def __init__(self, dropout: float = 0.0):
+        """Store the attention dropout.
+
+        Args:
+            dropout: Dropout on the attention weights, used only in training mode.
+        """
         super().__init__()
         self.dropout = dropout
 
@@ -162,6 +167,16 @@ class AttentionLayer(nn.Module):
         dropout_qkv: float = 0.0,
         dropout_attn: float = 0.0,
     ):
+        """Create the Q, K, V and output projections around full attention.
+
+        Args:
+            d_model: Model width.
+            d_qk: Width per head of queries and keys.
+            d_v: Width per head of values.
+            n_heads: Number of heads.
+            dropout_qkv: Dropout on the projected queries, keys and values.
+            dropout_attn: Dropout on the attention weights.
+        """
         super().__init__()
         self.n_heads = n_heads
         self.inner_attention = FullAttention(dropout=dropout_attn)

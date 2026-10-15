@@ -30,6 +30,15 @@ class GraphConv(nn.Module):
         support_len: int = 1,
         order: int = 1,
     ):
+        """Create the graph propagation and the 1x1 projection of the concatenated hops.
+
+        Args:
+            c_in: Input channels.
+            c_out: Output channels.
+            dropout: Dropout after the projection.
+            support_len: Number of adjacency matrices.
+            order: Diffusion steps per adjacency matrix.
+        """
         super().__init__()
         self.nconv = NConv()
         self.order = order
@@ -68,6 +77,12 @@ class TimeAdaptiveGSLLayer(nn.Module):
     """
 
     def __init__(self, node_dim: int, d_model: int):
+        """Create the projections and gates that turn hidden states into time-varying node embeddings.
+
+        Args:
+            node_dim: Width of the node embeddings.
+            d_model: Width of the hidden states.
+        """
         super().__init__()
         self.node_dim = node_dim
         self.linear1 = nn.Linear(d_model, node_dim)

@@ -33,6 +33,12 @@ class CustomLinear(nn.Module):
     """
 
     def __init__(self, factorized: bool):
+        """Store whether the weights are node-specific.
+
+        Args:
+            factorized: ``True`` for node-specific weights ``(N, C_in, C_out)``,
+                ``False`` for shared weights ``(C_in, C_out)``.
+        """
         super().__init__()
         self.factorized = factorized
 
@@ -42,6 +48,16 @@ class CustomLinear(nn.Module):
         weights: torch.Tensor,
         biases: torch.Tensor,
     ) -> torch.Tensor:
+        """Apply ``x @ weights + biases``, per node when factorised.
+
+        Args:
+            x: Input ``(B, T, N, C_in)``.
+            weights: ``(N, C_in, C_out)`` when factorised, else ``(C_in, C_out)``.
+            biases: Bias broadcastable to the output.
+
+        Returns:
+            Tensor ``(B, T, N, C_out)``.
+        """
         if self.factorized:
             # x: (B, T, N, C_in) → unsqueeze → (B, T, N, 1, C_in)
             # weights: (N, C_in, C_out) or (C_in, C_out) — broadcasting
@@ -77,6 +93,16 @@ class WeightGenerator(nn.Module):
         factorized: bool,
         number_of_weights: int = 4,
     ):
+        """Create the weight matrices, or the memory and generator that produce node-specific ones.
+
+        Args:
+            in_dim: Input width of each matrix.
+            out_dim: Output width of each matrix.
+            mem_dim: Width of the per-node memory (required when factorised).
+            num_nodes: Number of nodes (variables).
+            factorized: Generate variable-specific weights from a per-node memory.
+            number_of_weights: Number of weight matrices produced.
+        """
         super().__init__()
         self.number_of_weights = number_of_weights
         self.mem_dim = mem_dim
@@ -114,6 +140,7 @@ class WeightGenerator(nn.Module):
         self.reset_parameters()
 
     def reset_parameters(self) -> None:
+        """Kaiming-uniform initialise the weight matrices and, when not factorised, the biases."""
         if self.factorized:
             for param_list in [self.P, self.Q, self.B]:
                 for w in param_list:
@@ -164,6 +191,16 @@ class TemporalAttention(nn.Module):
     """
 
     def __init__(self, in_dim: int, num_heads: int, factorized: bool):
+        """Create the node-aware projection.
+
+        Args:
+            in_dim: Model width (divisible by ``num_heads``).
+            num_heads: Number of heads.
+            factorized: Use variable-specific weights.
+
+        Raises:
+            ValueError: If ``in_dim`` is not divisible by ``num_heads``.
+        """
         super().__init__()
         self.K = num_heads
         if in_dim % self.K != 0:
@@ -188,8 +225,10 @@ class TemporalAttention(nn.Module):
             query:  (B, 1, N, C) — temporal embedding for the current patch
             key:    (B, num_step, N, C) — [embedding ‖ patch data]
             value:  (B, num_step, N, C) — same as key
-            weights_distinct / biases_distinct: K, V projections (2 each)
-            weights_shared / biases_shared: output projections (2 each)
+            weights_distinct: K, V projection weights (2 tensors)
+            biases_distinct: K, V projection biases (2 tensors)
+            weights_shared: output projection weights (2 tensors)
+            biases_shared: output projection biases (2 tensors)
 
         Returns:
             (B, 1, N, C)

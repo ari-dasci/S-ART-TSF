@@ -21,6 +21,12 @@ class PositionalEmbedding(nn.Module):
     """Standard sinusoidal positional embedding (registered as a buffer)."""
 
     def __init__(self, d_model: int, max_len: int = 5000):
+        """Precompute the fixed sinusoidal table.
+
+        Args:
+            d_model: Model width.
+            max_len: Longest supported sequence.
+        """
         super().__init__()
         pe = torch.zeros(max_len, d_model)
         position = torch.arange(0, max_len, dtype=torch.float).unsqueeze(1)
@@ -34,7 +40,14 @@ class PositionalEmbedding(nn.Module):
         self.register_buffer("pe", pe)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Return positional embedding for the first ``x.size(1)`` positions."""
+        """Return the positional embedding for the first ``x.size(1)`` positions.
+
+        Args:
+            x: Input ``(B, L, ...)`` (only its length is used).
+
+        Returns:
+            Tensor ``(1, L, d_model)``.
+        """
         return self.pe[:, : x.size(1)]
 
 
@@ -57,6 +70,14 @@ class EnEmbedding(nn.Module):
 
     def __init__(self, n_vars: int, d_model: int, patch_len: int,
                  dropout: float = 0.1):
+        """Create the patch embedding, the learnable global token per variable and the positions.
+
+        Args:
+            n_vars: Number of endogenous (target) variables.
+            d_model: Model width.
+            patch_len: Patch length.
+            dropout: Dropout on the embedding.
+        """
         super().__init__()
         self.patch_len = patch_len
         self.value_embedding = nn.Linear(patch_len, d_model, bias=False)
@@ -108,6 +129,13 @@ class ExEmbedding(nn.Module):
     """
 
     def __init__(self, seq_len: int, d_model: int, dropout: float = 0.1):
+        """Create the embedding of each exogenous series as one token.
+
+        Args:
+            seq_len: Input length.
+            d_model: Model width.
+            dropout: Dropout on the embedding.
+        """
         super().__init__()
         self.value_embedding = nn.Linear(seq_len, d_model)
         self.dropout = nn.Dropout(dropout)
@@ -144,6 +172,14 @@ class FlattenHead(nn.Module):
 
     def __init__(self, n_vars: int, nf: int, pred_len: int,
                  head_dropout: float = 0.0):
+        """Create the flatten-and-project head.
+
+        Args:
+            n_vars: Number of variables.
+            nf: Flattened feature size per variable.
+            pred_len: Forecast horizon.
+            head_dropout: Dropout after the projection.
+        """
         super().__init__()
         self.n_vars = n_vars
         self.flatten = nn.Flatten(start_dim=-2)
@@ -151,6 +187,14 @@ class FlattenHead(nn.Module):
         self.dropout = nn.Dropout(head_dropout)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Flatten the last two dimensions and project to the horizon.
+
+        Args:
+            x: Input ``(B, n_vars, d_model, n_tokens)``.
+
+        Returns:
+            Tensor ``(B, n_vars, pred_len)``.
+        """
         x = self.flatten(x)      # (B, n_vars, nf)
         x = self.linear(x)       # (B, n_vars, pred_len)
         x = self.dropout(x)

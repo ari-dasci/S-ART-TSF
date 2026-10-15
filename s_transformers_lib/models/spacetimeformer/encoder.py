@@ -32,6 +32,21 @@ class EncoderLayer(nn.Module):
         activation: str = "gelu",
         norm: str = "batch",
     ):
+        """Create the feed-forward, norms and dropouts around the (optional) attention sub-layers.
+
+        Args:
+            global_attention: Attention over all tokens (``None`` to skip).
+            local_attention: Attention within each variable's tokens (``None`` to skip).
+            d_model: Model width.
+            d_yc: Number of variables in the sequence.
+            time_windows: Split the sequence into this many windows for global attention.
+            time_window_offset: Offset of the windows.
+            d_ff: Feed-forward width (default ``4 * d_model``).
+            dropout_ff: Dropout in the feed-forward.
+            dropout_attn_out: Dropout on the attention outputs.
+            activation: ``"relu"`` or anything else for GELU.
+            norm: ``"batch"``, ``"layer"`` or anything else for no normalisation.
+        """
         super().__init__()
         d_ff = d_ff or 4 * d_model
         self.local_attention = local_attention
@@ -55,6 +70,15 @@ class EncoderLayer(nn.Module):
     def forward(
         self, x: torch.Tensor, self_mask_seq: torch.Tensor | None = None,
     ) -> torch.Tensor:
+        """Pre-norm local and global self-attention, then feed-forward.
+
+        Args:
+            x: Tokens ``(B, L * d_yc, d_model)`` (spatio-temporal mode).
+            self_mask_seq: Per-token mask (for global attention).
+
+        Returns:
+            Tensor with the shape of ``x``.
+        """
         # Pre-norm Transformer
 
         # --- Local (per-variable) self-attention ---
@@ -92,6 +116,14 @@ class Encoder(nn.Module):
         norm_layer: Normalization | None = None,
         emb_dropout: float = 0.0,
     ):
+        """Store the layers, the optional downsampling convolutions, the norm and the embedding dropout.
+
+        Args:
+            attn_layers: Encoder layers.
+            conv_layers: Optional :class:`ConvBlock` applied after each layer.
+            norm_layer: Applied after the last layer, if given.
+            emb_dropout: Dropout on the value/time and space embeddings.
+        """
         super().__init__()
         self.attn_layers = nn.ModuleList(attn_layers)
         self.conv_layers = nn.ModuleList(conv_layers) if conv_layers else nn.ModuleList()
@@ -104,6 +136,16 @@ class Encoder(nn.Module):
         space_emb: torch.Tensor,
         self_mask_seq: torch.Tensor | None = None,
     ) -> torch.Tensor:
+        """Sum the embeddings and run every layer (and its convolution), then the norm.
+
+        Args:
+            val_time_emb: Value-and-time embedding of the tokens.
+            space_emb: Variable (space) embedding of the tokens.
+            self_mask_seq: Per-token mask.
+
+        Returns:
+            Encoder output, one ``d_model`` vector per token.
+        """
         x = self.emb_dropout(val_time_emb) + self.emb_dropout(space_emb)
 
         for i, attn_layer in enumerate(self.attn_layers):

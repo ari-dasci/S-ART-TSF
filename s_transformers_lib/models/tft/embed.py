@@ -14,12 +14,27 @@ class GatedLinearUnit(nn.Module):
     """
 
     def __init__(self, d_input: int, d_output: int, dropout: float = 0.0):
+        """Create the gate and linear projections.
+
+        Args:
+            d_input: Input width.
+            d_output: Output width.
+            dropout: Dropout applied to the input.
+        """
         super().__init__()
         self.dropout = nn.Dropout(dropout)
         self.fc_gate = nn.Linear(d_input, d_output)
         self.fc_linear = nn.Linear(d_input, d_output)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Return ``sigmoid(W_g x) * (W_l x)`` after dropout on ``x``.
+
+        Args:
+            x: Input ``(..., d_input)``.
+
+        Returns:
+            Tensor ``(..., d_output)``.
+        """
         x = self.dropout(x)
         return torch.sigmoid(self.fc_gate(x)) * self.fc_linear(x)
 
@@ -28,6 +43,12 @@ class GateAddNorm(nn.Module):
     """Apply GLU gating, skip connection, and layer normalisation."""
 
     def __init__(self, d_model: int, dropout: float = 0.0):
+        """Create the GLU and the layer norm.
+
+        Args:
+            d_model: Model width.
+            dropout: Dropout inside the GLU.
+        """
         super().__init__()
         self.glu = GatedLinearUnit(d_model, d_model, dropout=dropout)
         self.layer_norm = nn.LayerNorm(d_model)
@@ -61,6 +82,15 @@ class GatedResidualNetwork(nn.Module):
         context_dim: int | None = None,
         dropout: float = 0.0,
     ):
+        """Create the layers of the GRN (see the class docstring for the formula).
+
+        Args:
+            d_input: Input width.
+            d_hidden: Hidden width.
+            d_output: Output width (default ``d_hidden``).
+            context_dim: Width of the optional static context ``c`` (``None`` for no context).
+            dropout: Dropout inside the GLU.
+        """
         super().__init__()
         self.d_output = d_output or d_hidden
 

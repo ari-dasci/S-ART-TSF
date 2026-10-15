@@ -23,6 +23,15 @@ class DecoderLayer(nn.Module):
         dropout: float = 0.1,
         activation: str = "gelu",
     ):
+        """Create causal self-attention, cross-attention, the feed-forward and three norms.
+
+        Args:
+            d_model: Model width.
+            n_heads: Number of heads.
+            d_ff: Feed-forward width.
+            dropout: Dropout probability.
+            activation: ``"gelu"`` or anything else for ReLU.
+        """
         super().__init__()
         self.self_attn = MultiHeadAttention(d_model, n_heads, dropout)
         self.cross_attn = MultiHeadAttention(d_model, n_heads, dropout)
@@ -45,6 +54,17 @@ class DecoderLayer(nn.Module):
         self_mask: Optional[torch.Tensor] = None,
         cross_mask: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
+        """Pre-norm causal self-attention, cross-attention and feed-forward, each residual.
+
+        Args:
+            x: Decoder input ``(B, L_dec, d_model)``.
+            memory: Encoder output ``(B, L_enc, d_model)``.
+            self_mask: Optional extra self-attention mask.
+            cross_mask: Optional cross-attention mask.
+
+        Returns:
+            Tensor ``(B, L_dec, d_model)``.
+        """
         # Causal self-attention
         residual = x
         x = self.norm1(x)
@@ -73,6 +93,13 @@ class Decoder(nn.Module):
         d_model: int,
         c_out: int,
     ):
+        """Store the layers and create the final norm and projection.
+
+        Args:
+            layers: Decoder layers.
+            d_model: Model width.
+            c_out: Number of output channels.
+        """
         super().__init__()
         self.layers = nn.ModuleList(layers)
         self.norm = nn.LayerNorm(d_model)
@@ -85,6 +112,17 @@ class Decoder(nn.Module):
         self_mask: Optional[torch.Tensor] = None,
         cross_mask: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
+        """Run every layer, normalise and project to the output channels.
+
+        Args:
+            x: Decoder input ``(B, L_dec, d_model)``.
+            memory: Encoder output ``(B, L_enc, d_model)``.
+            self_mask: Optional extra self-attention mask.
+            cross_mask: Optional cross-attention mask.
+
+        Returns:
+            Tensor ``(B, L_dec, c_out)``.
+        """
         for layer in self.layers:
             x = layer(x, memory, self_mask=self_mask, cross_mask=cross_mask)
         x = self.norm(x)
