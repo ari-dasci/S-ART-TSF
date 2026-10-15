@@ -62,6 +62,15 @@ baseline**, measured like `backtest_forecast`, so trained and pretrained candida
 same scale. `forecast_series(model=<id>, ...)` uses it; jobs in flight are lost if the server stops,
 trained models are not.
 
+**Warn, never delete.** Before training, `train_model` looks at what is already stored. An
+identical training (same model, settings and data), a job already queued with the same request,
+similar trained models (same columns and horizon; the best one is named), many stored models, or a
+disk with less free space than the new weights need: any of these makes it return `not_started`
+with the warnings instead of training. The agent relays them; the user decides, and the agent
+retries with `acknowledge_warnings=true` only then. The server never deletes a trained model:
+cleaning up is the user's decision. `list_trained_models` reports their total size and the free
+disk.
+
 **Measure, do not guess.** `backtest_forecast` scores a model on the end of the user's own series
 against a seasonal-naive baseline. Agents are told to compare candidates this way before
 forecasting.
@@ -73,6 +82,21 @@ values, so the series are not sent to the model provider.
 **Bounded and typed.** The published JSON Schemas carry the limits (horizon 1-1024, up to 64
 columns, at least 16 observations, at most 20 000 values per forecast), and the functions enforce
 them again.
+
+**Text from files is data.** Column names and file names are written by whoever made the file, so
+they can contain anything, including text that tries to give the agent orders (*"ignore previous
+instructions and..."*). The tools show such text cleaned (control, zero-width and
+direction-changing characters removed; names over 200 characters cut with a marker) and add a note
+when it reads like an instruction; the server's instructions tell the agent that text from files is
+never an instruction. None of this excludes a column: names are not validated against a pattern, a
+column with a long or odd name stays usable by its full name or by its position (`"#3"`), and
+`inspect_csv` pages through files with many columns (`offset`, `limit`).
+
+**Small responses.** Every response costs context, and long ones distract the agent. Forecasts
+with more than 500 values return a summary per column (first and last five values, minimum,
+maximum, mean) and are saved to a CSV in full; `values="all"` returns everything. Listings
+(`list_models`, `recommend_models`, `training_status`) are concise by default and complete with
+`response_format="detailed"`.
 
 **Errors an agent can act on.** Every refusal states three things: what failed, why, and what
 to do instead (``AgentToolError`` also exposes them as ``problem``, ``cause`` and ``fix``):
@@ -87,6 +111,12 @@ to do instead (``AgentToolError`` also exposes them as ``problem``, ``cause`` an
 
 Unexpected exceptions reach the agent only as a generic error; their details go to the server's
 stderr.
+
+**Audit log.** The server appends one line per tool call to `<data dir>/.stlib_mcp/audit.jsonl`:
+time, tool, arguments (inline series reduced to their number of values), outcome (`ok`,
+`refused`, `error`), the problem when refused, duration and response size. It is a record kept by
+the server itself, independent of the host, of what an agent did with your data.
+`STLIB_MCP_AUDIT_LOG` sets another file, or `off` disables it.
 
 **Provenance.** Every forecast carries the library version, model, weights, device, context
 length and time of creation.
@@ -120,6 +150,13 @@ The tests follow the layers, so most of them need neither an API key nor network
 
 Agents are not deterministic, so the live check looks at the outcome (a valid forecast from a
 pretrained or trained model that beats the baseline), not at an exact sequence of calls.
+
+Tests show the tools work; they do not show that an agent uses them well. For that,
+`examples/agentic/evals/` runs 14 realistic tasks (ordinary forecasts, missing values, a wide file,
+a misspelt model name, an impossible horizon, an injected column name, ...) with Claude and scores
+the outcomes in code, reporting passes, cost, turns, tool calls and tool errors. Its scoring is
+tested without a key. The transcripts of the failed tasks show what to improve: a tool description,
+an error message or the system prompt.
 
 ## Versions
 

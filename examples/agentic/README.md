@@ -90,6 +90,27 @@ The host gives the agent **the least privilege that does the job**:
   with an untrained model is refused: it would return meaningless numbers.
 - **Secrets stay in the host.** The API key is only given to the Claude Code
   process. The MCP server receives it blanked, as well as `HF_TOKEN`.
+- **Text in your files is data, not instructions.** Column and file names are
+  shown cleaned (hidden characters removed, very long names cut) and flagged when
+  they read like instructions, e.g. a column called *"ignore previous
+  instructions..."*. No column is ever excluded for its name: every numeric
+  column can be selected by its name or by its position (`"#3"`).
+- **It asks before training when there is a reason to.** If an identical model is
+  already trained, similar models exist, many models are stored or the disk is
+  nearly full, `train_model` does not start: it returns the warnings, the agent
+  tells you, and it trains only if you still want to
+  (`acknowledge_warnings=true`). Nothing is ever deleted; `list_trained_models`
+  shows how much space the models take and how much is free.
+- **Short answers by default.** Long forecasts come back as a summary (first and
+  last values, minimum, maximum, mean) with the full values saved to a CSV in
+  `forecasts/`; listings are concise unless the agent asks for
+  `response_format="detailed"`. This keeps the conversation cheap and the
+  agent focused.
+- **Every call is logged.** The server appends each tool call (time, tool,
+  arguments with any inline values reduced to their count, outcome, problem) to
+  `<data dir>/.stlib_mcp/audit.jsonl`. Change the file with
+  `STLIB_MCP_AUDIT_LOG=/path/to/file.jsonl` or turn it off with
+  `STLIB_MCP_AUDIT_LOG=off`.
 - **Budgets.** At most 16 turns and $0.50 per run (both configurable).
 
 Before any paid call, the host reads the session's first message and stops if the
@@ -110,6 +131,16 @@ The host checks the run **in code**, not by trusting the agent's words:
 
 Agents are not deterministic: two runs may call the tools in a different order or
 retry after an error. The checks look at the outcome, not at an exact sequence.
+
+## Evaluating the agent
+
+One successful run says little. [`evals/`](evals/README.md) holds 14 realistic
+tasks with outcomes checked in code: ordinary forecasts, missing values, a wide
+file, a misspelt model name, a request that would need training, an impossible
+horizon, unsorted dates, an injected column name, and more. `evals/evaluate.py`
+runs them with Claude under a total budget and writes a report with passes,
+cost, turns, tool calls and tool errors. Use it after changing a tool
+description, an error message or the system prompt.
 
 ## Use the same server from Claude Code or Claude Desktop
 
@@ -181,8 +212,9 @@ with an AI agent* (tutorial) and *The agentic layer* (explanation).
 | `data/store_sales.csv` | 365 days of demo history (the only file the agent can read). |
 | `holdout/store_sales_holdout.csv` | The next 14 days, used only by the verifier. |
 | `requirements.txt` | Tested versions. |
+| `evals/` | The evaluation suite (tasks, data, runner); see its README. |
 
-The tests of this example are in `tests/test_agentic_example.py`. The live run
+The tests of this example are in `tests/test_agentic_example.py` and `tests/test_agentic_eval.py`. The live run
 is skipped unless both `ANTHROPIC_API_KEY` and `STLIB_RUN_LIVE=1` are set:
 
 ```bash

@@ -67,19 +67,23 @@ STLIB_MCP_DATA_DIR=/path/to/csv/folder s-transformers-mcp
 
 | Tool | Does | Read-only |
 |---|---|---|
-| `list_models` | models, family, summary, pretrained or not, ready here or not | yes |
+| `list_models` | models, pretrained or not, ready here or not (`response_format="detailed"` adds family and summary) | yes |
 | `describe_model` | the model card, requirements and availability | yes |
 | `recommend_models` | every feasible model, pretrained (`ready_here`) or to train (`can_train_here`), with the reason | yes |
-| `inspect_csv` | columns, rows, dates, frequency; never the values | yes |
+| `inspect_csv` | columns with their positions, rows, dates, frequency; never the values | yes |
 | `backtest_forecast` | error of a pretrained model on the end of your own series vs a baseline | yes |
-| `train_model` | start training a model in the background; returns a job id | no |
+| `train_model` | start training a model in the background; returns a job id, or warnings to show the user first (`acknowledge_warnings=true` to go ahead) | no |
 | `training_status` | state, epochs, losses; validation error when done (can wait up to 60 s) | yes |
 | `cancel_training` | stop a queued or running job | no |
-| `list_trained_models` | trained models stored on the server | yes |
-| `forecast_series` | the forecast with a pretrained name or a trained id, optionally saved to `forecasts/` | no |
+| `list_trained_models` | trained models stored on the server, their size and the free disk | yes |
+| `forecast_series` | the forecast with a pretrained name or a trained id, optionally saved to `forecasts/`; a summary plus a saved CSV when it has more than 500 values | no |
 
 It also offers three resources (`stlib://models`, `stlib://models/{name}`, `stlib://capabilities`)
 and one prompt, `forecast_csv_workflow`.
+
+Columns can be named or given by position (`"#3"`), which helps with long or unusual names. Every
+call is appended to `.stlib_mcp/audit.jsonl` in the data directory (`STLIB_MCP_AUDIT_LOG` sets
+another file or `off`).
 
 ### Use it from Claude Code
 
