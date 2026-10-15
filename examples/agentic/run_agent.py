@@ -320,6 +320,20 @@ class Verification:
         return {"passed": self.passed, "checks": [asdict(c) for c in self.checks]}
 
 
+def forecast_values(out: dict[str, Any], data_dir: Path | None) -> dict[str, list[float]]:
+    """The forecast values of a forecast_series result, per column.
+
+    Small forecasts come back inline (``forecast``); large ones as a summary,
+    with the full values in the CSV the server saved under ``data_dir``.
+    """
+    if out.get("forecast") is not None:
+        return out["forecast"]
+    if data_dir is None or not out.get("saved_to"):
+        return {}
+    frame = pd.read_csv(Path(data_dir) / out["saved_to"])
+    return {c: frame[c].tolist() for c in frame.columns[1:]}
+
+
 def _seasonal_naive(history: np.ndarray, horizon: int, season: int) -> np.ndarray:
     """Repeat the last ``season`` rows of ``history`` ``(T, C)`` to ``horizon`` rows."""
     last = history[-season:]
@@ -335,6 +349,7 @@ def verify_run(
     history: pd.DataFrame | None = None,
     holdout: pd.DataFrame | None = None,
     season: int = 7,
+    data_dir: Path | None = None,
 ) -> Verification:
     """Check, in code, that the agent produced a correct forecast.
 
@@ -353,6 +368,7 @@ def verify_run(
         history: The history the agent saw (needed for the baseline).
         holdout: The true future values (same columns), if known.
         season: Season length of the baseline.
+        data_dir: The server's data directory (to read forecasts returned as a summary).
 
     Returns:
         A :class:`Verification`.
@@ -387,7 +403,7 @@ def verify_run(
         # A forecast must come from a pretrained model or from a model trained with train_model.
         checks.append(Check("usable_model", pretrained or bool(trained_id),
                             f"model={model}" + (f", trained model {trained_id}" if trained_id else ", pretrained")))
-        values = out.get("forecast", {})
+        values = forecast_values(out, data_dir)
         shape_ok = sorted(values) == sorted(columns) and all(len(values[c]) == horizon for c in columns if c in values)
         checks.append(Check("forecast_shape", shape_ok, f"columns={sorted(values)}, lengths={[len(v) for v in values.values()]}"))
         finite = shape_ok and all(np.isfinite(values[c]).all() for c in columns)
@@ -399,8 +415,10 @@ def verify_run(
             mae, mae_base = float(np.mean(np.abs(truth - pred))), float(np.mean(np.abs(truth - base)))
             checks.append(Check("beats_seasonal_naive", mae < mae_base,
                                 f"MAE {mae:.3f} vs seasonal-naive {mae_base:.3f} on the holdout"))
-            dates_ok = (out.get("timestamps") or [None])[0] == pd.Timestamp(holdout["date"].iloc[0]).isoformat()
-            checks.append(Check("forecast_dates", dates_ok, f"first date {(out.get('timestamps') or [None])[0]}"))
+            stamps = out.get("timestamps") or [None]
+            first = stamps.get("first") if isinstance(stamps, dict) else stamps[0]  # summary or full list
+            dates_ok = first == pd.Timestamp(holdout["date"].iloc[0]).isoformat()
+            checks.append(Check("forecast_dates", dates_ok, f"first date {first}"))
         first_forecast = calls.index(forecasts[-1])
         measured = any(c.name.endswith("__backtest_forecast") and not c.is_error for c in calls[:first_forecast])
         checks.append(Check("backtested_before_forecast", measured, "followed the recommended workflow"
@@ -415,11 +433,13 @@ def last_forecast(records: list[dict[str, Any]]) -> dict[str, Any] | None:
     return forecasts[-1].result if forecasts else None
 
 
-def forecast_frame(records: list[dict[str, Any]]) -> pd.DataFrame | None:
+def forecast_frame(records: list[dict[str, Any]], data_dir: Path | None = None) -> pd.DataFrame | None:
     """The last successful forecast in the transcript, as a table (``None`` if there is none)."""
     out = last_forecast(records)
     if out is None:
         return None
+    if out.get("forecast") is None:  # returned as a summary: the server saved the full table
+        return pd.read_csv(Path(data_dir) / out["saved_to"]) if data_dir and out.get("saved_to") else None
     frame = pd.DataFrame(out["forecast"])
     frame.insert(0, "timestamp" if out.get("timestamps") else "step",
                  out["timestamps"] if out.get("timestamps") else range(1, len(frame) + 1))
@@ -504,8 +524,8 @@ def main(argv: list[str] | None = None) -> int:
         records = [json.loads(line) for line in (out_dir / "transcript.jsonl").read_text().splitlines() if line]
 
     verification = verify_run(records, horizon=args.horizon, columns=columns, max_budget_usd=args.max_budget_usd,
-                              history=history, holdout=holdout)
-    frame = forecast_frame(records)
+                              history=history, holdout=holdout, data_dir=data_dir)
+    frame = forecast_frame(records, data_dir)
     if frame is not None:
         frame.to_csv(out_dir / "forecast.csv", index=False)
     result = next((r for r in reversed(records) if r["type"] == "result"), {})
