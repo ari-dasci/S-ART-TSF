@@ -101,7 +101,7 @@ class TestSurface:
         """Only the tools that write (forecast files, trained models) or stop jobs are not read-only."""
         listed = _run(_session(lambda c: c.list_tools())).tools
         writable = {t.name for t in listed if not t.annotations.read_only_hint}
-        assert writable == {"forecast_series", "train_model", "cancel_training"}
+        assert writable == {"forecast_series", "train_model", "update_trained_model", "cancel_training"}
         destructive = {t.name for t in listed if t.annotations.destructive_hint}
         assert destructive == {"cancel_training"}
 
@@ -190,6 +190,29 @@ class TestRealInference:
         # Store A averages ~130: a sensible forecast stays in the observed range.
         assert 80 < float(np.mean(values[0])) < 190
         assert backtest["errors"]["mean_relative_mae"] < 1.0, backtest["errors"]
+
+    def test_interval_comparison_and_chart(self, data_dir):
+        """Real quantiles: the 80% interval holds the median; coverage is measured; the chart is written."""
+
+        async def check(client):
+            fc = _payload(await client.call_tool("forecast_series", {
+                "model": "chronos_bolt", "horizon": 14, "path": "sales.csv", "interval_level": 80,
+                "plot_as": "sales.png"}))
+            cmp = _payload(await client.call_tool("compare_models", {
+                "models": ["chronos_bolt"], "path": "sales.csv", "horizon": 14, "n_windows": 3,
+                "interval_level": 80}))
+            return fc, cmp
+
+        fc, cmp = _run(_session(check))
+        for col in ("store_a", "store_b"):
+            lower, point, upper = (np.array(fc["interval"][k][col]) if k != "point" else np.array(fc["forecast"][col])
+                                   for k in ("lower", "point", "upper"))
+            assert (lower <= point).all() and (point <= upper).all() and (upper > lower).any()
+        row = cmp["ranking"][0]
+        # 84 hidden values; an 80% interval that covers less than half of them would be badly calibrated.
+        assert 0.5 <= row["interval_coverage"] <= 1.0, row
+        assert row["mean_relative_mae"] < 1.0 and row["mean_percent_error"] is not None
+        assert (data_dir / "forecasts" / "sales.png").read_bytes()[:4] == b"\x89PNG"
 
 
 def test_stdio_subprocess_lists_tools(data_dir):

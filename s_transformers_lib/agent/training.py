@@ -25,11 +25,19 @@ training path expects:
 
 After training, the model is scored on the held-out points exactly like
 ``backtest_forecast`` scores pretrained models (MAE in the original units and
-relative to a seasonal-naive baseline), so the two numbers are comparable.
+relative to a seasonal-naive baseline), so the two numbers are comparable. The
+errors of every validation window (stride 1) are summarised as quantiles per
+step and series; they give the trained model's prediction intervals.
+
+A trained model can be *updated*: training continues from its weights on newer
+data, with its configuration and scaler, and the result is stored as a new
+model (the previous one is kept). The validation errors before and after the
+update are both reported.
 
 Trained models are stored under ``<STLIB_MCP_DATA_DIR>/trained_models/<id>/``:
-``weights.pt`` (a state dict, loaded with ``weights_only=True``) and
-``meta.json`` (model, config, columns, scaler, metrics, history). Jobs in flight
+``weights.pt`` (a state dict, loaded with ``weights_only=True``),
+``meta.json`` (model, config, columns, scaler, metrics, history) and
+``validation_error_quantiles.npy`` (for prediction intervals). Jobs in flight
 are lost if the server stops; trained models are not.
 """
 
@@ -72,7 +80,10 @@ STORAGE_WARNINGS: dict[str, float] = {
 
 # Request fields that define "the same training" (max_minutes only bounds the run).
 _IDENTITY_FIELDS = ("path", "columns", "horizon", "context_length", "validation_steps", "epochs",
-                    "batch_size", "learning_rate", "config", "fill_missing", "seed")
+                    "batch_size", "learning_rate", "config", "fill_missing", "seed", "base_model_id")
+
+#: File (in a trained model's folder) with the quantiles of its validation errors.
+RESIDUALS_FILE = "validation_error_quantiles.npy"
 
 #: Sub-directory of the data directory where trained models are stored.
 TRAINED_SUBDIR = "trained_models"
@@ -385,16 +396,29 @@ def _relative_errors(truth: np.ndarray, pred: np.ndarray, base: np.ndarray, colu
     return _errors(truth, pred, base, columns)
 
 
+def residual_levels() -> list[float]:
+    """Quantile levels of the validation errors stored with a trained model (every interval's bounds)."""
+    from .tools import INTERVAL_LEVELS, interval_quantiles  # noqa: PLC0415
+
+    return sorted({q for level in INTERVAL_LEVELS for q in interval_quantiles(level)})
+
+
+def _identity(request: dict[str, Any]) -> dict[str, Any]:
+    """The fields of a request that define "the same training" (missing ones as ``None``)."""
+    return {k: request.get(k) for k in _IDENTITY_FIELDS}
+
+
 def _train(job: TrainingJob, cancel: threading.Event, update) -> dict[str, Any]:
-    """Run one training job; return the summary stored as ``job.result``."""
+    """Run one training (or update) job; return the summary stored as ``job.result``."""
     import torch  # noqa: PLC0415
     from torch import nn  # noqa: PLC0415
 
     from ..interfaces.forecasting import ForecastInput, TrainingConfig  # noqa: PLC0415
-    from ..models import create_model  # noqa: PLC0415
+    from ..models import create_model, get_config_class  # noqa: PLC0415
     from .tools import _device, _load_series, _season_length, data_dir  # noqa: PLC0415
 
     req = job.request
+    base = load_meta(req["base_model_id"]) if req.get("base_model_id") else None
     data = _load_series(req["path"], None, req["columns"], req["timestamp_column"], req["fill_missing"])
     values, cols = data["values"].astype(np.float32), data["columns"]
     horizon, context, n_val = req["horizon"], req["context_length"], req["validation_steps"]
@@ -408,17 +432,28 @@ def _train(job: TrainingJob, cancel: threading.Event, update) -> dict[str, Any]:
             "use a shorter context_length or horizon, or a longer history",
         )
 
-    # Scaler fitted on the training part only (no look-ahead).
-    mean = values[:n_train].mean(axis=0)
-    std = values[:n_train].std(axis=0) + 1e-8
+    if base is None:
+        # Scaler fitted on the training part only (no look-ahead).
+        mean = values[:n_train].mean(axis=0)
+        std = values[:n_train].std(axis=0) + 1e-8
+        config, config_kwargs, label_len = build_config(job.model, len(cols), context, horizon, req["config"])
+    else:
+        # An update keeps the scaler and the configuration the weights were trained with.
+        mean = np.asarray(base["scaler"]["mean"], dtype=np.float32)
+        std = np.asarray(base["scaler"]["std"], dtype=np.float32)
+        config_kwargs, label_len = base["config"], base["label_len"]
+        config = get_config_class(job.model)(**config_kwargs)
     scaled = (values - mean) / std
     marks = _marks(data["timestamps"], data["frequency"], len(values), horizon)
 
-    config, config_kwargs, label_len = build_config(job.model, len(cols), context, horizon, req["config"])
     device = _device()
     torch.manual_seed(req["seed"])
     np.random.seed(req["seed"])
-    model = create_model(job.model, config=config).to(device)
+    model = create_model(job.model, config=config)
+    if base is not None:
+        model.load_state_dict(torch.load(trained_dir() / base["model_id"] / "weights.pt", map_location="cpu",
+                                         weights_only=True))
+    model = model.to(device)
     n_params = int(sum(p.numel() for p in model.parameters()))
     optimizer = model._build_default_optimizer(TrainingConfig(lr=req["learning_rate"], device=device))
     loss_fn = nn.MSELoss()
@@ -428,13 +463,48 @@ def _train(job: TrainingJob, cancel: threading.Event, update) -> dict[str, Any]:
     val_starts = list(range(n_train - context, len(values) - context - horizon + 1))
     rng = np.random.default_rng(req["seed"])
     batch = req["batch_size"]
+    season = _season_length(data["frequency"])
+
+    def validation_loss() -> float:
+        """Mean loss over the validation windows (scaled values)."""
+        with torch.no_grad():
+            return float(np.mean([
+                float(model.eval_step(_windows(scaled, marks, val_starts[i:i + batch], context, horizon, label_len),
+                                      loss_fn, device=device)[0])
+                for i in range(0, len(val_starts), batch)
+            ]))
+
+    def holdout_errors() -> dict[str, Any]:
+        """Score the held-out part like backtest_forecast: non-overlapping blocks of ``horizon``."""
+        model.eval()
+        truth, pred, base_pred = [], [], []
+        with torch.no_grad():
+            for k in range(max(1, n_val // horizon), 0, -1):
+                cut = len(values) - k * horizon
+                fi = ForecastInput(
+                    x=torch.as_tensor(scaled[None, cut - context:cut], dtype=torch.float32),
+                    x_mark=torch.as_tensor(marks[None, cut - context:cut]),
+                    y_mark=torch.as_tensor(marks[None, cut - label_len:cut + horizon]),
+                )
+                pred.append(model.predict(fi, device=device).prediction[0].cpu().numpy() * std + mean)
+                truth.append(values[cut:cut + horizon])
+                last_season = values[:cut][-season:]
+                base_pred.append(np.vstack([last_season] * math.ceil(horizon / season))[:horizon])
+        return _relative_errors(np.vstack(truth), np.vstack(pred), np.vstack(base_pred), cols)
+
     deadline = time.time() + 60 * req["max_minutes"]
     best = (math.inf, None, 0)
+    errors_before = None
+    if base is not None:
+        # The previous model is the starting point: an update is kept only if it improves on it.
+        errors_before = holdout_errors()
+        best = (validation_loss(), copy.deepcopy(model.state_dict()), 0)
     stop_reason = "reached max epochs"
 
     for epoch in range(1, req["epochs"] + 1):
         t0 = time.time()
         update(job, message=f"epoch {epoch}/{req['epochs']}")
+        model.train()
         rng.shuffle(train_starts)
         losses = []
         for i in range(0, len(train_starts), batch):
@@ -442,13 +512,7 @@ def _train(job: TrainingJob, cancel: threading.Event, update) -> dict[str, Any]:
                 raise _Cancelled()
             b = _windows(scaled, marks, train_starts[i:i + batch], context, horizon, label_len)
             losses.append(float(model.train_step(b, optimizer, loss_fn, device=device)))
-        with torch.no_grad():
-            val_losses = [
-                float(model.eval_step(_windows(scaled, marks, val_starts[i:i + batch], context, horizon, label_len),
-                                      loss_fn, device=device)[0])
-                for i in range(0, len(val_starts), batch)
-            ]
-        train_loss, val_loss = float(np.mean(losses)), float(np.mean(val_losses))
+        train_loss, val_loss = float(np.mean(losses)), validation_loss()
         if not (math.isfinite(train_loss) and math.isfinite(val_loss)):
             raise _error(
                 f"Training {job.model} diverged",
@@ -466,32 +530,31 @@ def _train(job: TrainingJob, cancel: threading.Event, update) -> dict[str, Any]:
         if time.time() > deadline:
             stop_reason = f"time limit of {req['max_minutes']} minutes"
             break
+    if base is not None and best[2] == 0:
+        stop_reason += "; no epoch improved on the previous model, so the new model keeps its weights"
 
     model.load_state_dict(best[1])
     model.eval()
+    errors = holdout_errors()
 
-    # Score the held-out part like backtest_forecast: non-overlapping blocks of `horizon`.
-    season = _season_length(data["frequency"])
-    n_blocks = max(1, n_val // horizon)
-    truth, pred, base = [], [], []
+    # Prediction intervals: errors of every validation window (stride 1), as
+    # quantiles per step and series, in the original units.
+    window_errors = []
     with torch.no_grad():
-        for k in range(n_blocks, 0, -1):
-            cut = len(values) - k * horizon
-            fi = ForecastInput(
-                x=torch.as_tensor(scaled[None, cut - context:cut], dtype=torch.float32),
-                x_mark=torch.as_tensor(marks[None, cut - context:cut]),
-                y_mark=torch.as_tensor(marks[None, cut - label_len:cut + horizon]),
-            )
-            p = model.predict(fi, device=device).prediction[0].cpu().numpy() * std + mean
-            pred.append(p)
-            truth.append(values[cut:cut + horizon])
-            last_season = values[:cut][-season:]
-            base.append(np.vstack([last_season] * math.ceil(horizon / season))[:horizon])
-    errors = _relative_errors(np.vstack(truth), np.vstack(pred), np.vstack(base), cols)
+        for i in range(0, len(val_starts), batch):
+            starts = val_starts[i:i + batch]
+            b = _windows(scaled, marks, starts, context, horizon, label_len)
+            p = model.predict(ForecastInput(x=b["x"], x_mark=b["x_mark"], y_mark=b["y_mark"]),
+                              device=device).prediction.cpu().numpy() * std + mean
+            truth = np.stack([values[s + context:s + context + horizon] for s in starts])
+            window_errors.append(truth - p)
+    levels = residual_levels()
+    error_quantiles = np.quantile(np.concatenate(window_errors), levels, axis=0)  # (Q, horizon, C)
 
     out_dir = data_dir() / TRAINED_SUBDIR / job.job_id
     out_dir.mkdir(parents=True, exist_ok=True)
     torch.save(model.state_dict(), out_dir / "weights.pt")
+    np.save(out_dir / RESIDUALS_FILE, error_quantiles.astype(np.float32), allow_pickle=False)
     trained_until = str(data["timestamps"][-1].isoformat()) if data["timestamps"] is not None else None
     meta = {
         "model_id": job.job_id,
@@ -505,8 +568,12 @@ def _train(job: TrainingJob, cancel: threading.Event, update) -> dict[str, Any]:
         "scaler": {"mean": mean.tolist(), "std": std.tolist()},
         "trained_on": {"path": req["path"], "rows": len(values), "validation_steps": n_val,
                        "data_until": trained_until},
-        "request": {k: req[k] for k in _IDENTITY_FIELDS},
-        "validation": {"errors": errors, "baseline": f"seasonal naive with season {season}", "blocks": n_blocks},
+        "request": _identity(req) | {"timestamp_column": req["timestamp_column"]},
+        "validation": {"errors": errors, "baseline": f"seasonal naive with season {season}",
+                       "blocks": max(1, n_val // horizon)},
+        "intervals": {"levels": levels, "n_windows": len(val_starts), "file": RESIDUALS_FILE},
+        "updated_from": base["model_id"] if base is not None else None,
+        "validation_before_update": errors_before,
         "best_epoch": best[2],
         "stopped": stop_reason,
         "history": job.history,
@@ -516,7 +583,7 @@ def _train(job: TrainingJob, cancel: threading.Event, update) -> dict[str, Any]:
         "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     (out_dir / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    return {
+    result = {
         "model_id": job.job_id,
         "validation_errors": errors,
         "best_epoch": best[2],
@@ -524,6 +591,17 @@ def _train(job: TrainingJob, cancel: threading.Event, update) -> dict[str, Any]:
         "parameters": n_params,
         "saved_to": f"{TRAINED_SUBDIR}/{job.job_id}",
     }
+    if base is not None:
+        before, after = errors_before.get("mean_relative_mae"), errors.get("mean_relative_mae")
+        result["updated_from"] = base["model_id"]
+        result["validation_errors_before_update"] = errors_before
+        result["update_verdict"] = (
+            f"validation mean_relative_mae {before} before the update, {after} after"
+            + ("" if before is None or after is None else
+               ": the update improved the model" if after < before else
+               ": the update did not improve the model; the previous model stays available")
+        )
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -581,6 +659,53 @@ def load_trained(model_id: str, device: str):
         model.load_state_dict(state)
         _LOADED[model_id] = model.eval()
     return _LOADED[model_id].to(device), meta
+
+
+def trained_interval(model_id: str, meta: dict[str, Any], forecast: np.ndarray, level: int
+                     ) -> tuple[np.ndarray, np.ndarray, str]:
+    """Prediction interval of a trained model's forecast, from its validation errors.
+
+    The bounds are the forecast plus the quantiles of the errors the model made
+    on its validation windows at the same step and series.
+
+    Args:
+        model_id: Trained model id.
+        meta: Its metadata.
+        forecast: Its forecast ``(horizon, C)``.
+        level: Interval level in percent.
+
+    Returns:
+        ``(lower, upper, method)``.
+
+    Raises:
+        AgentToolError: The model has no stored errors (trained before this
+            feature), or too few validation windows for that level.
+    """
+    from .tools import INTERVAL_LEVELS, interval_quantiles  # noqa: PLC0415
+
+    info = meta.get("intervals")
+    if not info:
+        raise _error(
+            f"{model_id} gives no prediction intervals",
+            "it was trained before trained models stored their validation errors",
+            f"update it with update_trained_model(model_id='{model_id}', ...) or train it again",
+        )
+    n = info["n_windows"]
+    lo, hi = interval_quantiles(level)
+    if n * lo < 1:
+        possible = [lv for lv in INTERVAL_LEVELS if n * interval_quantiles(lv)[0] >= 1]
+        raise _error(
+            f"Cannot give a {level}% interval with {model_id}",
+            f"it is estimated from {n} validation windows; each {lo:.1%} tail needs at least "
+            f"{math.ceil(1 / lo)} of them",
+            (f"use interval_level in {possible}, or " if possible else "")
+            + f"train with validation_steps >= horizon + {math.ceil(1 / lo) - 1}",
+        )
+    quantiles = np.load(trained_dir() / model_id / info["file"], allow_pickle=False)  # (Q, horizon, C)
+    levels = [round(float(v), 6) for v in info["levels"]]
+    method = (f"from the errors of {n} validation windows (approximate: those windows also chose when to stop "
+              "training)")
+    return forecast + quantiles[levels.index(lo)], forecast + quantiles[levels.index(hi)], method
 
 
 def new_job_id(key: str) -> str:
@@ -679,12 +804,12 @@ def training_warnings(key: str, request: dict[str, Any], data: dict[str, Any], n
     from .tools import safe_label  # noqa: PLC0415
 
     warnings: list[str] = []
-    wanted = {k: request[k] for k in _IDENTITY_FIELDS}
+    wanted = _identity(request)
     rows = len(data["values"])
     until = str(data["timestamps"][-1].isoformat()) if data["timestamps"] is not None else None
     models = stored_models()
 
-    same = [m for m in models if m.get("model") == key and m.get("request") == wanted
+    same = [m for m in models if m.get("model") == key and _identity(m.get("request", {})) == wanted
             and m["trained_on"]["rows"] == rows and m["trained_on"]["data_until"] == until]
     if same:
         warnings.append(
@@ -694,19 +819,30 @@ def training_warnings(key: str, request: dict[str, Any], data: dict[str, Any], n
         )
     running = [j.job_id for j in manager().jobs.values()
                if j.model == key and j.state in ("queued", "running")
-               and {k: j.request[k] for k in _IDENTITY_FIELDS} == wanted]
+               and _identity(j.request) == wanted]
     if running:
         warnings.append(f"an identical training is already queued or running: {running}")
 
+    base_id = request.get("base_model_id")
+    if base_id:
+        # An update needs data the model has not seen.
+        base = load_meta(base_id)
+        old_until, old_rows = base["trained_on"]["data_until"], base["trained_on"]["rows"]
+        if (until is not None and old_until is not None and until <= old_until) or (until is None and rows <= old_rows):
+            warnings.append(
+                f"the data ends where {base_id}'s training data ended ({old_until or f'{old_rows} rows'}): the update "
+                "would see nothing new. Add the newer observations to the file first"
+            )
     similar = [m for m in models if m["columns"] == request["columns"] and m["horizon"] == request["horizon"]
                and m not in same]
-    if similar:
+    if similar and not base_id:
         best = min(similar, key=lambda m: m["validation"]["errors"].get("mean_relative_mae") or math.inf)
         warnings.append(
             f"{len(similar)} trained model(s) already forecast these columns "
             f"({[safe_label(c) for c in request['columns']][:5]}) {request['horizon']} steps ahead; the best is "
             f"{best['model_id']} (validation mean_relative_mae "
-            f"{best['validation']['errors'].get('mean_relative_mae')}). A new model may not be needed"
+            f"{best['validation']['errors'].get('mean_relative_mae')}). A new model may not be needed: forecast "
+            "with it, or update it with update_trained_model if the data has grown"
         )
 
     summary = storage_summary()
