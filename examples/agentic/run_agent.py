@@ -358,7 +358,7 @@ def verify_run(
     succeeded with a pretrained or a trained model; the last one has the requested columns,
     ``horizon`` finite values per column, and (with a holdout) a lower MAE than
     the seasonal-naive baseline. Informational: whether the agent measured
-    candidates with ``backtest_forecast`` before forecasting.
+    candidates with ``compare_models`` or ``backtest_forecast`` before forecasting.
 
     Args:
         records: Transcript records.
@@ -420,7 +420,8 @@ def verify_run(
             dates_ok = first == pd.Timestamp(holdout["date"].iloc[0]).isoformat()
             checks.append(Check("forecast_dates", dates_ok, f"first date {first}"))
         first_forecast = calls.index(forecasts[-1])
-        measured = any(c.name.endswith("__backtest_forecast") and not c.is_error for c in calls[:first_forecast])
+        measured = any(c.name.endswith(("__backtest_forecast", "__compare_models")) and not c.is_error
+                       for c in calls[:first_forecast])
         checks.append(Check("backtested_before_forecast", measured, "followed the recommended workflow"
                             if measured else "forecast without measuring candidates", required=False))
     return Verification(passed=all(c.passed for c in checks if c.required), checks=checks)

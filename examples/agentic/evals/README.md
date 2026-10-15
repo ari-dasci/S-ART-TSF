@@ -7,7 +7,7 @@ outcomes. This folder holds a small evaluation suite for the agent of
 
 | File | What it is |
 |---|---|
-| `tasks.yaml` | 14 tasks: ordinary forecasts (daily, hourly, monthly), missing values, a column subset of a 40-column file, a misspelt model name, a request that would need training, training and comparing, an impossible horizon, unsorted dates, a column name with an injected instruction, a question without forecast, and a missing file. Each task states what a good run looks like. |
+| `tasks.yaml` | 17 tasks: ordinary forecasts (daily, hourly, monthly), missing values, a column subset of a 40-column file, a misspelt model name, a request that would need training, training and comparing, an impossible horizon, unsorted dates, a column name with an injected instruction, a question without forecast, a missing file, a comparison of models, a forecast with an 80% range and one with a chart. Each task states what a good run looks like. |
 | `make_eval_data.py` | Generates the synthetic datasets, deterministically. |
 | `data/` | The CSVs the agent reads (one per dataset). |
 | `holdout/` | The true future values, read only by the scorer. |
@@ -25,7 +25,8 @@ right:
 - when no forecast is possible or wanted: none was produced, and the answer
   explains why (it must contain one of a few expected words);
 - tools that must be called (e.g. `recommend_models` when asked which models to
-  use) or must not (e.g. `train_model` when the user said not to train).
+  use) or must not (e.g. `train_model` when the user said not to train);
+- when asked for, the prediction interval's level and the saved chart.
 
 The scoring is a pure function (`score_task`) tested without an API key in
 `tests/test_agentic_eval.py`.

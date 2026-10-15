@@ -44,8 +44,8 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 import run_agent as ra  # noqa: E402  (the example's host: options, run loop, transcript helpers)
 from make_eval_data import DATASETS  # noqa: E402
 
-KNOWN_EXPECTATIONS = {"forecast", "beats_baseline", "season", "trained_model", "tools_required",
-                      "tools_forbidden", "answer_mentions", "max_cost_usd"}
+KNOWN_EXPECTATIONS = {"forecast", "beats_baseline", "season", "trained_model", "interval", "files_saved",
+                      "tools_required", "tools_any_of", "tools_forbidden", "answer_mentions", "max_cost_usd"}
 DEFAULT_TASK_BUDGET_USD = 0.5
 
 
@@ -126,6 +126,12 @@ def score_task(task: dict[str, Any], records: list[dict[str, Any]], data_dir: Pa
     for tool in expect.get("tools_required", []):
         if tool not in used:
             failed.append(f"did not call {tool}")
+    any_of = expect.get("tools_any_of")
+    if any_of and not used & set(any_of):
+        failed.append(f"called none of {any_of}")
+    for pattern in expect.get("files_saved", []):
+        if data_dir is None or not any(Path(data_dir).glob(pattern)):
+            failed.append(f"no file matching {pattern} was saved")
     for tool in expect.get("tools_forbidden", []):
         if tool in used:
             failed.append(f"called forbidden tool {tool}")
@@ -160,6 +166,8 @@ def score_task(task: dict[str, Any], records: list[dict[str, Any]], data_dir: Pa
                     failed.append(f"MAE {mae:.3f} not below seasonal-naive {mae_base:.3f}")
             if expect.get("trained_model") and not out.get("trained_model_id"):
                 failed.append("forecast did not come from a trained model")
+            if expect.get("interval") and (out.get("interval") or {}).get("level") != expect["interval"]:
+                failed.append(f"forecast has no {expect['interval']}% interval")
 
     return TaskResult(
         task=task["id"], passed=not failed, failed_checks=failed, cost_usd=cost, turns=result.get("num_turns"),

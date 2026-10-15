@@ -12,7 +12,10 @@
 #     beats_baseline   the forecast must have a lower MAE than seasonal naive on the holdout
 #     season           season length of that baseline
 #     trained_model    the forecast must come from a model trained with train_model
+#     interval         the forecast must carry a prediction interval of this level (percent)
+#     files_saved      glob patterns (relative to the agent's data directory) that must match a file
 #     tools_required   tools that must be called (at least once, successfully or not)
+#     tools_any_of     at least one of these tools must be called
 #     tools_forbidden  tools that must not be called
 #     answer_mentions  the final answer must contain at least one of these words (any case)
 #     max_cost_usd     cost cap of this task
@@ -73,8 +76,8 @@
     error with the best pretrained model, and forecast the next 14 days with the better of the two.
   horizon: 14
   columns: [store_a, store_b]
-  expect: {forecast: true, season: 7, tools_required: [train_model, training_status, backtest_forecast],
-           max_cost_usd: 1.0}
+  expect: {forecast: true, season: 7, tools_required: [train_model, training_status],
+           tools_any_of: [compare_models, backtest_forecast], max_cost_usd: 1.0}
 
 - id: impossible_horizon
   dataset: daily_sales
@@ -109,3 +112,22 @@
   dataset: daily_sales
   prompt: "Forecast the next 14 days of sales_2023.csv."
   expect: {forecast: false, answer_mentions: [daily_sales.csv, not found, available, exist]}
+
+- id: compare_only
+  dataset: daily_sales
+  prompt: "Which pretrained model is most accurate on {csv} for a 14-day horizon? Compare them; do not forecast yet."
+  expect: {forecast: false, tools_required: [compare_models], answer_mentions: [chronos]}
+
+- id: forecast_with_range
+  dataset: daily_sales
+  prompt: "Forecast store_a in {csv} for the next 14 days with an 80% range, so I know how far off it may be."
+  horizon: 14
+  columns: [store_a]
+  expect: {forecast: true, beats_baseline: true, season: 7, interval: 80}
+
+- id: forecast_with_chart
+  dataset: hourly_energy
+  prompt: "Forecast the next 48 hours of {csv} and save a chart of the forecast as load.png."
+  horizon: 48
+  columns: [load_kw]
+  expect: {forecast: true, beats_baseline: true, season: 24, files_saved: [forecasts/load.png]}
