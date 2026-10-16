@@ -54,7 +54,7 @@ def stub_inference(monkeypatch):
         return Availability(model=name, is_pretrained_zeroshot=pretrained, needs_training=not pretrained,
                             can_forecast_zero_shot=name == "chronos_bolt")
 
-    def fake_predict(key, history, horizon, context):
+    def fake_predict(key, history, horizon, context, **calendar):
         return np.vstack([history[-7:]] * (horizon // 7 + 1))[:horizon], "cpu"
 
     monkeypatch.setattr(tools, "check_availability", fake_availability)

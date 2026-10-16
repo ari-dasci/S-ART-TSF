@@ -578,8 +578,30 @@ def _get_model(key: str, horizon: int, n_channels: int, context: int):
     return model
 
 
-def _predict(key: str, history: np.ndarray, horizon: int, context: int) -> tuple[np.ndarray, str]:
+def _calendar_marks(model: Any, timestamps: Any, frequency: str | None, context: int, horizon: int):
+    """Calendar inputs for wrappers that declare a ``calendar_features`` function (e.g. Lag-Llama).
+
+    Returns:
+        ``(x_mark (1, context, F), y_mark (1, horizon, F))`` tensors, or
+        ``(None, None)`` when the model takes none or the data has no regular dates.
+    """
+    import pandas as pd  # noqa: PLC0415
+    import torch  # noqa: PLC0415
+
+    features = getattr(model, "calendar_features", None)
+    if features is None or timestamps is None or not frequency:
+        return None, None
+    future = pd.date_range(timestamps[-1], periods=horizon + 1, freq=frequency)[1:]
+    as_t = lambda a: torch.as_tensor(np.asarray(a)[None], dtype=torch.float32)  # noqa: E731
+    return as_t(features(timestamps[-context:])), as_t(features(future))
+
+
+def _predict(key: str, history: np.ndarray, horizon: int, context: int, timestamps: Any = None,
+             frequency: str | None = None) -> tuple[np.ndarray, str]:
     """Forecast ``horizon`` steps from the last ``context`` rows of ``history`` ``(T, C)``.
+
+    ``timestamps`` (the dates of ``history``) and ``frequency`` give calendar
+    inputs to the models that use them.
 
     Returns:
         ``(forecast (horizon, C), device)`` in the original units (no scaling:
@@ -593,8 +615,10 @@ def _predict(key: str, history: np.ndarray, horizon: int, context: int) -> tuple
     x = torch.tensor(history[-context:][None], dtype=torch.float32)  # (1, context, C)
     with _INFERENCE_LOCK, torch.no_grad():
         model = _get_model(key, horizon, history.shape[1], context)
+        x_mark, y_mark = _calendar_marks(model, timestamps, frequency, context, horizon)
         try:
-            pred = model.predict(ForecastInput(x=x), device=device).prediction[0].cpu().numpy()
+            pred = model.predict(ForecastInput(x=x, x_mark=x_mark, y_mark=y_mark), device=device
+                                 ).prediction[0].cpu().numpy()
         except ImportError as exc:
             # The package was found but does not load (e.g. incompatible versions).
             raise AgentToolError(
@@ -643,8 +667,8 @@ def interval_quantiles(level: int) -> tuple[float, float]:
     return tail, round(1 - tail, 6)
 
 
-def _predict_quantiles(key: str, history: np.ndarray, horizon: int, context: int
-                       ) -> tuple[np.ndarray, list[float], str]:
+def _predict_quantiles(key: str, history: np.ndarray, horizon: int, context: int, timestamps: Any = None,
+                       frequency: str | None = None) -> tuple[np.ndarray, list[float], str]:
     """Quantile forecasts of a pretrained model from the last ``context`` rows of ``history`` ``(T, C)``.
 
     Returns:
@@ -668,8 +692,10 @@ def _predict_quantiles(key: str, history: np.ndarray, horizon: int, context: int
     x = torch.tensor(history[-context:][None], dtype=torch.float32)  # (1, context, C)
     with _INFERENCE_LOCK, torch.no_grad():
         model = _get_model(key, horizon, history.shape[1], context)
+        x_mark, y_mark = _calendar_marks(model, timestamps, frequency, context, horizon)
         try:
-            out = model.predict(ForecastInput(x=x, return_quantiles=True), device=device)
+            out = model.predict(ForecastInput(x=x, x_mark=x_mark, y_mark=y_mark, return_quantiles=True),
+                                device=device)
         except ImportError as exc:
             raise AgentToolError(
                 f"{key} could not start",
@@ -704,18 +730,22 @@ def _quantile_interval(key: str, q: np.ndarray, levels: list[float], level: int)
     return q[levels.index(lo)], q[levels.index(hi)]
 
 
-def _forecast_with_interval(key: str, history: np.ndarray, horizon: int, context: int, level: int | None
+def _forecast_with_interval(key: str, history: np.ndarray, horizon: int, context: int, level: int | None,
+                            timestamps: Any = None, frequency: str | None = None
                             ) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None, str]:
     """Pretrained forecast plus, when ``level`` is set, its interval.
+
+    ``timestamps`` / ``frequency``: dates of ``history``, for models with calendar inputs.
 
     Returns:
         ``(forecast, lower, upper, device)``; the forecast is the median when an
         interval is asked for; ``lower`` / ``upper`` are ``None`` without one.
     """
     if level is None:
-        pred, device = _predict(key, history, horizon, context)
+        pred, device = _predict(key, history, horizon, context, timestamps=timestamps, frequency=frequency)
         return pred, None, None, device
-    q, levels, device = _predict_quantiles(key, history, horizon, context)
+    q, levels, device = _predict_quantiles(key, history, horizon, context, timestamps=timestamps,
+                                           frequency=frequency)
     lower, upper = _quantile_interval(key, q, levels, level)
     return q[levels.index(0.5)], lower, upper, device
 
@@ -1053,7 +1083,9 @@ def _backtest(key: str, data: dict[str, Any], horizon: int, n_windows: int, cont
     for w in range(n_windows, 0, -1):
         cut = len(values) - w * horizon
         history = values[:cut]
-        pred, lower, upper, device = _forecast_with_interval(key, history, horizon, context, interval_level)
+        stamps = data["timestamps"][:cut] if data["timestamps"] is not None else None
+        pred, lower, upper, device = _forecast_with_interval(key, history, horizon, context, interval_level,
+                                                             timestamps=stamps, frequency=data["frequency"])
         forecast.append(pred)
         actual.append(values[cut:cut + horizon])
         lowers.append(lower)
@@ -1397,7 +1429,9 @@ def forecast_series(
             lower, upper, method = trained_interval(model, meta, pred, interval_level)
     else:
         context = _context_length(key, len(history), context_length)
-        pred, lower, upper, device = _forecast_with_interval(key, history, horizon, context, interval_level)
+        pred, lower, upper, device = _forecast_with_interval(key, history, horizon, context, interval_level,
+                                                             timestamps=data["timestamps"],
+                                                             frequency=data["frequency"])
         if interval_level is not None:
             method = f"{key}'s own quantile forecasts (the point forecast is the median)"
 
