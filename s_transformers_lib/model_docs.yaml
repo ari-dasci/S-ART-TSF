@@ -200,14 +200,15 @@ itransformer:
     - irregular sampling
 
 lag_llama:
-  summary: Pretrained decoder-only foundation model (official weights); univariate, uses lagged values as features and forecasts autoregressively.
+  summary: Pretrained decoder-only foundation model (official weights); univariate, uses lagged values and calendar features and forecasts a Student-t distribution autoregressively.
   paper: 'Lag-Llama: Towards Foundation Models for Probabilistic Time Series Forecasting (Rasul et al., 2024)'
   selection_hints:
     good_for:
     - zero-shot univariate forecasting
+    - probabilistic forecasts (Student-t quantiles)
     avoid_when:
-    - long horizons on CPU (one forward pass per step and channel)
-  known_issue: "Forecasts of this wrapper are far off (benchmark MAE 8-15x that of the other models; negative values on positive series). The architecture settings are being checked against the official implementation; do not use it until this note is removed."
+    - long horizons on CPU (one forward pass per step)
+    - inputs without dates (it was trained with calendar features)
   requirements:
     python_packages:
     - safetensors
@@ -215,6 +216,7 @@ lag_llama:
     install: pip install safetensors huggingface_hub
     weights:
     - time-series-foundation-models/Lag-Llama
+    max_context_length: 1124
 
 multipatchformer:
   summary: 'Multi-scale patch transformer: patches of several sizes are encoded in parallel and combined.'

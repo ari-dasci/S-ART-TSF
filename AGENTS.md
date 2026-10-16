@@ -75,7 +75,7 @@ prediction = out.prediction          # (B, pred_len, C) point forecast — alway
 | `static` | special | TFT-style static covariates |
 | `t` | special | continuous-time models (`contiformer`, `contiformer_fast`) |
 | `x_time`, `x_mask`, `pred_time` | special | irregular-series models (`tpatchgnn`) only |
-| `return_quantiles` | optional | interface support; the pretrained wrappers (`chronos2`, `lag_llama`) return the median point forecast only |
+| `return_quantiles` | optional | `chronos2`, `chronos_bolt` and `lag_llama` return quantile forecasts `(B, Q, pred_len, C)` with the levels in `metadata["quantile_levels"]`; the point forecast is their median |
 | `return_all_scales` | optional | multi-scale models (`scaleformer`) |
 
 ### `ForecastOutput` fields
@@ -173,7 +173,7 @@ pair of time steps: prefer `contiformer_fast`), `spacetimeformer` (tokens = chan
 ### Speed / inference behaviour
 
 - **`lag_llama`** (official pretrained weights, zero-shot) does **autoregressive** inference:
-  `pred_len` sequential forward passes per channel. At `pred_len=96` it is ~96× slower than
+  `pred_len` sequential forward passes (all channels and windows of a batch together). At `pred_len=96` it is ~96× slower than
   parallel-decoding models; inference cost grows faster than linearly with the horizon. Budget time
   accordingly. A larger batch size speeds it up without changing the forecasts (zero-shot).
 - **`chronos2`** (official pretrained weights, zero-shot) uses fast **parallel** decoding, so it is
@@ -219,10 +219,12 @@ The former names `chronos2_pretrained` and `lag_llama_pretrained` are accepted a
   set `multivariate=False` for channel-independent univariate inference.
 - `chronos_bolt` and `lag_llama` forecast each channel independently (univariate models).
 - `toto2` needs its own Python >= 3.12 environment (see the README).
-- Their quantile/distribution heads are reduced to a median point forecast by the wrappers.
-- **Known issue:** `lag_llama`'s forecasts are currently far off (benchmark MAE 8-15x the other
-  models). Do not use it until the note is removed from `model_docs.yaml`;
-  `check_availability("lag_llama")` reports it as not ready.
+- `chronos2`, `chronos_bolt` and `lag_llama` return quantile forecasts on request
+  (`return_quantiles=True`); otherwise the point forecast is the median (`lag_llama`: the mean of
+  its Student-t in the default greedy decoding, which is also the median).
+- `lag_llama` was trained with 6 calendar features: pass `x_mark` / `y_mark` built with
+  `s_transformers_lib.models.lag_llama.lag_llama_time_features(dates)` (zeros and a warning
+  otherwise). It reads up to 1124 past values (32 context positions + lags up to 1092).
 
 ### Output shape / tuple peculiarities (handled by the API, but be aware)
 
