@@ -36,9 +36,10 @@ Every function accepts aliases (`"Chronos-Bolt"`, `"lag_llama_pretrained"`).
 
 ## The tools
 
-The MCP server publishes ten tools: `list_models`, `describe_model`, `recommend_models`,
-`inspect_csv`, `backtest_forecast`, `train_model`, `training_status`, `cancel_training`,
-`list_trained_models` and `forecast_series` (see the [tutorial](../tutorials/agentic-forecast.md)).
+The MCP server publishes twelve tools: `list_models`, `describe_model`, `recommend_models`,
+`inspect_csv`, `backtest_forecast`, `compare_models`, `train_model`, `update_trained_model`,
+`training_status`, `cancel_training`, `list_trained_models` and `forecast_series` (see the
+[tutorial](../tutorials/agentic-forecast.md)).
 They follow a few deliberate rules.
 
 **Every model, used the right way.** `recommend_models` lists every feasible model in two groups:
@@ -72,8 +73,39 @@ cleaning up is the user's decision. `list_trained_models` reports their total si
 disk.
 
 **Measure, do not guess.** `backtest_forecast` scores a model on the end of the user's own series
-against a seasonal-naive baseline. Agents are told to compare candidates this way before
-forecasting.
+against a seasonal-naive baseline; `compare_models` does it for several models at once and ranks
+them, trained ids included (scored on the validation part they held out, which is the same
+stretch of data when they were trained on that file; those numbers are slightly optimistic,
+because the same points decided when training stopped). Agents are told to compare candidates
+before forecasting. Three measures come with every score, with a legend the agent can relay:
+
+- `relative_mae`: the model's mean absolute error divided by the baseline's (below 1 beats
+  repeating the last season);
+- `percent_error`: the sum of absolute errors over the sum of absolute actual values, in percent
+  (unlike a per-point percentage, it stays defined when some values are 0);
+- `bias_percent`: the same with signed errors: positive when the model forecasts too high,
+  negative when too low. A model can have a small error and still be systematically low, which
+  matters when, say, stock is planned on the forecast.
+
+**Intervals, not only points.** `forecast_series(interval_level=80)` adds, per step, a range that
+should contain the actual value 80% of the time. Chronos-2 and Chronos-Bolt forecast quantiles
+natively (the point forecast is then their median), so the range is theirs; each model offers the
+levels its quantiles allow (Chronos-Bolt: 60 and 80). For a trained model, the range is the
+forecast plus the quantiles of the errors it made on every validation window at the same step:
+an estimate that needs enough windows for the level asked (a 90% interval needs 20), and the
+tool says so when there are too few. `backtest_forecast` and `compare_models` report
+`interval_coverage`, the share of hidden values that fell inside the range, so the user can see
+whether the intervals can be trusted.
+
+**Charts drawn by the library.** `plot_as="name.png"` saves a chart of the end of the history,
+the forecast and its interval (one panel per series, up to six). The language model never draws
+or describes numbers it has not been given: it reports the file.
+
+**Updating instead of retraining.** When the data has grown, `update_trained_model` continues
+training a stored model from its weights, with its configuration and its scaler, on the newer
+file. It measures the error on the newest held-out points before and after, keeps the previous
+weights if no epoch improves on them, and stores the result as a new model; the old one is
+kept. If the file has nothing newer than what the model saw, it asks first.
 
 **Data stays local.** The tools read CSV files from a single folder (`STLIB_MCP_DATA_DIR`) and
 refuse paths that leave it. They return metadata, error measures and forecasts, never the input
@@ -127,11 +159,11 @@ The agent's host (`examples/agentic/run_agent.py`) is where the security decisio
 
 | Concern | Decision |
 |---|---|
-| What the agent may call | Only the ten `mcp__stlib__*` tools; built-in tools disabled (`tools=[]`); anything else denied (`permission_mode="dontAsk"`). |
+| What the agent may call | Only the twelve `mcp__stlib__*` tools; built-in tools disabled (`tools=[]`); anything else denied (`permission_mode="dontAsk"`). |
 | Outside influence | The user's Claude Code settings, hooks and other MCP servers are ignored (`setting_sources=[]`, `strict_mcp_config=True`). |
 | Secrets | The API key is given to the Claude Code process only; the MCP server receives `ANTHROPIC_API_KEY` and `HF_TOKEN` blanked. |
 | Cost | Hard caps on turns and dollars; the real cost is recorded. |
-| Broken infrastructure | The first message of the session lists the MCP servers and tools. The host stops **before any paid turn** unless the server is connected with exactly its ten tools. |
+| Broken infrastructure | The first message of the session lists the MCP servers and tools. The host stops **before any paid turn** unless the server is connected with exactly its twelve tools. |
 | Trust in the result | Checked in code: a pretrained or trained (never untrained) model, the requested columns and horizon, finite values and, with held-out data, a lower error than the baseline. The host, not the model, writes the output files. |
 
 ## Testing an agentic pipeline
@@ -152,7 +184,7 @@ Agents are not deterministic, so the live check looks at the outcome (a valid fo
 pretrained or trained model that beats the baseline), not at an exact sequence of calls.
 
 Tests show the tools work; they do not show that an agent uses them well. For that,
-`examples/agentic/evals/` runs 14 realistic tasks (ordinary forecasts, missing values, a wide file,
+`examples/agentic/evals/` runs 17 realistic tasks (ordinary forecasts, missing values, a wide file,
 a misspelt model name, an impossible horizon, an injected column name, ...) with Claude and scores
 the outcomes in code, reporting passes, cost, turns, tool calls and tool errors. Its scoring is
 tested without a key. The transcripts of the failed tasks show what to improve: a tool description,

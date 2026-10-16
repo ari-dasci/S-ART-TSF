@@ -35,14 +35,15 @@ tools.inspect_csv("store_sales.csv")
 # {'n_rows': 365, 'numeric_columns': ['store_a', 'store_b'], 'timestamp_column': 'date',
 #  'frequency': 'D', 'season_length': 7, ...}
 
-tools.recommend_models(horizon=14, n_channels=2)["candidates"]   # pretrained models that can run here
+tools.recommend_models(horizon=14, n_channels=2)["pretrained"]   # pretrained models (ready_here: runs here)
 
-for model in ("chronos2", "chronos_bolt"):
-    bt = tools.backtest_forecast(model, "store_sales.csv", horizon=14, n_windows=2)
-    print(model, bt["errors"]["mean_relative_mae"])                # < 1 beats a seasonal-naive baseline
+cmp = tools.compare_models(["chronos2", "chronos_bolt"], "store_sales.csv", horizon=14, n_windows=2)
+[(r["model"], r["mean_relative_mae"], r["mean_bias_percent"]) for r in cmp["ranking"]]
+# relative_mae < 1 beats a seasonal-naive baseline; bias_percent > 0: forecasts too high
 
-out = tools.forecast_series("chronos2", 14, path="store_sales.csv", save_as="forecast.csv")
-out["forecast"]["store_a"][:3], out["timestamps"][:3]
+out = tools.forecast_series(cmp["best"], 14, path="store_sales.csv", save_as="forecast.csv",
+                            interval_level=80, plot_as="forecast.png")
+out["forecast"]["store_a"][:3], out["interval"]["lower"]["store_a"][:3], out["timestamps"][:3]
 ```
 
 Models that need training are trained in the background and then used by id:
@@ -50,13 +51,17 @@ Models that need training are trained in the background and then used by id:
 ```python
 job = tools.train_model("itransformer", "store_sales.csv", horizon=14, epochs=20, max_minutes=10)
 status = tools.training_status(job["job_id"], wait_seconds=60)   # repeat until state == "succeeded"
-status["result"]["validation_errors"]["mean_relative_mae"]       # same scale as the backtests
-tools.forecast_series(job["job_id"], 14, path="store_sales.csv")
+tools.compare_models([job["job_id"], "chronos2"], "store_sales.csv", horizon=14)   # ranked together
+tools.forecast_series(job["job_id"], 14, path="store_sales.csv", interval_level=80)
+# Later, when store_sales.csv has grown: continue training instead of starting over.
+tools.update_trained_model(job["job_id"], "store_sales.csv")
 ```
 
-`backtest_forecast` hides the last `horizon` points, forecasts them and compares the error with a
-seasonal-naive baseline. It lets an agent **measure** which model suits the data instead of
-guessing.
+`compare_models` (and `backtest_forecast`, for one model) hides the last `horizon` points,
+forecasts them and compares the error with a seasonal-naive baseline. It lets an agent
+**measure** which model suits the data instead of guessing. `interval_level` adds a range that
+should contain the real value that share of the time, and `plot_as` saves a chart drawn by the
+library (both under `forecasts/`).
 
 ## 3. The MCP server
 
@@ -71,12 +76,14 @@ STLIB_MCP_DATA_DIR=/path/to/csv/folder s-transformers-mcp
 | `describe_model` | the model card, requirements and availability | yes |
 | `recommend_models` | every feasible model, pretrained (`ready_here`) or to train (`can_train_here`), with the reason | yes |
 | `inspect_csv` | columns with their positions, rows, dates, frequency; never the values | yes |
-| `backtest_forecast` | error of a pretrained model on the end of your own series vs a baseline | yes |
+| `backtest_forecast` | errors of a pretrained model on the end of your own series vs a baseline (relative, percent, bias) | yes |
+| `compare_models` | several models (pretrained names and trained ids) ranked on the same points | yes |
 | `train_model` | start training a model in the background; returns a job id, or warnings to show the user first (`acknowledge_warnings=true` to go ahead) | no |
+| `update_trained_model` | continue training a stored model on grown data; error before and after; keeps the old one | no |
 | `training_status` | state, epochs, losses; validation error when done (can wait up to 60 s) | yes |
 | `cancel_training` | stop a queued or running job | no |
 | `list_trained_models` | trained models stored on the server, their size and the free disk | yes |
-| `forecast_series` | the forecast with a pretrained name or a trained id, optionally saved to `forecasts/`; a summary plus a saved CSV when it has more than 500 values | no |
+| `forecast_series` | the forecast with a pretrained name or a trained id, optionally with a prediction interval, saved to `forecasts/` and drawn as a chart; a summary plus a saved CSV when it has more than 500 values | no |
 
 It also offers three resources (`stlib://models`, `stlib://models/{name}`, `stlib://capabilities`)
 and one prompt, `forecast_csv_workflow`.
@@ -132,7 +139,7 @@ options = ClaudeAgentOptions(
     tools=[],                        # no built-in tools: no shell, files or web
     allowed_tools=[f"mcp__stlib__{t}" for t in (
         "list_models", "describe_model", "recommend_models",
-        "inspect_csv", "backtest_forecast", "forecast_series")],
+        "inspect_csv", "compare_models", "forecast_series")],
     permission_mode="dontAsk",       # anything else is denied
     setting_sources=[],              # ignore user settings and hooks
     max_turns=16, max_budget_usd=0.50,
@@ -149,7 +156,7 @@ Run the whole example (it needs `ANTHROPIC_API_KEY`):
 python examples/agentic/run_agent.py
 ```
 
-It stops before any paid turn if the server is not connected with exactly its ten tools. After
+It stops before any paid turn if the server is not connected with exactly its twelve tools. After
 the run it checks the outcome **in code**: a pretrained model, the right columns and horizon,
 finite values and, on the demo data, a lower error than the seasonal-naive baseline on 14
 held-out days that the agent cannot read. It writes `summary.json`, `transcript.jsonl` and

@@ -54,6 +54,10 @@ class PretrainedZeroShotModel(BaseTransformerModel):
     #: Sentinel read by the benchmark engine to inject the dataset scaler.
     _is_pretrained_zeroshot: bool = True
 
+    #: Whether :meth:`_run_pretrained_quantiles` is implemented, i.e. whether
+    #: ``predict`` can return quantile forecasts (``return_quantiles=True``).
+    supports_quantiles: bool = False
+
     def __init__(self, config: Dict[str, Any]) -> None:
         """Store the config and register a frozen dummy parameter.
 
@@ -161,6 +165,11 @@ class PretrainedZeroShotModel(BaseTransformerModel):
             batch: ``ForecastInput`` or a mapping with at least an ``x`` key.
             device: Target computation device (e.g. ``"cuda"`` or ``"cpu"``).
 
+        With ``return_quantiles=True`` and a model that supports it, the
+        point forecast is the median and ``quantiles`` holds every quantile
+        forecast, ``(B, Q, pred_len, C)``, with the levels in
+        ``metadata["quantile_levels"]``.
+
         Returns:
             ``ForecastOutput`` with ``prediction`` shape ``(B, pred_len, C)``
             in the engine's scaled space.
@@ -180,17 +189,26 @@ class PretrainedZeroShotModel(BaseTransformerModel):
             x_orig = x_np
 
         # Step 2: pretrained inference (original scale in, original scale out)
-        pred_orig = self._run_pretrained_predict(x_orig, device_str)  # (B, pred_len, C)
-
-        # Step 3: forward-scale → engine's normalised space
-        if scaler is not None:
-            pred_np = scaler.transform(
-                pred_orig.reshape(-1, C)
-            ).reshape(pred_orig.shape)
+        quantiles_orig, levels = None, None
+        if inputs.return_quantiles and self.supports_quantiles:
+            quantiles_orig, levels = self._run_pretrained_quantiles(x_orig, device_str)  # (B, Q, pred_len, C)
+            if 0.5 not in levels:
+                raise ValueError(f"{type(self).__name__} quantile levels do not include 0.5: {levels}")
+            pred_orig = quantiles_orig[:, levels.index(0.5)]
         else:
-            pred_np = pred_orig
+            pred_orig = self._run_pretrained_predict(x_orig, device_str)  # (B, pred_len, C)
 
-        return ForecastOutput(prediction=torch.tensor(pred_np, dtype=torch.float32))
+        # Step 3: forward-scale → engine's normalised space (an affine map per
+        # channel, so quantiles stay quantiles)
+        def to_engine(a: np.ndarray) -> np.ndarray:
+            """Scale ``a`` (any leading shape, channels last) with the injected scaler."""
+            return scaler.transform(a.reshape(-1, C)).reshape(a.shape) if scaler is not None else a
+
+        out = ForecastOutput(prediction=torch.tensor(to_engine(pred_orig), dtype=torch.float32))
+        if quantiles_orig is not None:
+            out.quantiles = torch.tensor(to_engine(quantiles_orig), dtype=torch.float32)
+            out.metadata["quantile_levels"] = list(levels)
+        return out
 
     # ------------------------------------------------------------------
     # Abstract inference hook
@@ -214,3 +232,20 @@ class PretrainedZeroShotModel(BaseTransformerModel):
             in the ORIGINAL value range.
         """
         raise NotImplementedError
+
+    def _run_pretrained_quantiles(self, x_orig: np.ndarray, device: str) -> Tuple[np.ndarray, list]:
+        """Quantile forecasts in original-value space (models with ``supports_quantiles``).
+
+        Args:
+            x_orig: Context window in the ORIGINAL value range, ``(B, L, C)``.
+            device: Device string.
+
+        Returns:
+            ``(quantiles, levels)``: array ``(B, Q, pred_len, C)`` in the
+            original value range and the ``Q`` quantile levels (ascending,
+            including 0.5).
+
+        Raises:
+            NotImplementedError: The model only gives point forecasts.
+        """
+        raise NotImplementedError(f"{type(self).__name__} does not provide quantile forecasts.")

@@ -305,15 +305,16 @@ claude mcp add stlib -e STLIB_MCP_DATA_DIR="$PWD" -- python -m s_transformers_li
 |---|---|
 | `list_models`, `describe_model`, `recommend_models` | Discover the models, read their cards, get candidates for a task |
 | `inspect_csv` | Columns, rows, dates and frequency of a CSV (never its values) |
-| `backtest_forecast` | Error of a pretrained model on the end of your own series vs a seasonal-naive baseline |
+| `backtest_forecast`, `compare_models` | Error of one pretrained model on the end of your own series, or a ranking of several models (pretrained and trained) in one call: relative to a seasonal-naive baseline, as a percentage, and its bias |
 | `train_model`, `training_status`, `cancel_training`, `list_trained_models` | Train any other model in the background, follow it, stop it, list the trained models |
-| `forecast_series` | The forecast, in your data's units, with a pretrained model or a trained model id, optionally saved as CSV |
+| `update_trained_model` | Continue training a stored model when the data has grown; reports its error before and after, keeps the old model |
+| `forecast_series` | The forecast, in your data's units, with a pretrained model or a trained model id; optionally a prediction interval (`interval_level`), a CSV and a chart (`plot_as`) |
 
 The tools never forecast with an untrained model, only read files under `STLIB_MCP_DATA_DIR`, treat column and file names as data (never as instructions), warn before training a model that may not be needed or may not fit on disk (and never delete one), keep their answers short, log every call, and every error says what failed, why and what to do. The same functions are available in Python (`s_transformers_lib.agent.tools`), together with the selection API (`recommend_models`, `describe_model`, `check_availability`, `model_config_schema`).
 
 - `examples/agentic_quickstart.ipynb`: the three layers (Python API, MCP server, Claude agent) step by step.
 - `examples/agentic/`: a complete Claude Agent SDK example with a least-privilege configuration, verification in code against held-out data, and outputs (`summary.json`, `transcript.jsonl`, `forecast.csv`).
-- `examples/agentic/evals/`: 14 realistic tasks to evaluate an agent that uses these tools, scored in code, with cost and tool-error counts.
+- `examples/agentic/evals/`: 17 realistic tasks to evaluate an agent that uses these tools, scored in code, with cost and tool-error counts.
 - Documentation: *Forecast with an AI agent* (tutorial) and *The agentic layer* (explanation).
 
 ## Installation

@@ -138,6 +138,18 @@ class TestChronos2Predict:
         assert out.prediction.shape == (2, 5, 3)
         assert torch.isfinite(out.prediction).all()
 
+    @pytest.mark.parametrize("multivariate", [True, False])
+    def test_quantiles_on_request(self, multivariate):
+        """return_quantiles=True gives (B, Q, pred_len, C) quantiles, their levels, and the median as prediction."""
+        model, _ = _model_with_stub(multivariate)
+        x = torch.randn(2, 16, 3)
+        out = model.predict({"x": x, "return_quantiles": True})
+        assert out.quantiles.shape == (2, 9, 5, 3)
+        assert out.metadata["quantile_levels"] == [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+        assert torch.equal(out.prediction, out.quantiles[:, 4])
+        assert torch.allclose(out.prediction, x[:, -1:, :].expand(-1, 5, -1))  # channel order kept
+        assert torch.equal(out.quantiles[1, 2], torch.full((5, 3), 2.0))
+
     def test_train_and_eval_steps_are_noops(self):
         """Zero-shot: train_step / eval_step do nothing and return NaN."""
         model, _ = _model_with_stub(True)

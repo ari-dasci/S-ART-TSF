@@ -79,21 +79,21 @@ info = tools.inspect_csv("store_sales.csv")
 {k: info[k] for k in ("n_rows", "numeric_columns", "timestamp_column", "start", "end", "frequency", "season_length")}"""),
     ("md", """### Measure before choosing
 
-`backtest_forecast` hides the last 14 days (here, twice: two consecutive windows), forecasts
-them, and compares with a seasonal-naive baseline (the same weekday one week earlier).
-`relative_mae` below 1 beats the baseline."""),
+`compare_models` ranks several models in one call. Each pretrained model forecasts the last
+14 days (here twice: two consecutive windows) and is compared with a seasonal-naive baseline
+(the same weekday one week earlier): `relative_mae` below 1 beats it, `percent_error` is the
+average error as a percentage of the sales, and `bias_percent` says whether the model
+forecasts too high (+) or too low (-)."""),
     ("code", """ready = [r["model"] for r in rows if r["ready"]]
-scores = {}
-for name in ready:
-    bt = tools.backtest_forecast(name, "store_sales.csv", horizon=14, n_windows=2)
-    scores[name] = bt["errors"]["mean_relative_mae"]
-    print(f"{name:13s} mean relative MAE = {scores[name]:.3f}   ({bt['baseline']})")
-print("best pretrained:", min(scores, key=scores.get))"""),
+cmp = tools.compare_models(ready, "store_sales.csv", horizon=14, n_windows=2)
+print(cmp["baseline"])
+pd.DataFrame(cmp["ranking"]).set_index("rank")[["model", "mean_relative_mae", "mean_percent_error", "mean_bias_percent"]]"""),
     ("md", """### Train a model that needs training
 
 `recommend_models` also lists the 27 models that are trained on the user's data. `train_model`
 starts the training in the background and returns at once; `training_status` follows it. The
-trained model is scored on held-out data exactly like a backtest, so the numbers compare."""),
+trained model is scored on its held-out data (the last 2 x 14 days, as in the comparison
+above), so `compare_models` can rank it with the pretrained models."""),
     ("code", """rec = tools.recommend_models(horizon=14, n_channels=2, top_k=5)
 print("pretrained:     ", [(c["name"], c["ready_here"]) for c in rec["pretrained"]])
 print("needs training: ", [(c["name"], c["can_train_here"]) for c in rec["needs_training"]])
@@ -103,13 +103,30 @@ status = job
 while status["state"] in ("queued", "running"):
     status = tools.training_status(job["job_id"], wait_seconds=30)
     print(f"{status['state']:9s} epoch {status['epoch']:2d}  {status['message']}")
-scores[job["job_id"]] = status["result"]["validation_errors"]["mean_relative_mae"]
-print(f"trained itransformer: mean relative MAE = {scores[job['job_id']]:.3f} ({status['result']['stopped']})")
-best = min(scores, key=scores.get)
-print("best overall:", best)"""),
-    ("code", """out = tools.forecast_series(best, horizon=14, path="store_sales.csv", save_as="store_sales_forecast.csv")
-print("saved to", out["saved_to"], "| model:", out["model"], "| trained id:", out["trained_model_id"])
-pd.DataFrame(out["forecast"], index=pd.to_datetime(out["timestamps"])).round(1).head(7)"""),
+print("stopped:", status["result"]["stopped"])
+cmp = tools.compare_models([job["job_id"], *ready], "store_sales.csv", horizon=14)
+best = cmp["best"]
+print("best overall:", best)
+pd.DataFrame(cmp["ranking"]).set_index("rank")[["model", "kind", "mean_relative_mae", "mean_percent_error", "mean_bias_percent"]]"""),
+    ("md", """### Forecast with an interval and a chart
+
+`interval_level=80` adds a range per day that should contain the real value 80% of the time
+(pretrained models take it from their own quantile forecasts; trained models estimate it from
+their validation errors). `plot_as` saves a chart drawn by the library."""),
+    ("code", """out = tools.forecast_series(best, horizon=14, path="store_sales.csv", save_as="store_sales_forecast.csv",
+                            interval_level=80, plot_as="store_sales_forecast.png")
+print("saved to", out["saved_to"], "and", out["plot_saved_to"], "| model:", out["model"],
+      "| trained id:", out["trained_model_id"])
+print("interval:", out["interval"]["method"])
+table = pd.DataFrame({"forecast": out["forecast"]["store_a"], "lower 80%": out["interval"]["lower"]["store_a"],
+                      "upper 80%": out["interval"]["upper"]["store_a"]}, index=pd.to_datetime(out["timestamps"]))
+table.round(1).head(7)"""),
+    ("code", """from IPython.display import Image
+Image(filename=str(DATA_DIR / out["plot_saved_to"]))"""),
+    ("md", """When new observations arrive, `update_trained_model` continues training a stored model on
+the grown file (same columns, horizon and settings) and reports its error before and after.
+Here the file has not grown, so the tool asks first instead of training:"""),
+    ("code", """tools.update_trained_model(job["job_id"], "store_sales.csv")["warnings"]"""),
     ("md", """Errors are meant to be read by an agent: each one says what failed, why, and what to do instead."""),
     ("code", """for call in (lambda: tools.forecast_series("patchtst", 14, path="store_sales.csv"),
              lambda: tools.describe_model("chronos_bollt"),
@@ -130,7 +147,7 @@ async with Client(server) as client:
     listed = (await client.list_tools()).tools
     for t in listed:
         ro = "read-only" if t.annotations.read_only_hint else "writes"
-        print(f"{t.name:18s} [{ro:9s}] {t.description[:90]}")
+        print(f"{t.name:21s} [{ro:9s}] {t.description[:90]}")
     result = await client.call_tool("forecast_series", {"model": "patchtst", "horizon": 7, "path": "store_sales.csv"})
     print("\\nis_error:", result.is_error, "->", result.content[0].text[:160])"""),
     ("code", """schema = next(t for t in listed if t.name == "forecast_series").input_schema
@@ -138,8 +155,8 @@ async with Client(server) as client:
     ("md", """## 3. A Claude agent using the server
 
 `examples/agentic/run_agent.py` starts Claude through the Claude Agent SDK with **only**
-this server's ten tools (no shell, files or web), a $0.50 budget and a short system prompt.
-Claude inspects the CSV, backtests candidates, forecasts with the best one, and the host
+this server's twelve tools (no shell, files or web), a $0.50 budget and a short system prompt.
+Claude inspects the CSV, compares candidates, forecasts with the best one, and the host
 verifies the result in code against 14 held-out days the agent never sees.
 
 This cell needs `ANTHROPIC_API_KEY`; without it, it only prints the command."""),

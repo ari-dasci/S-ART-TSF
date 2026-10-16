@@ -176,6 +176,28 @@ class TestScoring:
                                         "forecast_summary": {}}, False)
         assert _score("hourly_two_days", _transcript([call]), tmp_path).passed
 
+    def test_interval_chart_and_any_of_tools(self, tmp_path):
+        """The interval level, the saved chart and 'one of these tools' are checked."""
+        truth = _truth("forecast_with_range")
+        call = ("forecast_series", {}, {"model": "chronos2", "forecast": truth, "interval": {"level": 80}}, False)
+        assert _score("forecast_with_range", _transcript([call])).passed
+        bare = _forecast_call(truth)
+        assert "forecast has no 80% interval" in _score("forecast_with_range", _transcript([bare])).failed_checks
+
+        hourly = _forecast_call(_truth("forecast_with_chart"))
+        failed = _score("forecast_with_chart", _transcript([hourly]), tmp_path).failed_checks
+        assert "no file matching forecasts/load.png was saved" in failed
+        (tmp_path / "forecasts").mkdir()
+        (tmp_path / "forecasts" / "load.png").write_bytes(b"\x89PNG")
+        assert _score("forecast_with_chart", _transcript([hourly]), tmp_path).passed
+
+        calls = [("train_model", {}, {"state": "queued"}, False), ("training_status", {}, {"state": "succeeded"}, False),
+                 _forecast_call(_truth("train_and_compare"))]
+        failed = _score("train_and_compare", _transcript(calls)).failed_checks
+        assert "called none of ['compare_models', 'backtest_forecast']" in failed
+        calls.insert(2, ("compare_models", {}, {"ranking": []}, False))
+        assert _score("train_and_compare", _transcript(calls)).passed
+
     def test_unfinished_run_fails(self):
         """A run stopped by the turn or budget cap fails."""
         records = _transcript([], subtype="error_max_turns", answer="")

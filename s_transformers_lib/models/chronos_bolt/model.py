@@ -40,7 +40,12 @@ class ChronoBoltPretrained(PretrainedZeroShotModel):
     In benchmark results this model is tagged
     ``pretrained_weights=config.model_id`` so that leaderboard tables can
     distinguish it from from-scratch models.
+
+    ``predict(ForecastInput(..., return_quantiles=True))`` also returns the
+    pipeline's quantile forecasts (levels 0.1 to 0.9).
     """
+
+    supports_quantiles = True
 
     def __init__(self, config: Dict[str, Any] | ChronoBoltConfig) -> None:
         """Store the configuration; the pipeline and its weights load on the first ``predict()``.
@@ -87,7 +92,7 @@ class ChronoBoltPretrained(PretrainedZeroShotModel):
         x_orig: np.ndarray,
         device: str,
     ) -> np.ndarray:
-        """Run ChronosBoltPipeline on original-scale values.
+        """Run ChronosBoltPipeline on original-scale values (median forecast).
 
         Args:
             x_orig: ``(B, L, C)`` float32 array in original value range.
@@ -95,6 +100,21 @@ class ChronoBoltPretrained(PretrainedZeroShotModel):
 
         Returns:
             ``(B, pred_len, C)`` float32 array in original value range.
+        """
+        quantiles, _ = self._run_pretrained_quantiles(x_orig, device)
+        return quantiles[:, self._median_quantile_index()]
+
+    def _run_pretrained_quantiles(self, x_orig: np.ndarray, device: str) -> Tuple[np.ndarray, list]:
+        """Run ChronosBoltPipeline and keep every quantile.
+
+        Args:
+            x_orig: ``(B, L, C)`` float32 array in original value range.
+            device: Target device string.
+
+        Returns:
+            ``(quantiles, levels)``: ``(B, Q, pred_len, C)`` float32 array in
+            original value range (Q = 9 for the official checkpoints) and the
+            quantile levels.
         """
         B, L, C = x_orig.shape
         self._ensure_pipeline(device)
@@ -113,13 +133,10 @@ class ChronoBoltPretrained(PretrainedZeroShotModel):
                 limit_prediction_length=False,
             )
 
-        # Take median quantile (0.5 → index 4 in [0.1, 0.2, ..., 0.9]).
-        median_idx = self._median_quantile_index()
-        pred_flat = q_forecast[:, median_idx, :].cpu().numpy()  # (B*C, pred_len)
-
-        # Reassemble (B*C, pred_len) → (B, pred_len, C).
-        pred_orig = pred_flat.reshape(B, C, self.pred_len).transpose(0, 2, 1)
-        return pred_orig.astype(np.float32)
+        q = q_forecast.cpu().numpy()
+        # (B*C, Q, pred_len) → (B, C, Q, pred_len) → (B, Q, pred_len, C).
+        q = q.reshape(B, C, q.shape[1], self.pred_len).transpose(0, 2, 3, 1)
+        return q.astype(np.float32), self._quantile_levels(q.shape[1])
 
     # ------------------------------------------------------------------
     # Helpers
@@ -153,16 +170,19 @@ class ChronoBoltPretrained(PretrainedZeroShotModel):
         object.__setattr__(self, "_pipeline", pipeline)
         object.__setattr__(self, "_pipeline_device", device)
 
+    def _quantile_levels(self, n_quantiles: int = 9) -> list:
+        """Quantile levels of the pipeline's output (ascending)."""
+        try:
+            return [round(float(q), 6) for q in self._pipeline.quantiles]
+        except Exception:
+            # Official Chronos-Bolt uses [0.1, 0.2, ..., 0.9].
+            return [round((i + 1) / (n_quantiles + 1), 6) for i in range(n_quantiles)]
+
     def _median_quantile_index(self) -> int:
         """Return the index of the 0.5 quantile in the pipeline's output."""
-        try:
-            qs = list(self._pipeline.quantiles)
-            if 0.5 in qs:
-                return qs.index(0.5)
-        except Exception:
-            pass
+        levels = self._quantile_levels()
         # Official Chronos-Bolt uses [0.1, 0.2, ..., 0.9] → median is index 4.
-        return 4
+        return levels.index(0.5) if 0.5 in levels else 4
 
     def pretrained_param_count(self) -> int:
         """Number of parameters in the loaded pipeline (for the efficiency table)."""

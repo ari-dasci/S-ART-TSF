@@ -57,7 +57,23 @@ LIMITS: dict[str, int] = {
     "max_backtest_windows": 5,
     "inline_values": 500,  # forecasts larger than this come back as a summary plus a CSV file
     "list_page": 200,  # columns / models listed per call
+    "max_compare_models": 8,
+    "max_plot_columns": 6,  # series drawn in one chart
 }
+
+#: Prediction-interval levels (percent) a forecast can carry. Pretrained models
+#: offer those their quantiles allow; trained models those their validation
+#: windows can estimate.
+INTERVAL_LEVELS: tuple[int, ...] = (50, 60, 70, 80, 90, 95, 98)
+
+#: How to read the error measures (returned with them, for the agent and the user).
+ERROR_LEGEND = (
+    "relative_mae = model error / seasonal-naive error (below 1 beats repeating the last season); "
+    "percent_error = average absolute error as a percentage of the actual values; "
+    "bias_percent = average signed error as a percentage of the actual values (positive: forecasts too "
+    "high, negative: too low); interval_coverage = share of actual values inside the prediction interval "
+    "(ideally close to its level)"
+)
 
 #: Longest user-derived text (column or file name) shown to the agent unchanged.
 MAX_LABEL_CHARS = 200
@@ -69,7 +85,9 @@ TOOL_NAMES: tuple[str, ...] = (
     "recommend_models",
     "inspect_csv",
     "backtest_forecast",
+    "compare_models",
     "train_model",
+    "update_trained_model",
     "training_status",
     "cancel_training",
     "list_trained_models",
@@ -593,6 +611,120 @@ def _predict(key: str, history: np.ndarray, horizon: int, context: int) -> tuple
     return pred.astype(np.float64), device
 
 
+def _gives_quantiles(key: str) -> bool:
+    """Whether the pretrained model ``key`` can return quantile forecasts."""
+    from ..models import get_model_class  # noqa: PLC0415
+
+    try:
+        return bool(getattr(get_model_class(key), "supports_quantiles", False))
+    except Exception:  # noqa: BLE001 - a model whose module does not import gives none
+        return False
+
+
+def _interval_models() -> list[str]:
+    """Pretrained models that give prediction intervals and can run here."""
+    return [n for n, c in sorted(load_capabilities().items())
+            if c.is_pretrained_zeroshot and _gives_quantiles(n) and check_availability(n).can_forecast_zero_shot]
+
+
+def _check_interval_level(level: int | None) -> None:
+    """Validate ``interval_level`` (``None`` means no interval)."""
+    if level is not None and level not in INTERVAL_LEVELS:
+        raise AgentToolError(
+            f"Invalid interval_level {level!r}",
+            f"it must be one of {list(INTERVAL_LEVELS)} (percent)",
+            "use 80 for a typical prediction interval, or omit it",
+        )
+
+
+def interval_quantiles(level: int) -> tuple[float, float]:
+    """Lower and upper quantile levels of a central ``level`` % interval (e.g. 80 -> 0.1, 0.9)."""
+    tail = round((100 - level) / 200, 6)
+    return tail, round(1 - tail, 6)
+
+
+def _predict_quantiles(key: str, history: np.ndarray, horizon: int, context: int
+                       ) -> tuple[np.ndarray, list[float], str]:
+    """Quantile forecasts of a pretrained model from the last ``context`` rows of ``history`` ``(T, C)``.
+
+    Returns:
+        ``(quantiles (Q, horizon, C), levels, device)`` in the original units.
+
+    Raises:
+        AgentToolError: The model gives point forecasts only, or fails.
+    """
+    import torch  # noqa: PLC0415
+
+    from ..interfaces.forecasting import ForecastInput  # noqa: PLC0415
+
+    if not _gives_quantiles(key):
+        raise AgentToolError(
+            f"{key} gives no prediction intervals",
+            f"{key} only produces point forecasts",
+            f"omit interval_level, or use a model that gives intervals: {_interval_models()} "
+            "(or a model trained with train_model)",
+        )
+    device = _device()
+    x = torch.tensor(history[-context:][None], dtype=torch.float32)  # (1, context, C)
+    with _INFERENCE_LOCK, torch.no_grad():
+        model = _get_model(key, horizon, history.shape[1], context)
+        try:
+            out = model.predict(ForecastInput(x=x, return_quantiles=True), device=device)
+        except ImportError as exc:
+            raise AgentToolError(
+                f"{key} could not start",
+                f"its runtime packages failed to import ({exc})",
+                "reinstall them with pip install 's-transformers-lib[pretrained]', or use another pretrained model",
+            ) from exc
+    q = out.quantiles[0].cpu().numpy()  # (Q, horizon, C)
+    levels = [round(float(v), 6) for v in out.metadata["quantile_levels"]]
+    if q.shape != (len(levels), horizon, history.shape[1]) or not np.isfinite(q).all():
+        raise AgentToolError(
+            f"{key} returned unusable quantiles",
+            f"expected {len(levels)} x {horizon} finite values per column, got shape {q.shape} or non-finite values",
+            "omit interval_level, or try another pretrained model",
+        )
+    return q.astype(np.float64), levels, device
+
+
+def _quantile_interval(key: str, q: np.ndarray, levels: list[float], level: int) -> tuple[np.ndarray, np.ndarray]:
+    """``(lower, upper)`` ``(horizon, C)`` of a ``level`` % interval from quantile forecasts.
+
+    Raises:
+        AgentToolError: The model's quantiles do not include the needed levels.
+    """
+    lo, hi = interval_quantiles(level)
+    if lo not in levels or hi not in levels:
+        offered = [lv for lv in INTERVAL_LEVELS if set(interval_quantiles(lv)) <= set(levels)]
+        raise AgentToolError(
+            f"{key} cannot give a {level}% interval",
+            f"its quantile levels are {levels}; a {level}% interval needs {lo} and {hi}",
+            f"use interval_level in {offered}",
+        )
+    return q[levels.index(lo)], q[levels.index(hi)]
+
+
+def _forecast_with_interval(key: str, history: np.ndarray, horizon: int, context: int, level: int | None
+                            ) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None, str]:
+    """Pretrained forecast plus, when ``level`` is set, its interval.
+
+    Returns:
+        ``(forecast, lower, upper, device)``; the forecast is the median when an
+        interval is asked for; ``lower`` / ``upper`` are ``None`` without one.
+    """
+    if level is None:
+        pred, device = _predict(key, history, horizon, context)
+        return pred, None, None, device
+    q, levels, device = _predict_quantiles(key, history, horizon, context)
+    lower, upper = _quantile_interval(key, q, levels, level)
+    return q[levels.index(0.5)], lower, upper, device
+
+
+def _coverage(actual: np.ndarray, lower: np.ndarray, upper: np.ndarray) -> float:
+    """Share of ``actual`` values inside ``[lower, upper]``."""
+    return float(f"{np.mean((actual >= lower) & (actual <= upper)):.4g}")
+
+
 def _check_horizon(horizon: int, n_columns: int) -> None:
     """Validate the horizon against :data:`LIMITS`."""
     if not isinstance(horizon, int) or horizon < 1 or horizon > LIMITS["max_horizon"]:
@@ -772,10 +904,11 @@ def recommend_models(
         "pretrained": pretrained,
         "needs_training": trainable[: max(1, min(int(top_k), 32))],
         "needs_training_total": len(trainable),
-        "how_to_choose": "Neither list is an accuracy ranking. Pretrained models are ready at once: compare "
-                         "them with backtest_forecast. Models that need training take minutes to hours; "
-                         "train_model reports their validation error on the same scale (relative to a "
-                         "seasonal-naive baseline), so the numbers can be compared.",
+        "how_to_choose": "Neither list is an accuracy ranking. Pretrained models are ready at once: rank "
+                         "them with compare_models (backtest_forecast measures one). Models that need "
+                         "training take minutes to hours; train_model reports their validation error on the "
+                         "same scale (relative to a seasonal-naive baseline), and compare_models ranks trained "
+                         "ids together with pretrained names.",
     }
 
 
@@ -852,20 +985,96 @@ def inspect_csv(path: str, timestamp_column: str | None = None, offset: int = 0,
 
 
 def _errors(actual: np.ndarray, forecast: np.ndarray, baseline: np.ndarray, columns: list[str]) -> dict[str, Any]:
-    """MAE / RMSE of the model and of the baseline, per column and averaged."""
+    """Error measures of the model and of the baseline, per column and averaged.
+
+    Per column: ``mae`` and ``rmse`` (original units), ``baseline_mae``,
+    ``relative_mae`` (``mae / baseline_mae``), ``percent_error`` (sum of
+    absolute errors over sum of absolute actual values, in percent: unlike a
+    per-point percentage it stays defined when some actual values are 0) and
+    ``bias_percent`` (sum of forecast minus actual over the same denominator:
+    positive when the model forecasts too high). Averages over columns:
+    ``mean_relative_mae``, ``mean_percent_error``, ``mean_bias_percent``.
+    """
     out: dict[str, Any] = {"per_column": {}}
     for i, col in enumerate(columns):
-        mae = float(np.mean(np.abs(actual[:, i] - forecast[:, i])))
+        err = forecast[:, i] - actual[:, i]
+        mae = float(np.mean(np.abs(err)))
         base = float(np.mean(np.abs(actual[:, i] - baseline[:, i])))
+        scale = float(np.sum(np.abs(actual[:, i])))
         out["per_column"][col] = {
             "mae": float(f"{mae:.6g}"),
-            "rmse": float(f"{math.sqrt(np.mean((actual[:, i] - forecast[:, i]) ** 2)):.6g}"),
+            "rmse": float(f"{math.sqrt(np.mean(err ** 2)):.6g}"),
             "baseline_mae": float(f"{base:.6g}"),
             "relative_mae": float(f"{mae / base:.4g}") if base > 0 else None,
+            "percent_error": float(f"{100 * np.sum(np.abs(err)) / scale:.4g}") if scale > 0 else None,
+            "bias_percent": float(f"{100 * np.sum(err) / scale:.4g}") if scale > 0 else None,
         }
-    rel = [v["relative_mae"] for v in out["per_column"].values() if v["relative_mae"] is not None]
-    out["mean_relative_mae"] = float(f"{np.mean(rel):.4g}") if rel else None
+    for name, field_ in (("mean_relative_mae", "relative_mae"), ("mean_percent_error", "percent_error"),
+                         ("mean_bias_percent", "bias_percent")):
+        vals = [v[field_] for v in out["per_column"].values() if v[field_] is not None]
+        out[name] = float(f"{np.mean(vals):.4g}") if vals else None
     return out
+
+
+def _backtest(key: str, data: dict[str, Any], horizon: int, n_windows: int, context_length: int | None,
+              interval_level: int | None) -> dict[str, Any]:
+    """Backtest the pretrained model ``key`` on the end of loaded series ``data``.
+
+    The last ``n_windows`` blocks of ``horizon`` points are hidden in turn and
+    forecast from the history before them; the forecasts are compared with the
+    truth and with a seasonal-naive baseline.
+
+    Returns:
+        ``{"errors", "season", "context", "device"}``; with ``interval_level``
+        the errors also carry ``interval_level`` and ``interval_coverage``
+        (overall and per column).
+    """
+    values = data["values"]
+    if not 1 <= n_windows <= LIMITS["max_backtest_windows"]:
+        raise AgentToolError(
+            f"Invalid n_windows {n_windows}",
+            f"it must be between 1 and {LIMITS['max_backtest_windows']}",
+            "use 1 to 3 windows",
+        )
+    season = _season_length(data["frequency"])
+    needed = LIMITS["min_history"] + n_windows * horizon
+    if len(values) < max(needed, season + n_windows * horizon):
+        raise AgentToolError(
+            "Cannot backtest",
+            f"{len(values)} observations are too few to hide {n_windows} x {horizon} points and keep "
+            "enough history before them",
+            "use a shorter horizon or fewer windows",
+        )
+    actual, forecast, baseline, lowers, uppers = [], [], [], [], []
+    device = "cpu"
+    # One context length for every window (fixed by the shortest history), so
+    # the same loaded model serves all of them.
+    context = _context_length(key, len(values) - n_windows * horizon, context_length)
+    for w in range(n_windows, 0, -1):
+        cut = len(values) - w * horizon
+        history = values[:cut]
+        pred, lower, upper, device = _forecast_with_interval(key, history, horizon, context, interval_level)
+        forecast.append(pred)
+        actual.append(values[cut:cut + horizon])
+        lowers.append(lower)
+        uppers.append(upper)
+        # Seasonal naive: repeat the last observed season.
+        last_season = history[-season:]
+        baseline.append(np.vstack([last_season] * math.ceil(horizon / season))[:horizon])
+    truth = np.vstack(actual)
+    errors = _errors(truth, np.vstack(forecast), np.vstack(baseline), data["labels"])
+    if interval_level is not None:
+        lower, upper = np.vstack(lowers), np.vstack(uppers)
+        errors["interval_level"] = interval_level
+        errors["interval_coverage"] = _coverage(truth, lower, upper)
+        for i, col in enumerate(data["labels"]):
+            errors["per_column"][col]["interval_coverage"] = _coverage(truth[:, i], lower[:, i], upper[:, i])
+    return {"errors": errors, "season": season, "context": context, "device": device}
+
+
+def _baseline_text(season: int) -> str:
+    """Name of the seasonal-naive baseline used for ``season``."""
+    return f"seasonal naive with season {season}" + (" (plain naive: no frequency detected)" if season == 1 else "")
 
 
 def backtest_forecast(
@@ -877,6 +1086,7 @@ def backtest_forecast(
     n_windows: int = 1,
     context_length: int | None = None,
     fill_missing: str = "linear",
+    interval_level: int | None = None,
 ) -> dict[str, Any]:
     """Measure how well a pretrained model forecasts the end of the user's own series.
 
@@ -884,7 +1094,8 @@ def backtest_forecast(
     points) are hidden, forecast from the history before them, and compared with
     the truth and with a seasonal-naive baseline (the value one season earlier;
     the season comes from the detected frequency, e.g. 7 for daily data).
-    ``relative_mae`` below 1 means the model beats the baseline.
+    ``relative_mae`` below 1 means the model beats the baseline. To compare
+    several models at once, use :func:`compare_models`.
 
     Args:
         model: Pretrained model name.
@@ -895,10 +1106,13 @@ def backtest_forecast(
         n_windows: Number of consecutive hidden blocks (1-5).
         context_length: History given to the model (default: as much as it accepts).
         fill_missing: ``"linear"`` (default), ``"ffill"`` or ``"error"``.
+        interval_level: Also check a prediction interval of this level
+            (percent, one of :data:`INTERVAL_LEVELS`): ``interval_coverage``
+            is the share of hidden values that fell inside it.
 
     Returns:
-        ``{"model", "horizon", "n_windows", "errors", "baseline", "notes",
-        "provenance"}``. No series values are returned.
+        ``{"model", "horizon", "n_windows", "columns", "errors", "baseline",
+        "legend", "notes", "provenance"}``. No series values are returned.
     """
     from .training import is_trained_model_id  # noqa: PLC0415
 
@@ -906,52 +1120,199 @@ def backtest_forecast(
         raise AgentToolError(
             f"Cannot backtest the trained model {model!r}",
             "it was tuned on the end of the series (early stopping), so backtesting there would be optimistic",
-            "use its validation errors from training_status or list_trained_models instead",
+            "use its validation errors from training_status or list_trained_models, or compare_models",
         )
     key = _require_pretrained(model)
-    if not 1 <= n_windows <= LIMITS["max_backtest_windows"]:
-        raise AgentToolError(
-            f"Invalid n_windows {n_windows}",
-            f"it must be between 1 and {LIMITS['max_backtest_windows']}",
-            "use 1 to 3 windows",
-        )
+    _check_interval_level(interval_level)
     data = _load_series(path, None, columns, timestamp_column, fill_missing)
-    values, cols = data["values"], data["columns"]
-    _check_horizon(horizon, len(cols))
-    season = _season_length(data["frequency"])
-    needed = LIMITS["min_history"] + n_windows * horizon
-    if len(values) < max(needed, season + n_windows * horizon):
-        raise AgentToolError(
-            "Cannot backtest",
-            f"{len(values)} observations are too few to hide {n_windows} x {horizon} points and keep "
-            "enough history before them",
-            "use a shorter horizon or fewer windows",
-        )
-    actual, forecast, baseline = [], [], []
-    device = "cpu"
-    # One context length for every window (fixed by the shortest history), so
-    # the same loaded model serves all of them.
-    context = _context_length(key, len(values) - n_windows * horizon, context_length)
-    for w in range(n_windows, 0, -1):
-        cut = len(values) - w * horizon
-        history = values[:cut]
-        pred, device = _predict(key, history, horizon, context)
-        forecast.append(pred)
-        actual.append(values[cut:cut + horizon])
-        # Seasonal naive: repeat the last observed season.
-        last_season = history[-season:]
-        baseline.append(np.vstack([last_season] * math.ceil(horizon / season))[:horizon])
-    errors = _errors(np.vstack(actual), np.vstack(forecast), np.vstack(baseline), data["labels"])
+    _check_horizon(horizon, len(data["columns"]))
+    run = _backtest(key, data, horizon, n_windows, context_length, interval_level)
     return {
         "model": key,
         "horizon": horizon,
         "n_windows": n_windows,
         "columns": data["labels"],
-        "errors": errors,
-        "baseline": f"seasonal naive with season {season}" + (" (plain naive: no frequency detected)" if season == 1 else ""),
+        "errors": run["errors"],
+        "baseline": _baseline_text(run["season"]),
+        "legend": ERROR_LEGEND,
         "notes": data["notes"],
-        "provenance": _provenance(key, device, context),
+        "provenance": _provenance(key, run["device"], run["context"]),
     }
+
+
+def compare_models(
+    models: list[str],
+    path: str,
+    horizon: int,
+    columns: list[str] | None = None,
+    timestamp_column: str | None = None,
+    n_windows: int | None = None,
+    context_length: int | None = None,
+    fill_missing: str = "linear",
+    interval_level: int | None = None,
+    response_format: str = "concise",
+) -> dict[str, Any]:
+    """Rank several models on the same series and horizon, in one call.
+
+    Pretrained models are backtested on the last ``n_windows`` blocks of
+    ``horizon`` points (as in :func:`backtest_forecast`). Trained models (ids
+    from ``train_model``) report their errors on the validation part held out
+    during training, which is the same stretch of data when they were trained
+    on this file; those numbers are slightly optimistic, because the same
+    points chose when to stop training. Models that cannot be measured are
+    listed in ``skipped`` with the reason; the others are ranked by
+    ``mean_relative_mae``.
+
+    Args:
+        models: Pretrained model names and/or trained model ids (1-8).
+        path: CSV path relative to the data directory.
+        horizon: Steps per hidden block (the horizon you will forecast).
+        columns: Numeric columns to evaluate (default: all numeric).
+        timestamp_column: Date column; detected automatically when omitted.
+        n_windows: Hidden blocks for the pretrained models (1-5). Default: the
+            trained models' validation blocks, so every model is measured on
+            the same points (1 when only pretrained models are compared).
+        context_length: History given to the pretrained models.
+        fill_missing: ``"linear"`` (default), ``"ffill"`` or ``"error"``.
+        interval_level: Also check prediction intervals of this level
+            (percent): ``interval_coverage`` per model.
+        response_format: ``"concise"`` (averages) or ``"detailed"`` (adds the
+            errors per column).
+
+    Returns:
+        ``{"horizon", "columns", "n_windows", "ranking", "best", "skipped",
+        "baseline", "legend", "notes"}``; each ranking entry has ``rank``,
+        ``model``, ``trained_model_id``, ``kind``, ``mean_relative_mae``,
+        ``mean_percent_error``, ``mean_bias_percent``, ``measured_on`` and,
+        with ``interval_level``, ``interval_coverage``.
+    """
+    from .training import is_trained_model_id, load_meta  # noqa: PLC0415
+
+    _check_format(response_format)
+    _check_interval_level(interval_level)
+    unique = list(dict.fromkeys(models or []))
+    if not 1 <= len(unique) <= LIMITS["max_compare_models"]:
+        raise AgentToolError(
+            f"Cannot compare {len(unique)} models",
+            f"between 1 and {LIMITS['max_compare_models']} models can be compared in one call",
+            "pass a shorter list (recommend_models suggests candidates)",
+        )
+    data = _load_series(path, None, columns, timestamp_column, fill_missing)
+    _check_horizon(horizon, len(data["columns"]))
+    until = str(data["timestamps"][-1].isoformat()) if data["timestamps"] is not None else None
+    skipped: list[dict[str, str]] = []
+    notes = list(data["notes"])
+
+    trained: dict[str, dict[str, Any]] = {}
+    for name in unique:
+        if not is_trained_model_id(name):
+            continue
+        try:
+            meta = load_meta(name)
+        except AgentToolError as exc:
+            skipped.append({"model": name, "reason": f"{exc.problem}: {exc.cause}", "fix": exc.fix})
+            continue
+        problems = []
+        if meta["horizon"] != horizon:
+            problems.append(f"it forecasts {meta['horizon']} steps, not {horizon}")
+        if meta["columns"] != data["columns"]:
+            problems.append(f"it was trained on {[safe_label(c) for c in meta['columns']]}, not {data['labels']}")
+        if problems:
+            skipped.append({"model": name, "reason": "; ".join(problems),
+                            "fix": "compare models for the same horizon and columns, or train one for them"})
+        else:
+            trained[name] = meta
+    if n_windows is None:
+        blocks = [m["validation"].get("blocks", 1) for m in trained.values()]
+        n_windows = min(min(blocks) if blocks else 1, LIMITS["max_backtest_windows"])
+    windows_text = f"the last {n_windows} x {horizon} points of {safe_label(path, 120)}"
+
+    def entry(model: str, trained_id: str | None, kind: str, errors: dict[str, Any], measured_on: str) -> dict[str, Any]:
+        """One ranking row."""
+        row = {"model": model, "trained_model_id": trained_id, "kind": kind,
+               "mean_relative_mae": errors.get("mean_relative_mae"),
+               "mean_percent_error": errors.get("mean_percent_error"),
+               "mean_bias_percent": errors.get("mean_bias_percent"), "measured_on": measured_on}
+        if interval_level is not None:
+            row["interval_coverage"] = errors.get("interval_coverage")
+        if response_format == "detailed":
+            row["per_column"] = errors["per_column"]
+        return row
+
+    rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    season = _season_length(data["frequency"])
+    for name in unique:
+        if name in trained:
+            meta = trained[name]
+            on = meta["trained_on"]
+            same_data = on["path"] == path and on["rows"] == len(data["values"]) and on["data_until"] == until
+            blocks = meta["validation"].get("blocks", 1)
+            measured = (f"validation during training: the last {blocks} x {horizon} points of the data it was "
+                        "trained on (slightly optimistic: they also chose when to stop)")
+            if not same_data or blocks != n_windows:
+                measured += (f"; NOT the same points as the backtests ({windows_text}): data until "
+                             f"{on['data_until'] or str(on['rows']) + ' rows'}, {blocks} block(s)")
+            row = entry(meta["model"], name, "trained", meta["validation"]["errors"], measured)
+            if interval_level is not None:
+                row["interval_coverage"] = None  # measured on the windows its intervals were estimated from
+            rows.append(row)
+            continue
+        if is_trained_model_id(name):
+            continue  # already in skipped
+        try:
+            key = _require_pretrained(name)
+        except AgentToolError as exc:
+            skipped.append({"model": name, "reason": f"{exc.problem}: {exc.cause}", "fix": exc.fix})
+            continue
+        if key in seen:
+            continue
+        seen.add(key)
+        measured = f"backtest on {windows_text}"
+        try:
+            try:
+                run = _backtest(key, data, horizon, n_windows, context_length, interval_level)
+            except AgentToolError as exc:
+                if interval_level is None or "interval" not in exc.problem:
+                    raise
+                # The model cannot give that interval: still rank its forecasts.
+                run = _backtest(key, data, horizon, n_windows, context_length, None)
+                measured += f"; no {interval_level}% interval ({exc.cause})"
+        except AgentToolError as exc:
+            skipped.append({"model": key, "reason": f"{exc.problem}: {exc.cause}", "fix": exc.fix})
+            continue
+        season = run["season"]
+        rows.append(entry(key, None, "pretrained", run["errors"], measured))
+
+    rows.sort(key=lambda r: (r["mean_relative_mae"] is None, r["mean_relative_mae"] or 0.0))
+    for i, row in enumerate(rows, start=1):
+        row["rank"] = i
+    rows = [{"rank": r.pop("rank"), **r} for r in rows]
+    best = rows[0]["trained_model_id"] or rows[0]["model"] if rows else None
+    if any(r["kind"] == "trained" for r in rows) and any(r["kind"] == "pretrained" for r in rows):
+        notes.append("trained models are scored on their validation part, pretrained ones by backtest; with the "
+                     "same data and windows these are the same points")
+    return {
+        "horizon": horizon,
+        "columns": data["labels"],
+        "n_windows": n_windows,
+        "ranking": rows,
+        "best": best,
+        "skipped": skipped,
+        "baseline": _baseline_text(season),
+        "legend": ERROR_LEGEND,
+        "notes": notes,
+    }
+
+
+def _check_file_name(name: str | None, suffix: str, example: str, what: str) -> None:
+    """Validate a plain output file name (no folders) ending in ``suffix``."""
+    if name is not None and not re.fullmatch(rf"[A-Za-z0-9_.-]{{1,100}}\{suffix}", name):
+        raise AgentToolError(
+            f"Cannot save {what} as {name!r}",
+            f"the name must be a plain file name ending in {suffix}, without folders",
+            f"use a name like '{example}'",
+        )
 
 
 def forecast_series(
@@ -965,6 +1326,8 @@ def forecast_series(
     fill_missing: str = "linear",
     save_as: str | None = None,
     values: str = "auto",
+    interval_level: int | None = None,
+    plot_as: str | None = None,
 ) -> dict[str, Any]:
     """Forecast the next ``horizon`` steps of one or more series.
 
@@ -986,12 +1349,23 @@ def forecast_series(
             or ``"auto"`` (all up to ``LIMITS["inline_values"]`` values, else a
             summary). A summarised forecast is always saved as CSV (under an
             automatic name when ``save_as`` is not given).
+        interval_level: Add a prediction interval of this level (percent, one
+            of :data:`INTERVAL_LEVELS`, e.g. 80): a range per step that should
+            contain the actual value that share of the time. Pretrained models
+            take it from their own quantile forecasts (then the point forecast
+            is the median); trained models estimate it from their validation
+            errors.
+        plot_as: Save a chart (end of the history, forecast, interval) as
+            ``forecasts/<plot_as>`` (a ``.png`` file name).
 
     Returns:
         ``{"model", "trained_model_id", "horizon", "columns", "values_returned",
-        "timestamps", "forecast" or "forecast_summary", "saved_to", "notes",
-        "provenance"}``, values in the units of the input. ``timestamps`` are the
-        future dates when a regular date column was found, else ``None``.
+        "timestamps", "forecast" or "forecast_summary", "interval", "saved_to",
+        "plot_saved_to", "notes", "provenance"}``, values in the units of the
+        input. ``timestamps`` are the future dates when a regular date column
+        was found, else ``None``. ``interval`` (with ``interval_level``) holds
+        ``level``, ``method`` and ``lower`` / ``upper`` per column (or their
+        mean width when the forecast is summarised; the bounds are in the CSV).
     """
     import pandas as pd  # noqa: PLC0415
 
@@ -1000,14 +1374,11 @@ def forecast_series(
     if values not in ("auto", "all", "summary"):
         raise AgentToolError(f"Invalid values {values!r}", "it is not one of the supported modes",
                              "use 'auto', 'all' or 'summary'")
+    _check_interval_level(interval_level)
     trained = is_trained_model_id(model)
     key = model if trained else _require_pretrained(model)
-    if save_as is not None and not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}\.csv", save_as):
-        raise AgentToolError(
-            f"Cannot save as {save_as!r}",
-            "save_as must be a plain file name ending in .csv, without folders",
-            "use a name like 'sales_forecast.csv'",
-        )
+    _check_file_name(save_as, ".csv", "sales_forecast.csv", "the forecast")
+    _check_file_name(plot_as, ".png", "sales_forecast.png", "the chart")
     if trained:
         from .training import load_meta  # noqa: PLC0415
 
@@ -1016,11 +1387,19 @@ def forecast_series(
     data = _load_series(path, series, columns, timestamp_column, fill_missing)
     history, cols = data["values"], data["columns"]  # (T, C) input; ``values`` is the response mode
     _check_horizon(horizon, len(cols))
+    lower = upper = None
+    method = None
     if trained:
+        from .training import trained_interval  # noqa: PLC0415
+
         pred, device, context = _predict_trained(model, meta, data, horizon)
+        if interval_level is not None:
+            lower, upper, method = trained_interval(model, meta, pred, interval_level)
     else:
         context = _context_length(key, len(history), context_length)
-        pred, device = _predict(key, history, horizon, context)
+        pred, lower, upper, device = _forecast_with_interval(key, history, horizon, context, interval_level)
+        if interval_level is not None:
+            method = f"{key}'s own quantile forecasts (the point forecast is the median)"
 
     notes = list(data["notes"])
     native = load_model_docs().get(key, {}).get("requirements", {}).get("native_prediction_length")
@@ -1035,30 +1414,41 @@ def forecast_series(
 
     n_values = pred.size
     summarise = values == "summary" or (values == "auto" and n_values > LIMITS["inline_values"])
+    model_name = meta["model"] if trained else key
     if summarise and save_as is None:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-        save_as = f"forecast_{(meta['model'] if trained else key)}_{stamp}.csv"
+        save_as = f"forecast_{model_name}_{stamp}.csv"
     labels = data["labels"]
     saved_to = None
     if save_as is not None:
         out_dir = data_dir() / FORECASTS_SUBDIR
         out_dir.mkdir(parents=True, exist_ok=True)
         frame = pd.DataFrame(pred, columns=cols)
+        if lower is not None:
+            for i, c in enumerate(cols):
+                frame[f"{c}_lower_{interval_level}"] = lower[:, i]
+                frame[f"{c}_upper_{interval_level}"] = upper[:, i]
         frame.insert(0, "timestamp" if future is not None else "step",
                      [t.isoformat() for t in future] if future is not None else range(1, horizon + 1))
         frame.to_csv(out_dir / save_as, index=False)
         saved_to = f"{FORECASTS_SUBDIR}/{save_as}"
 
+    plot_saved_to = None
+    if plot_as is not None:
+        plot_saved_to = _save_plot(plot_as, data, pred, future, lower, upper, interval_level, model_name, labels,
+                                   horizon, notes)
+
     out: dict[str, Any] = {
-        "model": meta["model"] if trained else key,
+        "model": model_name,
         "trained_model_id": model if trained else None,
         "horizon": horizon,
         "columns": labels,
         "values_returned": "summary" if summarise else "all",
         "timestamps": None,
         "saved_to": saved_to,
+        "plot_saved_to": plot_saved_to,
         "notes": notes,
-        "provenance": _provenance(meta["model"] if trained else key, device, context)
+        "provenance": _provenance(model_name, device, context)
         | ({"trained_model_id": model, "trained_on": meta["trained_on"]} if trained else {}),
     }
     stamps = [t.isoformat() for t in future] if future is not None else None
@@ -1074,7 +1464,44 @@ def forecast_series(
     else:
         out["timestamps"] = stamps
         out["forecast"] = {c: _round(pred[:, i]) for i, c in enumerate(labels)}
+    if lower is not None:
+        out["interval"] = {"level": interval_level, "method": method}
+        if summarise:
+            out["interval"]["mean_width"] = {c: _round((upper[:, i] - lower[:, i]).mean(keepdims=True))[0]
+                                             for i, c in enumerate(labels)}
+            out["interval"]["bounds_in"] = saved_to
+        else:
+            out["interval"]["lower"] = {c: _round(lower[:, i]) for i, c in enumerate(labels)}
+            out["interval"]["upper"] = {c: _round(upper[:, i]) for i, c in enumerate(labels)}
     return out
+
+
+def _save_plot(plot_as: str, data: dict[str, Any], pred: np.ndarray, future, lower, upper, interval_level,
+               model_name: str, labels: list[str], horizon: int, notes: list[str]) -> str:
+    """Draw the forecast chart under ``forecasts/``; return its path relative to the data directory."""
+    from .plots import history_points_to_plot, plot_forecast  # noqa: PLC0415
+
+    n_cols = min(len(labels), LIMITS["max_plot_columns"])
+    if len(labels) > n_cols:
+        notes.append(f"the chart shows the first {n_cols} of {len(labels)} series; forecast fewer columns to see others")
+    history = data["values"]
+    n_hist = history_points_to_plot(len(history), horizon, _season_length(data["frequency"]))
+    with_dates = future is not None and data["timestamps"] is not None
+    try:
+        plot_forecast(
+            data_dir() / FORECASTS_SUBDIR / plot_as, history[-n_hist:, :n_cols], pred[:, :n_cols], labels[:n_cols],
+            history_index=data["timestamps"][-n_hist:] if with_dates else None,
+            future_index=future if with_dates else None,
+            lower=None if lower is None else lower[:, :n_cols], upper=None if upper is None else upper[:, :n_cols],
+            interval_level=interval_level, title=f"{model_name}: {horizon}-step forecast",
+        )
+    except ImportError as exc:
+        raise AgentToolError(
+            "Cannot draw the chart",
+            f"matplotlib is not installed ({exc})",
+            "install it with pip install 's-transformers-lib[agent]', or call again without plot_as",
+        ) from exc
+    return f"{FORECASTS_SUBDIR}/{plot_as}"
 
 
 def _predict_trained(model_id: str, meta: dict[str, Any], data: dict[str, Any], horizon: int):
@@ -1184,14 +1611,7 @@ def train_model(
         Nothing is ever deleted.
     """
     from ..models import create_model  # noqa: PLC0415
-    from .training import (  # noqa: PLC0415
-        TrainingJob,
-        build_config,
-        manager,
-        new_job_id,
-        training_warnings,
-        validate_request,
-    )
+    from .training import build_config, validate_request  # noqa: PLC0415
 
     key = validate_request(model, horizon, epochs, max_minutes, batch_size, learning_rate,
                            context_length, validation_steps)
@@ -1224,6 +1644,14 @@ def train_model(
         "batch_size": batch_size, "learning_rate": learning_rate, "config": config or {},
         "fill_missing": fill_missing, "seed": seed,
     }
+    return _submit_training(key, request, data, n_params, acknowledge_warnings, "train_model")
+
+
+def _submit_training(key: str, request: dict[str, Any], data: dict[str, Any], n_params: int,
+                     acknowledge_warnings: bool, tool: str) -> dict[str, Any]:
+    """Queue a training (or update) job, unless there are warnings the user has not seen yet."""
+    from .training import TrainingJob, manager, new_job_id, training_warnings  # noqa: PLC0415
+
     warnings = training_warnings(key, request, data, n_params)
     if warnings and not acknowledge_warnings:
         return {
@@ -1231,18 +1659,89 @@ def train_model(
             "model": key,
             "parameters": n_params,
             "warnings": warnings,
-            "next_step": "tell the user these warnings and ask whether to train anyway; if yes, call train_model "
+            "next_step": f"tell the user these warnings and ask whether to train anyway; if yes, call {tool} "
                          "again with the same arguments and acknowledge_warnings=true",
         }
     job = TrainingJob(job_id=new_job_id(key), model=key, request=request)
     manager().submit(job)
     out = job.to_dict()
     out["parameters"] = n_params
+    if request.get("base_model_id"):
+        out["updating"] = request["base_model_id"]
     if warnings:
         out["warnings_acknowledged"] = warnings
     out["next_step"] = (f"call training_status(job_id='{job.job_id}', wait_seconds=60) until the state is "
                         "succeeded, failed or cancelled")
     return out
+
+
+def update_trained_model(
+    model_id: str,
+    path: str,
+    epochs: int = 10,
+    max_minutes: float = 15,
+    learning_rate: float = 1e-4,
+    validation_steps: int | None = None,
+    batch_size: int | None = None,
+    fill_missing: str = "linear",
+    seed: int = 42,
+    acknowledge_warnings: bool = False,
+) -> dict[str, Any]:
+    """Continue training a trained model on newer data, in the background; returns a job id at once.
+
+    Training starts from the model's weights, with its configuration, columns,
+    horizon, input length and scaler, so it is much faster than training a new
+    model. The newest ``validation_steps`` points are held out; the model's
+    error on them is measured before and after the update
+    (``update_verdict`` in ``training_status``), and the update keeps the
+    previous weights if no epoch improves on them. The result is a **new**
+    trained model; the previous one is kept (nothing is deleted).
+
+    Args:
+        model_id: Id of the trained model to update (see ``list_trained_models``).
+        path: CSV with the data, including the newer observations (usually the
+            same file, grown); it must have the model's columns.
+        epochs: Maximum epochs (1-100).
+        max_minutes: Time budget (0.1-120).
+        learning_rate: Adam learning rate (default 1e-4, lower than for a new
+            model, so the update adjusts rather than relearns).
+        validation_steps: Newest points held out (default: as when it was trained).
+        batch_size: Windows per batch (default: as when it was trained).
+        fill_missing: ``"linear"`` (default), ``"ffill"`` or ``"error"``.
+        seed: Random seed.
+        acknowledge_warnings: Update even if there are warnings (e.g. the data
+            has nothing newer than what the model has seen). Set it only after
+            telling the user.
+
+    Returns:
+        The job (``job_id``, ``state`` ``"queued"``, ``updating``, ...) plus
+        ``next_step``; or ``{"state": "not_started", "warnings", "next_step"}``.
+    """
+    from .training import load_meta, validate_request  # noqa: PLC0415
+
+    meta = load_meta(model_id)
+    key, horizon, context = meta["model"], meta["horizon"], meta["context_length"]
+    previous = meta.get("request", {})
+    batch = batch_size or previous.get("batch_size") or 32
+    n_val = validation_steps or meta["trained_on"]["validation_steps"]
+    validate_request(key, horizon, epochs, max_minutes, batch, learning_rate, context, n_val)
+    data = _load_series(path, None, meta["columns"], previous.get("timestamp_column"), fill_missing)
+    needed = context + horizon + n_val
+    if len(data["values"]) < needed:
+        raise AgentToolError(
+            f"Cannot update {model_id} with {path!r}",
+            f"{len(data['values'])} observations are fewer than context_length + horizon + validation_steps = {needed}",
+            "use the full history (the previous data plus the new observations)",
+        )
+    request = {
+        "path": path, "horizon": horizon, "columns": data["columns"],
+        "timestamp_column": previous.get("timestamp_column"), "context_length": context, "validation_steps": n_val,
+        "epochs": epochs, "max_minutes": max_minutes, "batch_size": batch, "learning_rate": learning_rate,
+        "config": previous.get("config") or {}, "fill_missing": fill_missing, "seed": seed,
+        "base_model_id": model_id,
+    }
+    return _submit_training(key, request, data, int(meta.get("parameters", 0)), acknowledge_warnings,
+                            "update_trained_model")
 
 
 def training_status(job_id: str, wait_seconds: float = 0, response_format: str = "concise") -> dict[str, Any]:
@@ -1314,7 +1813,8 @@ def list_trained_models() -> dict[str, Any]:
     Returns:
         ``{"count", "storage": {trained_models, trained_models_mb, disk_free_gb},
         "trained_models": [{model_id, model, horizon, columns, context_length,
-        data_until, validation_mean_relative_mae, size_mb, created_utc}]}``.
+        data_until, validation_mean_relative_mae, validation_mean_percent_error,
+        gives_intervals, updated_from, size_mb, created_utc}]}``.
         Nothing is ever deleted by the server; the user decides what to remove.
     """
     from .training import storage_summary, stored_models  # noqa: PLC0415
@@ -1324,6 +1824,9 @@ def list_trained_models() -> dict[str, Any]:
         "columns": [safe_label(c) for c in meta["columns"]], "context_length": meta["context_length"],
         "data_until": meta["trained_on"]["data_until"],
         "validation_mean_relative_mae": meta["validation"]["errors"].get("mean_relative_mae"),
+        "validation_mean_percent_error": meta["validation"]["errors"].get("mean_percent_error"),
+        "gives_intervals": bool(meta.get("intervals")),
+        "updated_from": meta.get("updated_from"),
         "size_mb": round(meta["size_bytes"] / 1e6, 2),
         "created_utc": meta["created_utc"],
     } for meta in stored_models()]

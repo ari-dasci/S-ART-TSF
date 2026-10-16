@@ -28,7 +28,8 @@ dependencies = [
 # MCP server for AI agents (s-transformers-mcp). Capabilities, schemas, model
 # cards and selection live in the dependency-light core; only the server needs
 # this. mcp 2.x renamed FastMCP to MCPServer: the server targets 2.x.
-agent = ["mcp>=2.3,<3"]
+# matplotlib draws the forecast charts (forecast_series(plot_as=...)).
+agent = ["mcp>=2.3,<3", "matplotlib>=3.7"]
 
 # Runtime packages of the pretrained foundation-model wrappers (chronos2,
 # chronos_bolt, lag_llama). toto2 needs Python >= 3.12 and its own package

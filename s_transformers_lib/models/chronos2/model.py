@@ -34,7 +34,9 @@ class Chronos2(PretrainedZeroShotModel):
     passed as one multivariate series of shape ``(C, L)``, so Chronos-2's
     group attention shares information across them.  With
     ``multivariate=False`` each channel is an independent univariate series.
-    The point forecast is the median quantile.
+    The point forecast is the median quantile;
+    ``predict(ForecastInput(..., return_quantiles=True))`` also returns every
+    quantile forecast of the pipeline.
 
     In benchmark results this model is tagged
     ``pretrained_weights=config.model_id``.
@@ -43,6 +45,8 @@ class Chronos2(PretrainedZeroShotModel):
         config: ``Chronos2Config`` or a plain dict (unknown keys
             are ignored).
     """
+
+    supports_quantiles = True
 
     def __init__(self, config: Dict[str, Any] | Chronos2Config) -> None:
         """Store the configuration; the pipeline and its weights load on the first ``predict()``.
@@ -82,7 +86,7 @@ class Chronos2(PretrainedZeroShotModel):
     # ------------------------------------------------------------------
 
     def _run_pretrained_predict(self, x_orig: np.ndarray, device: str) -> np.ndarray:
-        """Run Chronos2Pipeline on original-scale values.
+        """Run Chronos2Pipeline on original-scale values (median forecast).
 
         Args:
             x_orig: ``(B, L, C)`` float32 array in original value range.
@@ -90,6 +94,20 @@ class Chronos2(PretrainedZeroShotModel):
 
         Returns:
             ``(B, pred_len, C)`` float32 array in original value range.
+        """
+        quantiles, _ = self._run_pretrained_quantiles(x_orig, device)
+        return quantiles[:, self._median_quantile_index()]
+
+    def _run_pretrained_quantiles(self, x_orig: np.ndarray, device: str) -> Tuple[np.ndarray, list]:
+        """Run Chronos2Pipeline and keep every quantile.
+
+        Args:
+            x_orig: ``(B, L, C)`` float32 array in original value range.
+            device: Target device string.
+
+        Returns:
+            ``(quantiles, levels)``: ``(B, Q, pred_len, C)`` float32 array in
+            original value range and the pipeline's quantile levels.
         """
         B, L, C = x_orig.shape
         self._ensure_pipeline(device)
@@ -112,11 +130,11 @@ class Chronos2(PretrainedZeroShotModel):
                 batch_size=batch_size,
                 limit_prediction_length=False,
             )
-        median_idx = self._median_quantile_index()
-        median = torch.stack([f[:, median_idx, :] for f in forecasts]).cpu().numpy()
-        # multivariate: (B, C, pred_len); univariate: (B*C, 1, pred_len).
-        median = median.reshape(B, C, self.pred_len)
-        return median.transpose(0, 2, 1).astype(np.float32)
+        q = torch.stack([f for f in forecasts]).cpu().numpy()
+        # multivariate: (B, C, Q, pred_len); univariate: (B*C, 1, Q, pred_len).
+        q = q.reshape(B, C, q.shape[-2], self.pred_len).transpose(0, 2, 3, 1)  # (B, Q, pred_len, C)
+        levels = [round(float(level), 6) for level in self._pipeline.quantiles]
+        return q.astype(np.float32), levels
 
     # ------------------------------------------------------------------
     # Helpers

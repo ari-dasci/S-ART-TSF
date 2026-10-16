@@ -56,9 +56,12 @@ Each model's page under [Models](../models/) renders the same card.
 
 ## Measure on your data
 
-For the pretrained models, `s_transformers_lib.agent.tools.backtest_forecast` hides the end of
-your series, forecasts it and reports the error against a seasonal-naive baseline. It is how the
-[agentic example](../tutorials/agentic-forecast.md) chooses a model. For models trained from
-scratch, use a temporal train/validation split (see [Train & evaluate](../tutorials/train-and-evaluate.md)).
+`s_transformers_lib.agent.tools.compare_models` ranks several models on your own CSV: pretrained
+models forecast the hidden end of the series, models trained with `train_model` report their
+error on the part they held out, and every model gets its error relative to a seasonal-naive
+baseline, as a percentage and its bias (`backtest_forecast` does the same for one pretrained
+model). It is how the [agentic example](../tutorials/agentic-forecast.md) chooses a model. For
+models trained from scratch with the Python API, use a temporal train/validation split (see
+[Train & evaluate](../tutorials/train-and-evaluate.md)).
 The [Benchmark & Results](../benchmark/results.md) page reports how the models rank on standard
 datasets.
