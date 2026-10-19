@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Unified sklearn-style API for 32 transformer models for time-series forecasting (28 trained from scratch, 4 pretrained foundation models), with an MCP server for AI agents."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = { text = "Apache-2.0" }
 authors = [{ name = "JJavier98" }]
 
 dependencies = [

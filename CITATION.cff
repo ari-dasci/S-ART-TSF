@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use S-TransformerTS, please cite it as below."
+title: "S-TransformerTS: a unified, agent-ready PyTorch library of transformer architectures for time series forecasting"
+type: software
+authors:
+  - family-names: "Alonso-Ramos"
+    given-names: "J. Javier"
+    email: "jjalonso@ugr.es"
+    affiliation: "University of Granada and DaSCI"
+  - family-names: "Aguilera-Martos"
+    given-names: "Ignacio"
+    affiliation: "University of Granada and DaSCI"
+  - family-names: "Herrera-Poyatos"
+    given-names: "Andrés"
+    affiliation: "University of Granada and DaSCI"
+  - family-names: "Herrera"
+    given-names: "Francisco"
+    affiliation: "University of Granada and DaSCI"
+repository-code: "https://github.com/ari-dasci/S-TransformerTS"
+license: Apache-2.0
+version: "0.1.0"
+keywords:
+  - time series forecasting
+  - transformers
+  - foundation models
+  - agentic AI
+  - PyTorch

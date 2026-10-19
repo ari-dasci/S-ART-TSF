@@ -26,7 +26,7 @@ is hidden behind the same `ForecastInput` / `ForecastOutput` containers.
 
 - **Source / docs:** <https://github.com/ari-dasci/S-TransformerTS>
 - **PyPI (once published):** `pip install s-transformers-lib` — <https://pypi.org/project/s-transformers-lib/>
-- **License:** MIT
+- **License:** Apache-2.0 (see `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md`)
 
 ---
 
