@@ -4,7 +4,7 @@ title: "S-TransformerTS: a unified, agent-ready PyTorch library of transformer a
 type: software
 authors:
   - family-names: "Alonso-Ramos"
-    given-names: "J. Javier"
+    given-names: "J.Javier"
     email: "jjalonso@ugr.es"
     affiliation: "University of Granada and DaSCI"
   - family-names: "Aguilera-Martos"
@@ -12,7 +12,7 @@ authors:
     affiliation: "University of Granada and DaSCI"
   - family-names: "Herrera-Poyatos"
     given-names: "Andrés"
-    affiliation: "University of Granada and DaSCI"
+    affiliation: "Department of Algebra, University of Granada"
   - family-names: "Herrera"
     given-names: "Francisco"
     affiliation: "University of Granada and DaSCI"
