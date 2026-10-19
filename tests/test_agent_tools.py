@@ -44,7 +44,7 @@ def stub_inference(monkeypatch):
                             can_forecast_zero_shot=name == "chronos_bolt",
                             reasons=[] if name == "chronos_bolt" else ["not installed in the test"])
 
-    def fake_predict(key, history, horizon, context):
+    def fake_predict(key, history, horizon, context, **calendar):
         calls.append({"key": key, "n_history": len(history), "horizon": horizon, "context": context})
         week = history[-7:]
         return np.vstack([week] * (horizon // 7 + 1))[:horizon], "cpu"

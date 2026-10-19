@@ -151,8 +151,11 @@ Recurring terminology and abbreviations are defined in [glossary.md](glossary.md
 - [Paper](https://arxiv.org/abs/2310.08278) — *Lag-Llama: Towards Foundation Models for Probabilistic Time Series Forecasting* (Kashif Rasul et al., 2024).
 - [Reference repository](https://github.com/time-series-foundation-models/lag-llama).
 - **Pretrained foundation model, zero-shot.** Loads the official weights (`time-series-foundation-models/Lag-Llama`, `model.safetensors`) into a local decoder-only backbone; `fit()` is a no-op. There is no from-scratch variant. The former name `lag_llama_pretrained` is an alias.
-- Univariate: every channel is forecast separately, autoregressively (one forward pass per step and channel), so long horizons are slow on CPU. The point forecast is the median.
-- **Known issue (2026-10):** the wrapper's forecasts are far off (MAE 8-15x that of the other models in the benchmark, negative values on positive series). Its architecture settings are being checked against the official implementation; until then `check_availability("lag_llama")` reports it as not ready and the agent tools do not offer it.
+- Reproduces the official inference and was validated against the reference implementation on the same inputs (equal forecasts). The settings are the checkpoint's own (`lag-llama.ckpt` hyper-parameters): 8 layers, 9 heads of 16 dimensions, 84 lags (0-based, up to 1092 steps back), robust scaling (median and interquartile range, recomputed every step over the history so far), 6 calendar features, a context of 32 positions and a Student-t output head.
+- Univariate: every channel is forecast as its own series, autoregressively (one forward pass per step), so long horizons are slow on CPU. `decoding="greedy"` (default, the official single-pass mode) appends the Student-t mean at each step and is deterministic; `decoding="sample"` runs `num_samples` sample paths (the official default; much slower) and returns their median.
+- Calendar features: pass `x_mark` / `y_mark` built with `lag_llama_time_features(dates)`; without them they are zeros (the model never saw that in training) and a warning is issued.
+- Quantiles: `return_quantiles=True` gives the Student-t quantiles of each step (greedy) or the quantiles of the sample paths.
+- Before October 2026 the wrapper used the wrong number of heads, lags shifted by one step, no calendar features, a different scaler and the wrong output head, and its forecasts were far off; results produced with it should be discarded.
 - Install: `pip install "s-transformers-lib[pretrained]"` (needs `safetensors` and `huggingface_hub`).
 
 ### MultiPatchFormer

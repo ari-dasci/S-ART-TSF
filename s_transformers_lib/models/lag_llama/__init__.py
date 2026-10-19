@@ -9,20 +9,25 @@ kept as aliases for backward compatibility.
 
 Loads the official Lag-Llama weights from HuggingFace
 (``time-series-foundation-models/Lag-Llama``, ``model.safetensors``) and
-exposes them through the unified benchmark API.  No GluonTS, no PyTorch
+reproduces the official inference (validated against the reference
+implementation) through the unified benchmark API. No GluonTS, no PyTorch
 Lightning, no API key required.
 
-Architecture highlights:
-    - LLaMA decoder (d_model=144, 8 layers, 8 heads, d_ff=512, SwiGLU)
-    - RMSNorm + RoPE positional encoding
-    - 90 fixed lags → input_dim=92 (90 lags + 2 static features)
-    - Student-t output head (loc / scale / df projections)
+Architecture (the released checkpoint's hyper-parameters):
+    - LLaMA decoder: width 144 (9 heads x 16), 8 layers, SwiGLU MLP of 512
+    - RMSNorm + rotary position embeddings, causal attention over 32 positions
+    - 84 lags (0-based, up to 1092 steps back) + log1p(|loc|), log(scale)
+      + 6 calendar features = 92 inputs per position; robust scaling
+    - Student-t output head (df / loc / scale)
     - Autoregressive decoding: pred_len sequential forward passes
-    - Multi-channel handled per-channel (intrinsically univariate)
+    - Multi-channel inputs are forecast per channel (intrinsically univariate)
+
+Pass calendar features as ``x_mark`` / ``y_mark`` built with
+:func:`lag_llama_time_features`.
 """
 
 from .config import LagLlamaConfig
-from .model import LagLlama
+from .model import LagLlama, lag_llama_time_features
 
 # Backward-compatible names (the wrapper used to be ``lag_llama_pretrained``).
 LagLlamaPretrained = LagLlama
@@ -33,4 +38,5 @@ __all__ = [
     "LagLlamaConfig",
     "LagLlamaPretrained",
     "LagLlamaPretrainedConfig",
+    "lag_llama_time_features",
 ]
