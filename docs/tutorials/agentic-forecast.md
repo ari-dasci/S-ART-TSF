@@ -11,8 +11,11 @@ are the notebook `examples/agentic_quickstart.ipynb` and the example `examples/a
 ## 1. Install
 
 ```bash
-pip install "s-transformers-lib[agent-example]"
+pip install "s-transformers-lib[agent-example] @ git+https://github.com/ari-dasci/S-TransformerTS.git"
 ```
+
+(From a clone: `pip install -e ".[agent-example]"`; once the package is on PyPI,
+`pip install "s-transformers-lib[agent-example]"`.)
 
 | Extra | Installs | Needed for |
 |---|---|---|

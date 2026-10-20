@@ -24,7 +24,7 @@ computation. The agent only decides the steps and explains the result.
   small is about 190 MB).
 
 ```bash
-pip install "s-transformers-lib[agent-example]"   # MCP server + pretrained models + Claude Agent SDK
+pip install -e ".[agent-example]"   # from the repository root: MCP server + pretrained models + Claude Agent SDK
 ```
 
 The `agent-example` extra installs the MCP server (`mcp`), the pretrained models'

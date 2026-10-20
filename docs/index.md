@@ -39,8 +39,13 @@ output.prediction  # (batch, pred_len, channels)
 ## Install
 
 ```bash
-pip install s-transformers-lib
+pip install "s-transformers-lib @ git+https://github.com/ari-dasci/S-TransformerTS.git"
+# with extras, e.g.:
+pip install "s-transformers-lib[pretrained,agent] @ git+https://github.com/ari-dasci/S-TransformerTS.git"
 ```
+
+The package is not on PyPI yet; once it is, `pip install s-transformers-lib` (and
+`pip install "s-transformers-lib[<extras>]"`) will do the same.
 
 Optional extras:
 

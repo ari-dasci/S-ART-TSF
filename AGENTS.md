@@ -105,10 +105,10 @@ and **Suggested Model Batteries**. Prefer those as the source of truth. Condense
 | Distribution shift / non-stationary data | `nonstationary_transformer` → `autoformer` → `scaleformer` | Preserves non-stationary structure normalization would destroy. |
 | Strong seasonality + trend | `autoformer` → `fedformer` → `etsformer` | Decomposition-based families. |
 | Known future covariates (calendar, promotions) | `tft` → `timexer` → `informer` | TFT also yields variable-importance scores. |
-| Probabilistic / calibrated intervals | none exposed yet | The pretrained foundation models have quantile heads but their wrappers return the median point forecast. |
+| Probabilistic / calibrated intervals | `chronos2` → `chronos_bolt` → `lag_llama` | `ForecastInput(return_quantiles=True)` returns their quantile forecasts; for trained models `forecast_series(interval_level=...)` estimates the interval from validation errors. |
 | Interpretability required | `tft` → `etsformer` → `autoformer` | |
 | Very long sequences / tight VRAM | `reformer` → `triformer` → `pyraformer` | Sub-quadratic attention. |
-| Irregularly sampled / missing timestamps | `tpatchgnn` → `contiformer` | Need `x_time` / `x_mask` / `pred_time` (see §4). |
+| Irregularly sampled / missing timestamps | `tpatchgnn` → `contiformer` → `contiformer_fast` | `tpatchgnn` needs `x_time` / `x_mask` / `pred_time` (see §4); the ContiFormers take the observation times in `t`. |
 | Spatio-temporal sensor networks | `airformer` → `spacetimeformer` → `triformer` | Input is `[B, T, N]` over spatial nodes. |
 | Gridded Earth / weather data | `earthformer` → `spacetimeformer` | See `earthformer` note in §5. |
 | Quick baseline / ablation | `transformer` (vanilla) → `informer` → `patchtst` | |
@@ -309,7 +309,7 @@ call to `<data dir>/.stlib_mcp/audit.jsonl` (`STLIB_MCP_AUDIT_LOG` changes or di
 - `README.md` — model table, best-case scenarios, suggested batteries, install, quick example.
 - `docs/model_notes.md` — per-model papers, reference repositories, and technical peculiarities.
 - `docs/glossary.md` — terminology and abbreviations.
-- `examples/` — runnable per-model demo notebooks; `examples/agentic_quickstart.ipynb` and
+- `examples/` — a runnable quickstart notebook per model (`quickstart_<model>.ipynb`, `toto2_demo.ipynb`); `examples/agentic_quickstart.ipynb` and
   `examples/agentic/` for the agentic workflow.
 - `docs/` — the documentation site (MkDocs), including *Forecast with an AI agent* and *The agentic layer*.
 
