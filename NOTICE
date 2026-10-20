@@ -1,0 +1,14 @@
+S-TransformerTS (s-transformers-lib)
+Copyright 2026 J.Javier Alonso-Ramos, Ignacio Aguilera-Martos, Andrés Herrera-Poyatos
+and Francisco Herrera (University of Granada and DaSCI Andalusian Research Institute in
+Data Science and Computational Intelligence).
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE). Any
+redistribution, modified or not, must include this NOTICE file.
+
+If you use S-TransformerTS in work that leads to a publication, please cite it as
+described in CITATION.cff.
+
+Parts of the model implementations are adapted from third-party code released under
+permissive licences (MIT, BSD-3-Clause and Apache-2.0). Their copyright notices and
+licence terms are reproduced in THIRD_PARTY_NOTICES.md.

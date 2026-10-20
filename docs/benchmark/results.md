@@ -1,26 +1,23 @@
 # Benchmark & Results
 
-The library is validated by an independent benchmark — [`transformer-ts-ranking`][bench] — that runs
-every eligible model across long-term and M4 forecasting under a fixed protocol (temporal split,
-3 seeds, fp32) and ranks them with the standard statistical machinery (Friedman, Nemenyi, Critical
-Difference diagram).
-
-!!! note "Placeholder — populated on release (docs phase D6)"
-    This page **embeds** the benchmark's published artifacts; it does not recompute them. On each
-    release, a sync step copies the current outputs into `docs/benchmark/`:
-
-    - `leaderboard_long_term.csv`, `leaderboard_short_term.csv` — accuracy rankings.
-    - `cd_diagram_long_term.png`, `cd_diagram_m4.png` — Critical Difference diagrams.
-    - `leaderboard_efficiency.csv` — accuracy-vs-cost.
-
-    Until the current benchmark run completes, this section is intentionally a stub.
+The library is validated by an independent benchmark,
+[`transformer-ts-ranking`](https://github.com/JJavier98/transformer-ts-ranking), that runs the
+models under a fixed protocol and ranks them with the standard statistical machinery (Friedman
+and Nemenyi tests, critical difference diagram). The benchmark repository holds the protocol,
+the preparation scripts and the complete leaderboards, so that any result can be regenerated
+from a single checkout.
 
 ## Protocol (summary)
 
-- **Long-term:** 9 datasets × 4 horizons × 3 seeds.
-- **Short-term (M4):** 6 frequency slices, ranked by OWA.
-- **Precision:** fp32 on every node, for hardware-independent comparability.
-- **Ranking:** per-configuration ranks aggregated across datasets; incomplete models are reported
+- **Long-horizon forecasting:** ETT (four variants), exchange rate, illness and weather in the
+  main ranking, electricity and traffic in a supplementary table; four horizons each.
+- **Short-horizon forecasting (M4):** six frequency slices, ranked by OWA.
+- **Splitting and scaling:** the chronological split is made before windowing and the scaler is
+  fitted on the training span only; metrics are computed in the original scale.
+- **Seeds and precision:** three seeds for trainable models, one run for the deterministic
+  zero-shot models; single precision on every node.
+- **Ranking:** per-task ranks averaged across datasets; incomplete models are reported
   separately, never silently dropped.
 
-[bench]: https://github.com/ari-dasci/S-TransformerTS
+The tables and figures of the accompanying article are generated from the benchmark's persisted
+results by its reporting module.

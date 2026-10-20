@@ -4,7 +4,7 @@ PatchTST: Time Series Forecasting with Patch Embeddings.
 Main model implementation combining patch embeddings with transformer encoder
 for efficient time series forecasting.
 
-Reference: https://github.com/yuqonie98/PatchTST (ICLR 2023)
+Reference: https://github.com/yuqinie98/PatchTST (ICLR 2023)
 Paper: A Time Series is Worth 64 Words: Long-range Dependencies Discovery with Transformers
 """
 

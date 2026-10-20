@@ -1,4 +1,9 @@
-"""Informer model implementation"""
+"""Informer model implementation.
+
+Adapted from the reference implementation (https://github.com/zhouhaoyi/Informer2020,
+Apache-2.0) and Time-Series-Library (https://github.com/thuml/Time-Series-Library, MIT),
+and modified to the library's unified contract; see THIRD_PARTY_NOTICES.md.
+"""
 
 from typing import Any, Dict, List, Optional, Tuple
 import torch

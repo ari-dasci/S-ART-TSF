@@ -392,3 +392,13 @@ print(output.prediction.shape)
 ```
 
 See the `examples/` folder for quickstart notebooks of most models, and `examples/agentic_quickstart.ipynb` for the agentic workflow.
+
+## License and citation
+
+S-TransformerTS is released under the [Apache License 2.0](LICENSE): it can be used,
+modified and redistributed freely, also commercially, provided that redistributions keep
+the [NOTICE](NOTICE) file. Several model implementations are adapted from their authors'
+code under permissive licences, whose notices are in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). If you use the library in published
+work, please cite it as described in [CITATION.cff](CITATION.cff) (GitHub shows it under
+"Cite this repository").

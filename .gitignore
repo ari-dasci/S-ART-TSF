@@ -231,3 +231,10 @@ data/
 # MkDocs build output and docs venv
 site/
 .venv-docs/
+
+# Internal working files of the authors (untracked 2026-10-20).
+.vscode/
+SAVE_LOAD_AUDIT.txt
+ranking_plan.md
+guide_to_pypi.md
+CLAUDE.md

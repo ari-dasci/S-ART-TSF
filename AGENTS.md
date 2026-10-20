@@ -3,7 +3,7 @@
 > This file is written for **agentic LLMs** (Claude Code, Cursor, Copilot Workspace, Aider, and
 > similar autonomous coding assistants) that are asked to *use* this library to build, train, or
 > evaluate time-series forecasting models. It is a usage contract, not a development guide. If you
-> are modifying the library's own source, read `CLAUDE.md` and `CONTRIBUTING.md` instead.
+> are modifying the library's own source, read `CONTRIBUTING.md` instead.
 
 ---
 
@@ -26,7 +26,7 @@ is hidden behind the same `ForecastInput` / `ForecastOutput` containers.
 
 - **Source / docs:** <https://github.com/ari-dasci/S-TransformerTS>
 - **PyPI (once published):** `pip install s-transformers-lib` — <https://pypi.org/project/s-transformers-lib/>
-- **License:** MIT
+- **License:** Apache-2.0 (see `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md`)
 
 ---
 
