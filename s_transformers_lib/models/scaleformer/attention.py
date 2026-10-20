@@ -2,7 +2,7 @@
 Multi-head attention for Scaleformer's base transformer backbone.
 
 Uses ``torch.nn.functional.scaled_dot_product_attention`` (PyTorch ≥ 2.0)
-for native FlashAttention support, as required by CLAUDE.md.
+for native FlashAttention support.
 """
 
 import torch

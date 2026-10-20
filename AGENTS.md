@@ -3,7 +3,7 @@
 > This file is written for **agentic LLMs** (Claude Code, Cursor, Copilot Workspace, Aider, and
 > similar autonomous coding assistants) that are asked to *use* this library to build, train, or
 > evaluate time-series forecasting models. It is a usage contract, not a development guide. If you
-> are modifying the library's own source, read `CLAUDE.md` and `CONTRIBUTING.md` instead.
+> are modifying the library's own source, read `CONTRIBUTING.md` instead.
 
 ---
 
