@@ -26,32 +26,32 @@ A library of Transformer models for time series forecasting.
 
 | Model | Tests | Status |
 |-------|-------|--------|
-| AirFormer | 70/70 | ✅ OK |
+| AirFormer | 75/75 | ✅ OK |
 | Autoformer | 29/29 | ✅ OK |
 | BasisFormer | 19/19 | ✅ OK |
 | CARD | 52/52 | ✅ OK |
 | CATS | 20/20 | ✅ OK |
-| **Chronos-2** *(pretrained)* | 12/12 | ✅ OK |
-| **Chronos-Bolt** *(pretrained)* | 13/13 | ✅ OK |
+| **Chronos-2** *(pretrained)* | 14/14 | ✅ OK |
+| **Chronos-Bolt** *(pretrained)* | 15/15 | ✅ OK |
 | ContiFormer | 65/65 | ✅ OK |
 | ContiFormer-fast *(S-TransformerTS variant)* | 19/19 | ✅ OK |
-| Crossformer | 63/63 | ✅ OK |
+| Crossformer | 65/65 | ✅ OK |
 | DeformableTST | 24/24 | ✅ OK |
 | Earthformer | 100/100 | ✅ OK |
-| ETSformer | 62/62 | ✅ OK |
+| ETSformer | 70/70 | ✅ OK |
 | FEDformer | 38/38 | ✅ OK |
 | Informer | 25/25 | ✅ OK |
-| iTransformer | 52/52 | ✅ OK |
+| iTransformer | 60/60 | ✅ OK |
 | **Lag-Llama** *(pretrained)* | 18/18 | ✅ OK (forecasts equal to the official implementation's) |
-| MultiPatchFormer | 54/54 | ✅ OK |
-| Non-stationary Transformer | 49/49 | ✅ OK |
-| PatchTST | 45/45 | ✅ OK |
+| MultiPatchFormer | 61/61 | ✅ OK |
+| Non-stationary Transformer | 56/56 | ✅ OK |
+| PatchTST | 46/46 | ✅ OK |
 | Pathformer | 48/48 | ✅ OK |
 | Pyraformer | 48/48 | ✅ OK |
 | Quatformer | 23/23 | ✅ OK |
 | Reformer | 58/58 | ✅ OK |
 | Scaleformer | 68/68 | ✅ OK |
-| Spacetimeformer | 84/84 | ✅ OK |
+| Spacetimeformer | 89/89 | ✅ OK |
 | t-PatchGNN | 68/68 | ✅ OK |
 | TFT (Temporal Fusion Transformer) | 58/58 | ✅ OK |
 | TimeXer | 61/61 | ✅ OK |
@@ -59,7 +59,7 @@ A library of Transformer models for time series forecasting.
 | Triformer | 45/45 | ✅ OK |
 | Vanilla Transformer | 47/47 | ✅ OK |
 
-**Total: 1800+ tests passed** (full suite, including the agentic layer).
+**Total: 2000+ tests passed** (full suite, including the agentic layer).
 
 **Total models: 32** (28 trained from scratch + 4 pretrained foundation models).
 
@@ -75,12 +75,12 @@ Four official pretrained foundation models are included as baselines. They follo
 |-------|-------------|--------|------|-------|
 | **Chronos-2** | `chronos2` | `amazon/chronos-2` | ~120 M params | Successor of Chronos-Bolt (Amazon, 2025). Encoder-only with group attention: by default the channels of each window are forecast **jointly** (multivariate); `multivariate=False` forecasts each channel independently. Parallel decoding; median of the quantile head used as point forecast. |
 | **Chronos-Bolt** | `chronos_bolt` | `amazon/chronos-bolt-small` | ~48 M params | Predecessor of Chronos-2 (Amazon, 2024). Parallel (direct multi-step) decoding. Multi-channel via per-channel univariate inference. Other sizes: `tiny` ~9 M, `mini` ~21 M, `base` ~205 M. |
-| **Lag-Llama** | `lag_llama` | `time-series-foundation-models/Lag-Llama` | ~2.5 M params | Autoregressive decoding (~pred_len× slower). Intrinsically univariate. Reproduces the official implementation (validated against it); pass calendar features as `x_mark` / `y_mark` built with `lag_llama_time_features(dates)`. |
+| **Lag-Llama** | `lag_llama` | `time-series-foundation-models/Lag-Llama` | ~2.5 M params | Autoregressive decoding (~pred_len× slower). Intrinsically univariate. Reproduces the official implementation (validated against it); pass calendar features as `x_mark` / `y_mark` built with `lag_llama_time_features(dates)`. Greedy decoding (default, deterministic) or `decoding="sample"` (median of `num_samples` sample paths). |
 | **Toto 2.0** *(pretrained)* | `toto2` | `Datadog/Toto-2.0-22m` | ~22 M params | Natively multivariate (joint time/variate attention); quantile head (0.5 used). **Requires its own Python 3.12+ environment** — see [Toto 2.0 environment setup](#toto-20-environment-setup) below. |
 
 ### Toto 2.0 environment setup
 
-Toto 2.0 (`toto2`) is different from the other two foundation models: its upstream package (`toto-2`, distributed as `toto-models` on PyPI) **requires Python ≥3.12**, while this library targets Python ≥3.10 and the main dev/benchmark environment here runs 3.11. Installing it into that shared environment is not possible (a Python version mismatch, not just a dependency conflict), so it needs its **own virtual environment**.
+Toto 2.0 (`toto2`) is different from the other three foundation models: its upstream package (`toto-2`, distributed as `toto-models` on PyPI) **requires Python ≥3.12**, while this library targets Python ≥3.10 and the main dev/benchmark environment here runs 3.11. Installing it into that shared environment is not possible (a Python version mismatch, not just a dependency conflict), so it needs its **own virtual environment**.
 
 Also note: `pip install toto-ts` is **Toto 1.0** — not this model. Toto 2.0 is `pip install toto-models` (an umbrella package that pulls in `toto-2`, whose importable module is `toto2`).
 
@@ -172,7 +172,6 @@ Use the table below to match your data type and forecasting goal to the right mo
 | CATS | Regular MTS | Channel-independent patched forecasting with cross-attention between learnable dummy queries and input patches; query-adaptive masking for regularization. |
 | **Chronos-2** *(pretrained)* | Universal MTS | **Zero-shot foundation model** — the official Amazon Chronos-2 checkpoint (120 M). Joint multivariate forecasting across the channels of a window; supports covariates upstream. Offered only with its pretrained weights (`chronos2_pretrained` is an alias). |
 | **Chronos-Bolt** *(pretrained)* | Universal MTS | **Zero-shot baseline** — no training required. Official Amazon pretrained model; strong univariate point forecast out of the box with parallel decoding. |
-| **Toto 2.0** *(pretrained)* | Universal MTS | **Zero-shot foundation model** (DataDog). Natively multivariate with alternating time/variate attention and a quantile forecast head. Downloaded from HuggingFace. |
 | ContiFormer | Irregular MTS | Scientific or clinical data with non-uniform observation times where a continuous-time ODE backbone is justified. Its cost grows with the square of `seq_len` × ODE steps: keep sequences short. |
 | ContiFormer-fast *(S-TransformerTS variant)* | Regular / irregular MTS | ContiFormer's continuous-time model with one ODE trajectory per start point instead of one solve per pair of time steps (~100× less compute at `seq_len=96`); same parameters, outputs equal up to ODE discretisation error. Use it when ContiFormer is too slow for the window length. |
 | Crossformer | Regular MTS | High-dimensional multivariate datasets where inter-variable dependencies are time-varying (DSW cross-dimension attention). |
@@ -195,6 +194,7 @@ Use the table below to match your data type and forecasting goal to the right mo
 | t-PatchGNN | Irregular MTS | Multivariate irregular data with partial/asynchronous observations, structural missingness, or non-uniform sampling rates. |
 | TFT (Temporal Fusion Transformer) | Regular MTS | Business/demand forecasting with known future covariates (promotions, calendar) and need for variable importance scores. |
 | TimeXer | Regular MTS | Target series driven by exogenous covariates; endogenous patch tokens + exogenous variate tokens via dedicated cross-attention. |
+| **Toto 2.0** *(pretrained)* | Universal MTS | **Zero-shot foundation model** (DataDog). Natively multivariate with alternating time/variate attention and a quantile forecast head. Downloaded from HuggingFace. |
 | Triformer | Regular MTS | Very long multivariate sequences under strict VRAM budgets; O(L) complexity with factorized variable-specific attention. |
 | Vanilla Transformer | Regular MTS | Clean encoder-decoder seq2seq baselines, ablation studies, or educational setups with full O(L²) attention and no inductive bias. |
 
@@ -268,7 +268,7 @@ pred = out.prediction
   - `static` for TFT-style static covariates
   - `t` for continuous-time models (ContiFormer, ContiFormer-fast)
   - `x_time`, `x_mask`, `pred_time` for irregular-series models (t-PatchGNN)
-  - `return_quantiles` for probabilistic outputs (interface support; the pretrained wrappers return the median point forecast)
+  - `return_quantiles` for quantile forecasts (Chronos-2, Chronos-Bolt and Lag-Llama)
   - `return_all_scales` for multi-scale outputs (Scaleformer)
 
 ### ForecastOutput Fields
@@ -276,7 +276,7 @@ pred = out.prediction
 `predict()` always returns `ForecastOutput`.
 
 - `prediction`: point forecast tensor (always present)
-- `quantiles`: optional quantile tensor
+- `quantiles`: optional quantile tensor `(B, Q, pred_len, C)`, with its levels in `metadata["quantile_levels"]`
 - `auxiliary_losses`: optional dict for auxiliary terms
 - `multi_scale_outputs`: optional list for per-scale outputs
 - `metadata`: optional extra information
@@ -286,7 +286,7 @@ pred = out.prediction
 - Seq2Seq models usually consume `x + x_mark + y_mark` and internally build decoder inputs when needed.
 - Encoder-only models usually require only `x` (some also use `x_mark`).
 - Irregular-time models require `x_time`, `x_mask`, and `pred_time`.
-- The API supports returning quantiles via `return_quantiles=True` for models whose forward returns them; no shipped model does so at the moment (the pretrained wrappers return the median point forecast).
+- `return_quantiles=True` returns quantile forecasts from Chronos-2, Chronos-Bolt and Lag-Llama; their point forecast is then the median. Toto 2.0 returns the median only, and the trained models return point forecasts (the agent tools estimate their intervals from validation errors).
 
 ## Model-Specific Notes and Peculiarities
 
@@ -297,7 +297,7 @@ Extended model notes are available in [docs/model_notes.md](docs/model_notes.md)
 The library ships an **MCP server** so that an AI agent (Claude Code, Claude Desktop, the Claude Agent SDK or any MCP client) can forecast with it: inspect a CSV, compare pretrained models on the user's own data, train any other model, and forecast. The library does every computation; the agent decides the steps.
 
 ```bash
-pip install "s-transformers-lib[agent,pretrained]"
+pip install -e ".[agent,pretrained]"      # from the clone (see Installation)
 claude mcp add stlib -e STLIB_MCP_DATA_DIR="$PWD" -- python -m s_transformers_lib.agent.mcp_server
 ```
 
@@ -391,7 +391,7 @@ output = model.predict(
 print(output.prediction.shape)
 ```
 
-See the `examples/` folder for quickstart notebooks of most models, and `examples/agentic_quickstart.ipynb` for the agentic workflow.
+See the `examples/` folder for a quickstart notebook of every model (`quickstart_<model>.ipynb`; Toto 2.0: `toto2_demo.ipynb`), and `examples/agentic_quickstart.ipynb` for the agentic workflow.
 
 ## License and citation
 

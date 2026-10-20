@@ -28,14 +28,14 @@ and strict input/output shape checks.
 
 ## 4. Demo notebook
 
-Add `examples/<model_name>_demo.ipynb` — import the model, move it to GPU if available, run a
+Add `examples/quickstart_<model_name>.ipynb` — import the model, move it to GPU if available, run a
 commented forward pass, and show basic metrics. The docs embed this notebook automatically on the
 model's page.
 
 ## 5. Documentation
 
 The model's docs page is **auto-generated** from `list_models()` + its docstrings — no manual page
-needed. Keep the docstrings NumPy-style and complete. Update the `README` model listing (kept in
+needed. Keep the docstrings Google-style (`Args:` / `Returns:` / `Raises:`) and complete. Update the `README` model listing (kept in
 alphabetical order).
 
 !!! tip "It appears in the docs for free"
