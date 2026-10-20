@@ -53,6 +53,13 @@ def test_pretrained_models_document_their_requirements():
             assert requirements.get("python_packages") and requirements.get("weights"), name
 
 
+def test_every_model_has_a_quickstart_notebook():
+    """examples/ has a notebook for every registered model (the docs embed it on the model page)."""
+    names = {p.stem for p in NOTEBOOKS}
+    missing = [m for m in list_models() if f"quickstart_{m}" not in names and f"{m}_demo" not in names]
+    assert missing == []
+
+
 def test_model_counts_match_the_registry():
     """README, AGENTS.md and the package description cite the real number of models."""
     n = len(list_models())
