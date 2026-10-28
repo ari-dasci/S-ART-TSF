@@ -6,9 +6,13 @@ Those works are distributed under permissive licences that require their copyrig
 notices and licence terms to accompany any copy, which this file provides.
 
 S-TransformerTS itself is licensed under the Apache License 2.0 (`LICENSE`); the
-pretrained weights of Chronos-2, Chronos-Bolt, Lag-Llama and Toto 2.0 are downloaded
-from their authors' repositories at run time under their own licences (all Apache-2.0)
-and are not redistributed with the library.
+pretrained weights of Chronos-2, Chronos-Bolt, Lag-Llama, TimesFM and Toto 2.0 are
+downloaded from their authors' repositories at run time under their own licences and are
+not redistributed with the library. Those licences are Apache-2.0, except the default
+TimesFM 3.0 weights (`google/timesfm-3.0-pytorch`), released under the **TimesFM
+Non-Commercial License v1.0**: non-commercial, non-production use only. TimesFM 2.5
+(`google/timesfm-2.5-200m-pytorch`, Apache-2.0) can be selected instead through the model's
+`model_id`. The TimesFM inference code (`timesfm` package) is Apache-2.0.
 
 ## Origins by model
 

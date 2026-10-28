@@ -77,7 +77,7 @@ def fake_pretrained(monkeypatch):
     from s_transformers_lib.availability import Availability
 
     def fake_availability(name, **kwargs):
-        pretrained = name in {"chronos_bolt", "chronos2", "lag_llama", "toto2"}
+        pretrained = name in {"chronos_bolt", "chronos2", "lag_llama", "timesfm", "toto2"}
         return Availability(model=name, is_pretrained_zeroshot=pretrained, needs_training=not pretrained,
                             can_forecast_zero_shot=name in {"chronos_bolt", "chronos2"})
 

@@ -307,6 +307,15 @@ Recurring terminology and abbreviations are defined in [glossary.md](glossary.md
 - **Input format**: encoder-decoder with `x_mark`/`y_mark` (time features). Accepts optional `static` `(B, n_static)` for static covariates.
 - Supports **gradient checkpointing** (`use_gradient_checkpointing=True`).
 
+### TimesFM
+- [Paper](https://arxiv.org/abs/2310.10688) — *A decoder-only foundation model for time-series forecasting* (Abhimanyu Das, Weihao Kong, Rajat Sen and Yichen Zhou, ICML 2024).
+- [Reference repository](https://github.com/google-research/timesfm).
+- **Pretrained foundation model, zero-shot.** The library wraps Google's official TimesFM 3.0 forecaster (`timesfm3.torch.TimesFM3Evaluator`, the class Google uses for zero-shot benchmark evaluation, with its defaults) and the weights `google/timesfm-3.0-pytorch` (about 0.3 B parameters); it is not a re-implementation and `fit()` is a no-op.
+- By default the channels of each window are forecast **jointly** (`multivariate=True`, attention across variates; more than 32 channels are processed in chunks of 32); `multivariate=False` forecasts every channel independently.
+- The point forecast is the median of the 9 quantiles (0.1 to 0.9). Context up to 15 360 points.
+- **Licence of the weights: TimesFM Non-Commercial License v1.0** (non-commercial, non-production use). `model_id="google/timesfm-2.5-200m-pytorch"` selects TimesFM 2.5 instead (about 200 M parameters, univariate, Apache-2.0).
+- Install: TimesFM 3.0 is not in the PyPI release of `timesfm`; `pip install "timesfm[torch] @ git+https://github.com/google-research/timesfm"`. Weights (about 1.2 GB) download on the first `predict()`.
+
 ### TimeXer
 - [Paper](https://arxiv.org/abs/2402.19072) — *TimeXer: Empowering Transformers for Time Series Forecasting with Exogenous Variables* (Wang et al., NeurIPS 2024).
 - [Reference repository](https://github.com/thuml/TimeXer).

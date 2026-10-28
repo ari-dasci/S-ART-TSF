@@ -39,7 +39,7 @@ def stub_inference(monkeypatch):
     calls = []
 
     def fake_availability(name, **kwargs):
-        pretrained = name in {"chronos_bolt", "chronos2", "lag_llama", "toto2"}
+        pretrained = name in {"chronos_bolt", "chronos2", "lag_llama", "timesfm", "toto2"}
         return Availability(model=name, is_pretrained_zeroshot=pretrained, needs_training=not pretrained,
                             can_forecast_zero_shot=name == "chronos_bolt",
                             reasons=[] if name == "chronos_bolt" else ["not installed in the test"])
@@ -62,13 +62,13 @@ class TestDiscoveryTools:
     """list_models / describe_model / recommend_models."""
 
     def test_list_models_marks_pretrained_and_availability(self, stub_inference):
-        """31 models; can_forecast_here only for available pretrained ones."""
+        """32 models; can_forecast_here only for available pretrained ones."""
         out = tools.list_models()
-        assert out["count"] == 31
+        assert out["count"] == 32
         here = [m["name"] for m in out["models"] if m["can_forecast_here"]]
         assert here == ["chronos_bolt"]
         assert {m["name"] for m in tools.list_models(pretrained_only=True)["models"]} == {
-            "chronos2", "chronos_bolt", "lag_llama", "toto2"}
+            "chronos2", "chronos_bolt", "lag_llama", "timesfm", "toto2"}
         json.dumps(out)
 
     def test_describe_model_resolves_alias_and_omits_schema(self, stub_inference):
@@ -87,7 +87,8 @@ class TestDiscoveryTools:
         """Every pretrained model is listed with ready_here; models that need training follow."""
         out = tools.recommend_models(horizon=14, n_channels=2, response_format="detailed")
         ready = {c["name"]: c["ready_here"] for c in out["pretrained"]}
-        assert ready == {"chronos2": False, "chronos_bolt": True, "lag_llama": False, "toto2": False}
+        assert ready == {"chronos2": False, "chronos_bolt": True, "lag_llama": False, "timesfm": False,
+                         "toto2": False}
         assert out["needs_training"] and all(c["needs_training"] for c in out["needs_training"])
         assert "backtest_forecast" in out["how_to_choose"] and "train_model" in out["how_to_choose"]
 

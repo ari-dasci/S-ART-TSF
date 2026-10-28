@@ -9,8 +9,8 @@
 
 ## 1. What this project is
 
-**S-TransformerTS** (`s-transformers-lib`) is a library of **31 Transformer models for time-series
-forecasting** (27 trained from scratch, 4 pretrained foundation models), exposed through a single, sklearn-style unified interface. Every model
+**S-TransformerTS** (`s-transformers-lib`) is a library of **32 Transformer models for time-series
+forecasting** (27 trained from scratch, 5 pretrained foundation models), exposed through a single, sklearn-style unified interface. Every model
 — from a vanilla encoder-decoder Transformer to frequency-domain, decomposition-based, channel-
 independent, irregular-time, spatio-temporal, and foundation-style architectures — is driven by the
 **same four-step workflow**:
@@ -75,7 +75,7 @@ prediction = out.prediction          # (B, pred_len, C) point forecast — alway
 | `static` | special | TFT-style static covariates |
 | `t` | special | the continuous-time model (`contiformer_fast`) |
 | `x_time`, `x_mask`, `pred_time` | special | irregular-series models (`tpatchgnn`) only |
-| `return_quantiles` | optional | `chronos2`, `chronos_bolt` and `lag_llama` return quantile forecasts `(B, Q, pred_len, C)` with the levels in `metadata["quantile_levels"]`; the point forecast is their median |
+| `return_quantiles` | optional | `chronos2`, `chronos_bolt`, `lag_llama` and `timesfm` return quantile forecasts `(B, Q, pred_len, C)` with the levels in `metadata["quantile_levels"]`; the point forecast is their median |
 | `return_all_scales` | optional | multi-scale models (`scaleformer`) |
 
 ### `ForecastOutput` fields
@@ -105,7 +105,7 @@ and **Suggested Model Batteries**. Prefer those as the source of truth. Condense
 | Distribution shift / non-stationary data | `nonstationary_transformer` → `autoformer` → `scaleformer` | Preserves non-stationary structure normalization would destroy. |
 | Strong seasonality + trend | `autoformer` → `fedformer` → `etsformer` | Decomposition-based families. |
 | Known future covariates (calendar, promotions) | `tft` → `timexer` → `informer` | TFT also yields variable-importance scores. |
-| Probabilistic / calibrated intervals | `chronos2` → `chronos_bolt` → `lag_llama` | `ForecastInput(return_quantiles=True)` returns their quantile forecasts; for trained models `forecast_series(interval_level=...)` estimates the interval from validation errors. |
+| Probabilistic / calibrated intervals | `chronos2` → `timesfm` → `chronos_bolt` → `lag_llama` | `ForecastInput(return_quantiles=True)` returns their quantile forecasts; for trained models `forecast_series(interval_level=...)` estimates the interval from validation errors. |
 | Interpretability required | `tft` → `etsformer` → `autoformer` | |
 | Very long sequences / tight VRAM | `reformer` → `triformer` → `pyraformer` | Sub-quadratic attention. |
 | Irregularly sampled / missing timestamps | `tpatchgnn` → `contiformer_fast` | `tpatchgnn` needs `x_time` / `x_mask` / `pred_time` (see §4); `contiformer_fast` takes the observation times in `t`. |
@@ -205,11 +205,13 @@ Most models run on the core stack (`torch`, `einops`, `numpy`, `pandas`). A few 
 - `etsformer` — `scipy` (a core dependency).
 - `chronos2`, `chronos_bolt`, `lag_llama` — the `pretrained` extra
   (`pip install "s-transformers-lib[pretrained]"`) and their weights from HuggingFace.
+- `timesfm` — Google's `timesfm` package from GitHub (TimesFM 3.0 is not in its PyPI release):
+  `pip install "timesfm[torch] @ git+https://github.com/google-research/timesfm"`.
 - `reformer` — `reformer-pytorch`, `axial-positional-embedding`, `local-attention` (declared in the package dependencies).
 
 If an import fails, install the missing extra under the active environment before retrying.
 
-### Foundation models (`chronos2`, `chronos_bolt`, `lag_llama`, `toto2`)
+### Foundation models (`chronos2`, `chronos_bolt`, `lag_llama`, `timesfm`, `toto2`)
 
 These models are only offered **with their official pretrained weights** and run **zero-shot**:
 `fit()` is a no-op and training them from scratch is not supported (it would defeat their purpose).
@@ -218,8 +220,13 @@ The former names `chronos2_pretrained` and `lag_llama_pretrained` are accepted a
 - `chronos2` forecasts the channels of a window jointly (multivariate group attention) by default;
   set `multivariate=False` for channel-independent univariate inference.
 - `chronos_bolt` and `lag_llama` forecast each channel independently (univariate models).
+- `timesfm` (TimesFM 3.0, `google/timesfm-3.0-pytorch`) forecasts the channels of a window jointly
+  (attention across variates, at most 32 per forward pass) by default; `multivariate=False` for
+  channel-independent inference. **Its weights are licensed for non-commercial, non-production use
+  only** (TimesFM Non-Commercial License v1.0): tell the user, and for commercial use set
+  `model_id="google/timesfm-2.5-200m-pytorch"` (TimesFM 2.5, univariate, Apache-2.0).
 - `toto2` needs its own Python >= 3.12 environment (see the README).
-- `chronos2`, `chronos_bolt` and `lag_llama` return quantile forecasts on request
+- `chronos2`, `chronos_bolt`, `lag_llama` and `timesfm` return quantile forecasts on request
   (`return_quantiles=True`); otherwise the point forecast is the median (`lag_llama`: the mean of
   its Student-t in the default greedy decoding, which is also the median).
 - `lag_llama` was trained with 6 calendar features: pass `x_mark` / `y_mark` built with

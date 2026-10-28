@@ -19,6 +19,8 @@
 #                      install                    command that provides them
 #                      python_min                 minimum Python, if above the library's
 #                      weights                    HuggingFace repositories loaded at run time
+#                      weights_license            licence of the weights, when it is not Apache-2.0
+#                                                 or MIT (shown to people and agents in the card)
 #                      native_prediction_length   checkpoint limits, when known
 #                      max_context_length
 #
@@ -303,6 +305,24 @@ tft:
     - interpretability of which inputs matter
     avoid_when:
     - inputs without x_mark / y_mark calendar features (this model requires them)
+
+timesfm:
+  summary: Pretrained decoder-only foundation model from Google Research (TimesFM 3.0, about 0.3B parameters by default); forecasts the channels of a window jointly, with attention across variates.
+  paper: 'A decoder-only foundation model for time-series forecasting (Das et al., ICML 2024); TimesFM 3.0 is Google Research''s 2026 release'
+  selection_hints:
+    good_for:
+    - zero-shot univariate or multivariate forecasting
+    - long contexts (up to 15 360 points)
+    avoid_when:
+    - 'commercial or production use: the TimesFM 3.0 weights are under the TimesFM Non-Commercial License v1.0 (set model_id to google/timesfm-2.5-200m-pytorch, Apache-2.0)'
+  requirements:
+    python_packages:
+    - timesfm3
+    install: pip install "timesfm[torch] @ git+https://github.com/google-research/timesfm"  (TimesFM 3.0 is not in the PyPI release)
+    weights:
+    - google/timesfm-3.0-pytorch
+    weights_license: TimesFM Non-Commercial License v1.0 (non-commercial, non-production use)
+    max_context_length: 15360
 
 timexer:
   summary: 'Forecasts a target with exogenous variables: patch tokens for the target, one token per exogenous series.'

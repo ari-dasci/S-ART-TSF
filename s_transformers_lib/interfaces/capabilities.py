@@ -109,6 +109,6 @@ def filter_models(predicate: Callable[[ModelCapabilities], bool]) -> list[str]:
 
     Example:
         >>> filter_models(lambda c: c.is_pretrained_zeroshot)
-        ['chronos2', 'chronos_bolt', 'lag_llama', 'toto2']
+        ['chronos2', 'chronos_bolt', 'lag_llama', 'timesfm', 'toto2']
     """
     return sorted(n for n, c in load_capabilities().items() if predicate(c))

@@ -47,6 +47,7 @@ if TYPE_CHECKING:
     from ..models.scaleformer import Scaleformer, ScaleformerConfig
     from ..models.spacetimeformer import Spacetimeformer, SpacetimeformerConfig
     from ..models.tft import TFT, TFTConfig
+    from ..models.timesfm import TimesFM, TimesFMConfig
     from ..models.timexer import TimeXer, TimeXerConfig
     from ..models.tpatchgnn import tPatchGNN, tPatchGNNConfig
     from ..models.transformer import VanillaTransformer, TransformerConfig
@@ -81,6 +82,7 @@ __all__ = [
     "Spacetimeformer", "SpacetimeformerConfig",
     "tPatchGNN", "tPatchGNNConfig",
     "TFT", "TFTConfig",
+    "TimesFM", "TimesFMConfig",
     "TimeXer", "TimeXerConfig",
     "Toto2", "Toto2Config",
     "VanillaTransformer", "TransformerConfig",

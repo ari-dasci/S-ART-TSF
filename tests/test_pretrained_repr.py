@@ -15,7 +15,7 @@ PRETRAINED = [m for m in list_models() if capabilities(m).is_pretrained_zeroshot
 
 def test_there_are_pretrained_models():
     """The parametrisation below is not empty."""
-    assert len(PRETRAINED) == 4
+    assert len(PRETRAINED) == 5
 
 
 @pytest.mark.parametrize("name", PRETRAINED)
