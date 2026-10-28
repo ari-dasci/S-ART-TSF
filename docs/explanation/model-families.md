@@ -25,9 +25,10 @@ worth noting when profiling.
 
 ## Continuous-time / ODE
 
-`contiformer` treats attention as a continuous-time ODE, integrating pairwise interactions across
-time steps — expressive but expensive at long context. `contiformer_fast` is the library's variant
-that shares one ODE trajectory per start point: the same model at a fraction of the cost.
+ContiFormer treats attention as a continuous-time ODE, integrating pairwise interactions across
+time steps — expressive but expensive at long context. The library implements it as
+`contiformer_fast`, which shares one ODE trajectory per start point: the same model at a fraction of
+the cost of the published implementation, which the library does not expose.
 
 ## Pretrained / zero-shot foundation models
 

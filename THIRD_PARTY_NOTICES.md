@@ -28,7 +28,7 @@ and are not redistributed with the library.
 | `deformable_tst` | [luodhhh/DeformableTST](https://github.com/luodhhh/DeformableTST) | MIT |
 | `quatformer` | [DAMO-DI-ML/KDD2022-Quatformer](https://github.com/DAMO-DI-ML/KDD2022-Quatformer) | MIT |
 | `earthformer` | [amazon-science/earth-forecasting-transformer](https://github.com/amazon-science/earth-forecasting-transformer) | Apache-2.0 |
-| `contiformer`, `contiformer_fast` | [microsoft/physiopro](https://github.com/microsoft/physiopro), [microsoft/SeqML](https://github.com/microsoft/SeqML) | MIT |
+| `contiformer_fast` (and the ContiFormer code it builds on) | [microsoft/physiopro](https://github.com/microsoft/physiopro), [microsoft/SeqML](https://github.com/microsoft/SeqML) | MIT |
 | `reformer` | [google/trax](https://github.com/google/trax) | Apache-2.0 |
 | `spacetimeformer` | [QData/spacetimeformer](https://github.com/QData/spacetimeformer) | MIT |
 | `tft` | [google-research/google-research](https://github.com/google-research/google-research/tree/master/tft) | Apache-2.0 |

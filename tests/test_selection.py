@@ -28,6 +28,7 @@ class TestResolveModelName:
             ("lag_llama_pretrained", "lag_llama"),
             ("chronos2-pretrained", "chronos2"),
             (" contiformer-fast ", "contiformer_fast"),
+            ("ContiFormer", "contiformer_fast"),  # the published one is not exposed
         ],
     )
     def test_resolves_aliases(self, given, expected):

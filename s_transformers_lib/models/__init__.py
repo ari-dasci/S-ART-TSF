@@ -25,7 +25,6 @@ if TYPE_CHECKING:
     from ..models.card import CARD, CARDConfig
     from ..models.cats import CATS, CATSConfig
     from ..models.chronos2 import Chronos2, Chronos2Config
-    from ..models.contiformer import ContiFormer, ContiFormerConfig
     from ..models.contiformer_fast import ContiFormerFast, ContiFormerFastConfig
     from ..models.crossformer import Crossformer, CrossformerConfig
     from ..models.deformable_tst import DeformableTST, DeformableTSTConfig
@@ -62,7 +61,6 @@ __all__ = [
     "CARD", "CARDConfig",
     "CATS", "CATSConfig",
     "Chronos2", "Chronos2Config",
-    "ContiFormer", "ContiFormerConfig",
     "ContiFormerFast", "ContiFormerFastConfig",
     "Crossformer", "CrossformerConfig",
     "DeformableTST", "DeformableTSTConfig",

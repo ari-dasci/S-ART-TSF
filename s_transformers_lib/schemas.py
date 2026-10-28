@@ -9,8 +9,8 @@ docstrings.
 Two kinds of config are supported:
 
 * **dataclass configs** (most models): one property per dataclass field;
-* **constructor configs** (``airformer``, ``card``, ``contiformer``,
-  ``contiformer_fast``, ``crossformer``, ``earthformer``): one property per
+* **constructor configs** (``airformer``, ``card``, ``contiformer_fast``,
+  ``crossformer``, ``earthformer``): one property per
   ``__init__`` parameter. When ``__init__`` forwards ``**kwargs`` to its parent,
   the parent's parameters are added too, so the schema lists every argument the
   constructor really accepts.

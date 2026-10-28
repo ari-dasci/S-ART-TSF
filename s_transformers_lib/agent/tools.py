@@ -887,7 +887,7 @@ def recommend_models(
         exogenous: External covariates must be used.
         irregular: Observations are irregularly spaced.
         zero_shot_only: Leave out the models that need training.
-        top_k: Maximum number of trainable candidates (1-32); every feasible
+        top_k: Maximum number of trainable candidates (1-31); every feasible
             pretrained model is always listed.
         response_format: ``"concise"`` (name, summary, readiness, notes) or
             ``"detailed"`` (also family, reasons and how to use each model).
@@ -932,7 +932,7 @@ def recommend_models(
         "task": {"horizon": horizon, "n_channels": n_channels, "univariate": task.is_univariate,
                  "exogenous": exogenous, "irregular": irregular, "zero_shot_only": zero_shot_only},
         "pretrained": pretrained,
-        "needs_training": trainable[: max(1, min(int(top_k), 32))],
+        "needs_training": trainable[: max(1, min(int(top_k), 31))],
         "needs_training_total": len(trainable),
         "how_to_choose": "Neither list is an accuracy ranking. Pretrained models are ready at once: rank "
                          "them with compare_models (backtest_forecast measures one). Models that need "
