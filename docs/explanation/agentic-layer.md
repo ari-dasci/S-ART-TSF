@@ -55,8 +55,8 @@ reports epochs and losses and can wait for news; `cancel_training` stops a job. 
 epochs and 120 minutes, early stopping after 3 epochs without validation improvement. The data
 protocol is the benchmark's: temporal split before windowing, scaler fitted on the training part,
 calendar features as time marks, the benchmark's generic model sizes plus per-model defaults
-(`agent_training` in `model_docs.yaml`). Two models are not offered for training: `contiformer`
-(far too slow; `contiformer_fast` is) and `tpatchgnn` (needs irregular-sampling inputs). The trained
+(`agent_training` in `model_docs.yaml`). One model is not offered for training: `tpatchgnn` (needs
+irregular-sampling inputs). The trained
 model is saved under `trained_models/<id>/` in the data directory (weights loaded with
 `weights_only=True`), with its scaler and its **validation error relative to a seasonal-naive
 baseline**, measured like `backtest_forecast`, so trained and pretrained candidates compare on the
@@ -139,7 +139,7 @@ to do instead (``AgentToolError`` also exposes them as ``problem``, ``cause`` an
 > id, or forecast with a pretrained model available here: ['chronos2', 'chronos_bolt'].*
 
 > *Unknown model 'chronos_bollt'. Cause: no registered model or alias has that name. What to do:
-> did you mean chronos_bolt, chronos2? call list_models for the 32 available names.*
+> did you mean chronos_bolt, chronos2? call list_models for the 31 available names.*
 
 Unexpected exceptions reach the agent only as a generic error; their details go to the server's
 stderr.

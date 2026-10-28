@@ -108,26 +108,15 @@ chronos_bolt:
     native_prediction_length: 64
     max_context_length: 2048
 
-contiformer:
-  summary: 'Continuous-time transformer: keys and values are Neural-ODE trajectories, so attention works on irregularly spaced observations.'
-  paper: 'ContiFormer: Continuous-Time Transformer for Irregular Time Series Modeling (Chen et al., NeurIPS 2023)'
+contiformer_fast:
+  summary: 'Continuous-time transformer (ContiFormer): keys and values are Neural-ODE trajectories, so attention works on irregularly spaced observations. The library integrates one ODE trajectory per start point instead of one per pair of points: far cheaper, same parameters.'
+  paper: 'Library implementation of ContiFormer: Continuous-Time Transformer for Irregular Time Series Modeling (Chen et al., NeurIPS 2023); it replaces the published implementation, whose one ODE solve per pair of time steps is too slow to train'
   selection_hints:
     good_for:
     - research on continuous-time dynamics
+    - series with irregular observation times (pass them in `t`)
     avoid_when:
-    - 'long contexts: cost grows with the square of the context length (prefer contiformer_fast)'
-  agent_training:
-    supported: false
-    reason: one ODE solve per pair of time steps makes training far too slow for an interactive tool; train contiformer_fast instead
-
-contiformer_fast:
-  summary: Library variant of ContiFormer that integrates one ODE trajectory per start point instead of one per pair of points; far cheaper, same parameters.
-  paper: Library adaptation of ContiFormer (Chen et al., NeurIPS 2023); not the published implementation
-  selection_hints:
-    good_for:
-    - using ContiFormer at regular benchmark context lengths
-    avoid_when:
-    - you need the exact published algorithm (use contiformer)
+    - you need the exact published algorithm (outputs match it only up to ODE discretisation error)
 
 crossformer:
   summary: Embeds each channel's segments separately and applies two-stage attention across time and across channels.

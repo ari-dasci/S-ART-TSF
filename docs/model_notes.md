@@ -62,18 +62,16 @@ Recurring terminology and abbreviations are defined in [glossary.md](glossary.md
 - Checkpoint limits (`chronos-bolt-small`): context up to 2048 steps, 64 steps predicted natively; longer horizons are extrapolated autoregressively.
 - Fast enough on CPU: the agentic example (`examples/agentic/`) uses it.
 
-### ContiFormer
+### ContiFormer-fast
+- The library's implementation of ContiFormer, registered as `contiformer_fast`. The published implementation is not exposed (its one ODE solve per pair of time steps makes it too slow to train at usual window lengths); `contiformer` resolves to `contiformer_fast`, and the original code remains only as the base it builds on.
 - [Paper](https://proceedings.neurips.cc/paper_files/paper/2023/hash/9328208f88ec69420031647e6ff97727-Abstract-Conference.html) — *ContiFormer: Continuous-Time Transformer for Irregular Time Series Modeling* (Yuqi Chen et al., 2023).
 - [Reference repository](https://github.com/microsoft/physiopro).
 - Integrates **Neural ODE** with continuous-time attention.
 - Accepts an optional **timestamps** tensor `t` of shape `[B, T]` (`ForecastInput.t`); evenly spaced times are used when it is omitted.
 - Supports different ODE solvers: `rk4`, `euler`, `midpoint` (configured via `method_ode`); the solver is built in (no `torchdiffeq` dependency).
-- Expensive: one ODE solve per pair of time steps (T² solves). Training memory is bounded by gradient checkpointing of the ODE solve (`use_gradient_checkpointing=True` by default).
-
-### ContiFormer-fast
-- A **library variant** of ContiFormer (not the published implementation), registered as `contiformer_fast`.
-- All pairs that start at the same observation lie on one ODE trajectory, so it integrates one trajectory per start point (forward and backward sweeps) instead of T² independent solves. Same model and parameters as ContiFormer; outputs agree with it to about 5e-7.
-- About 80x faster per training step at `seq_len=96` and with a fraction of the memory; on a GPU the sweeps are replayed from CUDA graphs (`use_cuda_graphs=True`).
+- Training memory is bounded by gradient checkpointing of the ODE solve (`use_gradient_checkpointing=True` by default).
+- All pairs that start at the same observation lie on one ODE trajectory, so it integrates one trajectory per start point (forward and backward sweeps) instead of T² independent solves. Same model and parameters as the published ContiFormer; outputs agree with it to about 5e-7.
+- About 80x faster per training step than the published implementation at `seq_len=96` and with a fraction of the memory; on a GPU the sweeps are replayed from CUDA graphs (`use_cuda_graphs=True`).
 - Requires `approximate_method='last'` and `regularize=False`.
 
 ### Crossformer

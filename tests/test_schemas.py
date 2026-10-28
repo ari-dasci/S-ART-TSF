@@ -142,7 +142,7 @@ class TestModelConfigSchemas:
 class TestConstructorConfigs:
     """Configs with a hand-written __init__ (the six that used to show 5 fields)."""
 
-    @pytest.mark.parametrize("name", ["airformer", "card", "contiformer", "crossformer"])
+    @pytest.mark.parametrize("name", ["airformer", "card", "crossformer"])
     def test_forwarded_kwargs_include_base_fields(self, name):
         """**kwargs forwarded to the base config: its fields are listed, unknown keys rejected."""
         schema = model_config_schema(name)
@@ -150,7 +150,7 @@ class TestConstructorConfigs:
         assert schema["additionalProperties"] is False
 
     def test_contiformer_fast_follows_two_levels_of_kwargs(self):
-        """contiformer_fast -> contiformer -> base config: all three levels appear."""
+        """contiformer_fast -> ContiFormer base code -> base config: all three levels appear."""
         props = model_config_schema("contiformer_fast")["properties"]
         assert {"trajectory_mode", "atol_ode", "learning_rate"} <= set(props)
         assert props["trajectory_mode"]["default"] == "shared"

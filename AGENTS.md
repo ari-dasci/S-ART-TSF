@@ -9,8 +9,8 @@
 
 ## 1. What this project is
 
-**S-TransformerTS** (`s-transformers-lib`) is a library of **32 Transformer models for time-series
-forecasting** (28 trained from scratch, 4 pretrained foundation models), exposed through a single, sklearn-style unified interface. Every model
+**S-TransformerTS** (`s-transformers-lib`) is a library of **31 Transformer models for time-series
+forecasting** (27 trained from scratch, 4 pretrained foundation models), exposed through a single, sklearn-style unified interface. Every model
 — from a vanilla encoder-decoder Transformer to frequency-domain, decomposition-based, channel-
 independent, irregular-time, spatio-temporal, and foundation-style architectures — is driven by the
 **same four-step workflow**:
@@ -73,7 +73,7 @@ prediction = out.prediction          # (B, pred_len, C) point forecast — alway
 | `y` / `y_full` | training | models that need the future target during `fit` |
 | `y_mark` | common | seq2seq decoders (time features for the prediction horizon) |
 | `static` | special | TFT-style static covariates |
-| `t` | special | continuous-time models (`contiformer`, `contiformer_fast`) |
+| `t` | special | the continuous-time model (`contiformer_fast`) |
 | `x_time`, `x_mask`, `pred_time` | special | irregular-series models (`tpatchgnn`) only |
 | `return_quantiles` | optional | `chronos2`, `chronos_bolt` and `lag_llama` return quantile forecasts `(B, Q, pred_len, C)` with the levels in `metadata["quantile_levels"]`; the point forecast is their median |
 | `return_all_scales` | optional | multi-scale models (`scaleformer`) |
@@ -108,7 +108,7 @@ and **Suggested Model Batteries**. Prefer those as the source of truth. Condense
 | Probabilistic / calibrated intervals | `chronos2` → `chronos_bolt` → `lag_llama` | `ForecastInput(return_quantiles=True)` returns their quantile forecasts; for trained models `forecast_series(interval_level=...)` estimates the interval from validation errors. |
 | Interpretability required | `tft` → `etsformer` → `autoformer` | |
 | Very long sequences / tight VRAM | `reformer` → `triformer` → `pyraformer` | Sub-quadratic attention. |
-| Irregularly sampled / missing timestamps | `tpatchgnn` → `contiformer` → `contiformer_fast` | `tpatchgnn` needs `x_time` / `x_mask` / `pred_time` (see §4); the ContiFormers take the observation times in `t`. |
+| Irregularly sampled / missing timestamps | `tpatchgnn` → `contiformer_fast` | `tpatchgnn` needs `x_time` / `x_mask` / `pred_time` (see §4); `contiformer_fast` takes the observation times in `t`. |
 | Spatio-temporal sensor networks | `airformer` → `spacetimeformer` → `triformer` | Input is `[B, T, N]` over spatial nodes. |
 | Gridded Earth / weather data | `earthformer` → `spacetimeformer` | See `earthformer` note in §5. |
 | Quick baseline / ablation | `transformer` (vanilla) → `informer` → `patchtst` | |
@@ -147,13 +147,13 @@ regular-MTS models — do not route regular sampled data through them:
 - `tpatchgnn` — requires `x_time`, `x_mask`, `pred_time` with patched 4-D inputs `(B, M, L, N)`.
   This is so specific it cannot run under the standard regular/M4 benchmark protocols; treat it as a
   dedicated irregular-series tool only.
-- `contiformer` — continuous-time ODE model; takes an optional timestamps tensor `t` of shape `(B, T)`
-  (uniform on [0, 1] when omitted) and uses the integrated ODE solver. It solves one ODE per pair of
-  time steps (`T²` solves × 200 RK4 steps), so it is orders of magnitude slower than other models at
-  `seq_len=96`; training memory is bounded by `use_gradient_checkpointing=True` (default).
-- `contiformer_fast` — S-TransformerTS variant of ContiFormer: same model and parameters, but one ODE
-  trajectory per start point (`trajectory_mode='shared'`), ~100× less compute at `seq_len=96`. Prefer
-  it over `contiformer` for regular windows.
+- `contiformer_fast` — the library's implementation of ContiFormer, a continuous-time ODE model; takes
+  an optional timestamps tensor `t` of shape `(B, T)` (uniform on [0, 1] when omitted) and uses the
+  integrated ODE solver. Same model and parameters as the published ContiFormer, but one ODE
+  trajectory per start point (`trajectory_mode='shared'`) instead of one solve per pair of time steps
+  (`T²` solves × 200 RK4 steps), ~100× less compute at `seq_len=96`. The published implementation is
+  too slow to train at usual window lengths, so the library does not expose it: `contiformer` resolves
+  to `contiformer_fast`, and its code remains only as the base `contiformer_fast` builds on.
 
 ---
 
@@ -166,8 +166,8 @@ crashes otherwise.
 
 The default configs are sized for an 8 GB GPU (for example `fedformer`: `hidden_size=256`, 4 layers;
 `patchtst`: `d_model=256`, `d_ff=512`; `earthformer`: `data_mode='1d'`). Memory grows with
-`seq_len`, the channel count and the batch size; the costliest are `contiformer` (one ODE solve per
-pair of time steps: prefer `contiformer_fast`), `spacetimeformer` (tokens = channels x length) and
+`seq_len`, the channel count and the batch size; the costliest are `contiformer_fast` (ODE
+integration inside attention), `spacetimeformer` (tokens = channels x length) and
 `pathformer` on many channels. Reduce the batch size or the context before shrinking the model.
 
 ### Speed / inference behaviour
@@ -200,7 +200,7 @@ per model is in `docs/model_notes.md`; the agent-critical ones:
 
 Most models run on the core stack (`torch`, `einops`, `numpy`, `pandas`). A few need more:
 
-- `contiformer`, `contiformer_fast` — built-in ODE solver (no extra package); an optional `t`
+- `contiformer_fast` — built-in ODE solver (no extra package); an optional `t`
   timestamps tensor (evenly spaced times when omitted).
 - `etsformer` — `scipy` (a core dependency).
 - `chronos2`, `chronos_bolt`, `lag_llama` — the `pretrained` extra

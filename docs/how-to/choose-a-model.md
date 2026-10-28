@@ -1,6 +1,6 @@
 # How to choose a model
 
-The library exposes 32 models: 28 trained from scratch on your data and 4 pretrained foundation
+The library exposes 31 models: 27 trained from scratch on your data and 4 pretrained foundation
 models that forecast without training. Pick one by matching your data and task to the models'
 declared capabilities, then **measure** on your own data.
 

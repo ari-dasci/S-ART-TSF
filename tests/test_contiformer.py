@@ -1,4 +1,9 @@
-"""Unit tests for ContiFormer model."""
+"""Unit tests for the ContiFormer base code.
+
+The published ContiFormer is not registered (``contiformer`` resolves to
+``contiformer_fast``), but its code is the base ``contiformer_fast`` builds on,
+so its components keep their tests.
+"""
 
 import pytest
 import torch
@@ -814,12 +819,13 @@ class TestModelConsistency:
         assert cfg['enc_in'] == 3
         assert cfg['d_model'] == 16
 
-    def test_import_from_top_level(self):
-        """Test that ContiFormer can be imported from s_transformers_lib.models."""
-        from s_transformers_lib.models import ContiFormer as CF
-        from s_transformers_lib.models import ContiFormerConfig as CFC
-        assert CF is ContiFormer
-        assert CFC is ContiFormerConfig
+    def test_not_exposed_at_top_level(self):
+        """The published ContiFormer is not exported; its name resolves to ContiFormer-fast."""
+        import s_transformers_lib.models as models
+        from s_transformers_lib.models.contiformer_fast import ContiFormerFast
+
+        assert not hasattr(models, "ContiFormer")
+        assert models.get_model_class("contiformer") is ContiFormerFast
 
 
 # ---------------------------------------------------------------------------

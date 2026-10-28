@@ -152,7 +152,7 @@ def _build_predict_input(model_name: str, model: BaseTransformerModel) -> Foreca
     x = torch.randn(bsz, seq_len, enc_in)
 
 
-    if model_name in {"contiformer", "contiformer_fast"}:
+    if model_name == "contiformer_fast":
         t = torch.linspace(0, 1, seq_len).unsqueeze(0).expand(bsz, -1)
         return ForecastInput(x=x, t=t)
 

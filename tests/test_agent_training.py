@@ -53,13 +53,13 @@ class TestRecommendAll:
 
     def test_both_lists(self):
         """Pretrained models say if they are ready; the others if train_model accepts them."""
-        out = tools.recommend_models(horizon=14, n_channels=2, top_k=32, response_format="detailed")
+        out = tools.recommend_models(horizon=14, n_channels=2, top_k=31, response_format="detailed")
         assert {c["name"] for c in out["pretrained"]} == {"chronos2", "chronos_bolt", "lag_llama", "toto2"}
         assert all("ready_here" in c and not c["needs_training"] for c in out["pretrained"])
         trainable = {c["name"]: c for c in out["needs_training"]}
         assert trainable["patchtst"]["can_train_here"] is True
-        assert trainable["contiformer"]["can_train_here"] is False
-        assert "too slow" in trainable["contiformer"]["cannot_train_because"]
+        assert trainable["contiformer_fast"]["can_train_here"] is True
+        assert "contiformer" not in trainable  # the published ContiFormer is not offered
         assert out["needs_training_total"] == len(out["needs_training"])
 
     def test_zero_shot_only(self):
@@ -116,7 +116,6 @@ class TestRefusalsAndControl:
 
     @pytest.mark.parametrize("model, cause", [
         ("chronos_bolt", "pretrained model"),
-        ("contiformer", "too slow"),
         ("tpatchgnn", "irregular"),
         ("patchtsst", "no registered model"),
     ])

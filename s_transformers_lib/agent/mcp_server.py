@@ -66,7 +66,7 @@ logger = logging.getLogger("s_transformers_lib.agent")
 TOOL_NAMES = tools.TOOL_NAMES
 
 INSTRUCTIONS = """\
-Time-series forecasting with s-transformers-lib: 32 transformer models. 4 are pretrained foundation
+Time-series forecasting with s-transformers-lib: 31 transformer models. 4 are pretrained foundation
 models that forecast at once; the others are trained on the user's data first (minutes to hours).
 Recommended workflow for a CSV:
 1. inspect_csv(path) to learn the columns, the date column and the frequency.
@@ -239,7 +239,7 @@ def recommend_models(
     exogenous: Annotated[bool, Field(description="External covariates must be used.")] = False,
     irregular: Annotated[bool, Field(description="Observations are irregularly spaced.")] = False,
     zero_shot_only: Annotated[bool, Field(description="Leave out the models that need training.")] = False,
-    top_k: Annotated[int, Field(description="Maximum models that need training to list.", ge=1, le=32)] = 10,
+    top_k: Annotated[int, Field(description="Maximum models that need training to list.", ge=1, le=31)] = 10,
     response_format: ResponseFormat = "concise",
 ) -> dict[str, Any]:
     """Recommend models for a task: pretrained ones (ready at once, `ready_here`) and ones that need training (`can_train_here`), each with the reason. Not an accuracy ranking."""

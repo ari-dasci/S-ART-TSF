@@ -15,7 +15,6 @@ MODEL_REGISTRY: dict[str, str] = {
     "cats": "CATS",
     "chronos2": "Chronos2",
     "chronos_bolt": "ChronoBoltPretrained",
-    "contiformer": "ContiFormer",
     "contiformer_fast": "ContiFormerFast",
     "crossformer": "Crossformer",
     "deformable_tst": "DeformableTST",
@@ -51,7 +50,6 @@ CONFIG_REGISTRY: dict[str, str] = {
     "cats": "CATSConfig",
     "chronos2": "Chronos2Config",
     "chronos_bolt": "ChronoBoltConfig",
-    "contiformer": "ContiFormerConfig",
     "contiformer_fast": "ContiFormerFastConfig",
     "crossformer": "CrossformerConfig",
     "deformable_tst": "DeformableTSTConfig",
@@ -99,6 +97,10 @@ MODEL_ALIASES: dict[str, str] = {
     "chronos_2_pretrained": "chronos2",
     "contiformer-fast": "contiformer_fast",
     "contiformerfast": "contiformer_fast",
+    # The published ContiFormer solves one ODE per pair of time steps, far too slow to
+    # train in practice; contiformer_fast replaces it (same model and parameters), so
+    # the original name resolves to it. Its code stays as the base of contiformer_fast.
+    "contiformer": "contiformer_fast",
     "chronos-bolt": "chronos_bolt",
     "chronosbolt": "chronos_bolt",
     "t_patchgnn": "tpatchgnn",
