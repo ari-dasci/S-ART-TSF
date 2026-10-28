@@ -116,7 +116,7 @@ class TestSurface:
             card = json.loads((await client.read_resource("stlib://models/chronos_bolt")).contents[0].text)
             assert card["name"] == "chronos_bolt"
             caps = json.loads((await client.read_resource("stlib://capabilities")).contents[0].text)
-            assert len(caps) == 31
+            assert len(caps) == 32
             prompt = await client.get_prompt("forecast_csv_workflow", {"path": "sales.csv", "horizon": "14"})
             assert "backtest_forecast" in prompt.messages[0].content.text
 

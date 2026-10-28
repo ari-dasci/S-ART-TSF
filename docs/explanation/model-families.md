@@ -32,7 +32,7 @@ the cost of the published implementation, which the library does not expose.
 
 ## Pretrained / zero-shot foundation models
 
-`chronos2`, `chronos_bolt`, `lag_llama` and `toto2` wrap official pretrained weights and forecast
+`chronos2`, `chronos_bolt`, `lag_llama`, `timesfm` and `toto2` wrap official pretrained weights and forecast
 zero-shot: `fit()` is a no-op. `check_availability(name)` says whether one can run in your
 environment (packages, Python version, downloaded weights).
 

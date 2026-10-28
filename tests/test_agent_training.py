@@ -53,8 +53,8 @@ class TestRecommendAll:
 
     def test_both_lists(self):
         """Pretrained models say if they are ready; the others if train_model accepts them."""
-        out = tools.recommend_models(horizon=14, n_channels=2, top_k=31, response_format="detailed")
-        assert {c["name"] for c in out["pretrained"]} == {"chronos2", "chronos_bolt", "lag_llama", "toto2"}
+        out = tools.recommend_models(horizon=14, n_channels=2, top_k=32, response_format="detailed")
+        assert {c["name"] for c in out["pretrained"]} == {"chronos2", "chronos_bolt", "lag_llama", "timesfm", "toto2"}
         assert all("ready_here" in c and not c["needs_training"] for c in out["pretrained"])
         trainable = {c["name"]: c for c in out["needs_training"]}
         assert trainable["patchtst"]["can_train_here"] is True

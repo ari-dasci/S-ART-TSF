@@ -34,6 +34,7 @@ MODEL_REGISTRY: dict[str, str] = {
     "scaleformer": "Scaleformer",
     "spacetimeformer": "Spacetimeformer",
     "tft": "TFT",
+    "timesfm": "TimesFM",
     "timexer": "TimeXer",
     "toto2": "Toto2",
     "tpatchgnn": "tPatchGNN",
@@ -69,6 +70,7 @@ CONFIG_REGISTRY: dict[str, str] = {
     "scaleformer": "ScaleformerConfig",
     "spacetimeformer": "SpacetimeformerConfig",
     "tft": "TFTConfig",
+    "timesfm": "TimesFMConfig",
     "timexer": "TimeXerConfig",
     "toto2": "Toto2Config",
     "tpatchgnn": "tPatchGNNConfig",
@@ -104,6 +106,9 @@ MODEL_ALIASES: dict[str, str] = {
     "chronos-bolt": "chronos_bolt",
     "chronosbolt": "chronos_bolt",
     "t_patchgnn": "tpatchgnn",
+    "times_fm": "timesfm",
+    "timesfm3": "timesfm",
+    "timesfm_3": "timesfm",
     "t_patch_gnn": "tpatchgnn",
 }
 

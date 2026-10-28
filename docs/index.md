@@ -3,7 +3,7 @@
 A unified toolkit of **state-of-the-art transformer models for time-series forecasting**, exposed
 through a single, consistent API.
 
-Every model, 31 in all, from classic encoder-decoder transformers to continuous-time ODE attention
+Every model, 32 in all, from classic encoder-decoder transformers to continuous-time ODE attention
 and pretrained foundation models, is created, trained, and queried the same way:
 
 ```python

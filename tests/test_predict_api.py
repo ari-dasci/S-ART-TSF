@@ -114,7 +114,7 @@ def _build_model(model_name: str) -> BaseTransformerModel:
         return create_model(model_name, cfg_cls(pred_len=8))
     if model_name == "pathformer":
         return create_model(model_name, cfg_cls(seq_len=96, pred_len=24))
-    if model_name in {"lag_llama", "chronos2"}:
+    if model_name in {"lag_llama", "chronos2", "timesfm"}:
         # Pretrained wrappers: the architecture must match the checkpoint, so
         # the compact generic overrides cannot be applied.
         return create_model(model_name, cfg_cls(pred_len=6))

@@ -4,7 +4,7 @@ A library of Transformer models for time series forecasting.
 
 ## Overview
 
-- 31 models for time series forecasting: 27 task-specific Transformers trained from scratch + 4 pretrained foundation models (Chronos-2, Chronos-Bolt, Lag-Llama, Toto 2.0).
+- 32 models for time series forecasting: 27 task-specific Transformers trained from scratch + 5 pretrained foundation models (Chronos-2, Chronos-Bolt, Lag-Llama, TimesFM, Toto 2.0).
 - Unified training/evaluation/inference interface across all model families — pretrained models expose the same `fit → predict` API; `fit()` is simply a no-op.
 - Detailed model-level API contracts, usage notes, and test status.
 
@@ -53,6 +53,7 @@ A library of Transformer models for time series forecasting.
 | Spacetimeformer | 89/89 | ✅ OK |
 | t-PatchGNN | 68/68 | ✅ OK |
 | TFT (Temporal Fusion Transformer) | 58/58 | ✅ OK |
+| **TimesFM** *(pretrained)* | 21/21 | ✅ OK |
 | TimeXer | 61/61 | ✅ OK |
 | **Toto 2.0** *(pretrained)* | 7/7 (Python 3.12 env) | ✅ OK |
 | Triformer | 45/45 | ✅ OK |
@@ -60,7 +61,7 @@ A library of Transformer models for time series forecasting.
 
 **Total: 2000+ tests passed** (full suite, including the agentic layer).
 
-**Total models: 31** (27 trained from scratch + 4 pretrained foundation models).
+**Total models: 32** (27 trained from scratch + 5 pretrained foundation models).
 
 > The pretrained wrappers' unit tests use stub pipelines (no download); real-weight inference is tested when the weights are cached. `fit()` is a no-op for them.
 
@@ -68,18 +69,29 @@ Testing and contribution standards are documented in [CONTRIBUTING.md](CONTRIBUT
 
 ## Foundation Models (Zero-Shot, Pretrained)
 
-Four official pretrained foundation models are included as baselines. They follow **exactly the same API** as the task-specific models: `fit()` → `predict()`. The only difference is that `fit()` is a no-op — no gradient update ever happens. Weights are downloaded automatically from HuggingFace on the first `predict()` call; no API key is required.
+Five official pretrained foundation models are included as baselines. They follow **exactly the same API** as the task-specific models: `fit()` → `predict()`. The only difference is that `fit()` is a no-op — no gradient update ever happens. Weights are downloaded automatically from HuggingFace on the first `predict()` call; no API key is required.
 
 | Model | Registry key | Source | Size | Notes |
 |-------|-------------|--------|------|-------|
 | **Chronos-2** | `chronos2` | `amazon/chronos-2` | ~120 M params | Successor of Chronos-Bolt (Amazon, 2025). Encoder-only with group attention: by default the channels of each window are forecast **jointly** (multivariate); `multivariate=False` forecasts each channel independently. Parallel decoding; median of the quantile head used as point forecast. |
 | **Chronos-Bolt** | `chronos_bolt` | `amazon/chronos-bolt-small` | ~48 M params | Predecessor of Chronos-2 (Amazon, 2024). Parallel (direct multi-step) decoding. Multi-channel via per-channel univariate inference. Other sizes: `tiny` ~9 M, `mini` ~21 M, `base` ~205 M. |
 | **Lag-Llama** | `lag_llama` | `time-series-foundation-models/Lag-Llama` | ~2.5 M params | Autoregressive decoding (~pred_len× slower). Intrinsically univariate. Reproduces the official implementation (validated against it); pass calendar features as `x_mark` / `y_mark` built with `lag_llama_time_features(dates)`. Greedy decoding (default, deterministic) or `decoding="sample"` (median of `num_samples` sample paths). |
+| **TimesFM** | `timesfm` | `google/timesfm-3.0-pytorch` | ~0.3 B params | Decoder-only (Google Research; 3.0 released 2026). By default the channels of each window are forecast **jointly** (attention across variates); `multivariate=False` forecasts each channel independently. Median of the 9 quantiles used as point forecast. **Weights under the TimesFM Non-Commercial License v1.0** (non-commercial, non-production use); `model_id="google/timesfm-2.5-200m-pytorch"` gives TimesFM 2.5 (univariate, Apache-2.0). Install from GitHub, see [TimesFM installation](#timesfm-installation). |
 | **Toto 2.0** *(pretrained)* | `toto2` | `Datadog/Toto-2.0-22m` | ~22 M params | Natively multivariate (joint time/variate attention); quantile head (0.5 used). **Requires its own Python 3.12+ environment** — see [Toto 2.0 environment setup](#toto-20-environment-setup) below. |
+
+### TimesFM installation
+
+TimesFM 3.0 is part of Google's `timesfm` package on GitHub but not of its PyPI release, so it is installed from the repository (in the library's own environment; Python 3.10+):
+
+```bash
+pip install "timesfm[torch] @ git+https://github.com/google-research/timesfm"
+```
+
+TimesFM 2.5 alone only needs `pip install "timesfm[torch]"`. Before using TimesFM 3.0, read the licence of its weights (TimesFM Non-Commercial License v1.0, linked from `google/timesfm-3.0-pytorch` on HuggingFace).
 
 ### Toto 2.0 environment setup
 
-Toto 2.0 (`toto2`) is different from the other three foundation models: its upstream package (`toto-2`, distributed as `toto-models` on PyPI) **requires Python ≥3.12**, while this library targets Python ≥3.10 and the main dev/benchmark environment here runs 3.11. Installing it into that shared environment is not possible (a Python version mismatch, not just a dependency conflict), so it needs its **own virtual environment**.
+Toto 2.0 (`toto2`) is different from the other four foundation models: its upstream package (`toto-2`, distributed as `toto-models` on PyPI) **requires Python ≥3.12**, while this library targets Python ≥3.10 and the main dev/benchmark environment here runs 3.11. Installing it into that shared environment is not possible (a Python version mismatch, not just a dependency conflict), so it needs its **own virtual environment**.
 
 Also note: `pip install toto-ts` is **Toto 1.0** — not this model. Toto 2.0 is `pip install toto-models` (an umbrella package that pulls in `toto-2`, whose importable module is `toto2`).
 
@@ -191,6 +203,7 @@ Use the table below to match your data type and forecasting goal to the right mo
 | Spacetimeformer | Regular MTS | Joint space-time modeling where rich (variable × timestep) interactions are needed and quadratic cost is acceptable. |
 | t-PatchGNN | Irregular MTS | Multivariate irregular data with partial/asynchronous observations, structural missingness, or non-uniform sampling rates. |
 | TFT (Temporal Fusion Transformer) | Regular MTS | Business/demand forecasting with known future covariates (promotions, calendar) and need for variable importance scores. |
+| **TimesFM** *(pretrained)* | Universal MTS | **Zero-shot foundation model** (Google Research). Decoder-only with attention across variates; long contexts (up to 15 360 points) and quantile forecasts. Weights for non-commercial use (TimesFM 2.5 via `model_id` for commercial use). |
 | TimeXer | Regular MTS | Target series driven by exogenous covariates; endogenous patch tokens + exogenous variate tokens via dedicated cross-attention. |
 | **Toto 2.0** *(pretrained)* | Universal MTS | **Zero-shot foundation model** (DataDog). Natively multivariate with alternating time/variate attention and a quantile forecast head. Downloaded from HuggingFace. |
 | Triformer | Regular MTS | Very long multivariate sequences under strict VRAM budgets; O(L) complexity with factorized variable-specific attention. |
@@ -207,7 +220,7 @@ Select a battery matching your problem type. Models are listed from recommended 
 | **Long-horizon regular MTS (general)** | PatchTST → iTransformer → FEDformer → CATS |
 | **Non-stationary / distribution-shift data** | Non-stationary Transformer → Autoformer → Scaleformer → Quatformer |
 | **Exogenous / known-future covariates** | Chronos-2 → TimeXer → TFT → Informer |
-| **Probabilistic forecasts with calibrated intervals** | Chronos-2, Chronos-Bolt and Lag-Llama return quantile forecasts with `ForecastInput(return_quantiles=True)` (Toto 2.0: median only); the agent tools also estimate intervals for trained models |
+| **Probabilistic forecasts with calibrated intervals** | Chronos-2, Chronos-Bolt, Lag-Llama and TimesFM return quantile forecasts with `ForecastInput(return_quantiles=True)` (Toto 2.0: median only); the agent tools also estimate intervals for trained models |
 | **Interpretability required** | TFT → ETSformer → Autoformer |
 | **Irregularly sampled / missing data** | t-PatchGNN → ContiFormer-fast |
 | **Spatio-temporal sensor networks** | AirFormer → Spacetimeformer → Triformer |
@@ -266,7 +279,7 @@ pred = out.prediction
   - `static` for TFT-style static covariates
   - `t` for the continuous-time model (ContiFormer-fast)
   - `x_time`, `x_mask`, `pred_time` for irregular-series models (t-PatchGNN)
-  - `return_quantiles` for quantile forecasts (Chronos-2, Chronos-Bolt and Lag-Llama)
+  - `return_quantiles` for quantile forecasts (Chronos-2, Chronos-Bolt, Lag-Llama and TimesFM)
   - `return_all_scales` for multi-scale outputs (Scaleformer)
 
 ### ForecastOutput Fields
@@ -284,7 +297,7 @@ pred = out.prediction
 - Seq2Seq models usually consume `x + x_mark + y_mark` and internally build decoder inputs when needed.
 - Encoder-only models usually require only `x` (some also use `x_mark`).
 - Irregular-time models require `x_time`, `x_mask`, and `pred_time`.
-- `return_quantiles=True` returns quantile forecasts from Chronos-2, Chronos-Bolt and Lag-Llama; their point forecast is then the median. Toto 2.0 returns the median only, and the trained models return point forecasts (the agent tools estimate their intervals from validation errors).
+- `return_quantiles=True` returns quantile forecasts from Chronos-2, Chronos-Bolt, Lag-Llama and TimesFM; their point forecast is then the median. Toto 2.0 returns the median only, and the trained models return point forecasts (the agent tools estimate their intervals from validation errors).
 
 ## Model-Specific Notes and Peculiarities
 

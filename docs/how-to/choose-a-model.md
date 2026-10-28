@@ -1,6 +1,6 @@
 # How to choose a model
 
-The library exposes 31 models: 27 trained from scratch on your data and 4 pretrained foundation
+The library exposes 32 models: 27 trained from scratch on your data and 5 pretrained foundation
 models that forecast without training. Pick one by matching your data and task to the models'
 declared capabilities, then **measure** on your own data.
 
@@ -24,7 +24,7 @@ import s_transformers_lib as st
 
 # Filter by declared capability
 st.filter_models(lambda c: c.supports_regular_mts and not c.requires_time_marks)
-st.filter_models(lambda c: c.is_pretrained_zeroshot)   # ['chronos2', 'chronos_bolt', 'lag_llama', 'toto2']
+st.filter_models(lambda c: c.is_pretrained_zeroshot)   # ['chronos2', 'chronos_bolt', 'lag_llama', 'timesfm', 'toto2']
 
 # Candidates for a task, each with the reason
 task = st.TaskDescriptor(horizon=96, n_channels=7)

@@ -155,6 +155,9 @@ def recommend_models(
             why.append(f"benchmark mean rank {ranks[name]:.2f}")
         why.append(order)
         notes = [n for n in [_horizon_note(name, task.horizon)] if n]
+        weights_license = docs.get(name, {}).get("requirements", {}).get("weights_license")
+        if weights_license:
+            notes.append(f"weights licence: {weights_license}")
         if caps.requires_time_marks:
             notes.append("needs x_mark / y_mark calendar features")
         candidate: dict[str, Any] = {

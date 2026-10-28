@@ -13,7 +13,7 @@ from s_transformers_lib import (
 from s_transformers_lib.interfaces.capabilities import load_capabilities
 from s_transformers_lib.selection import infeasibility_reason
 
-PRETRAINED = {"chronos2", "chronos_bolt", "lag_llama", "toto2"}
+PRETRAINED = {"chronos2", "chronos_bolt", "lag_llama", "timesfm", "toto2"}
 
 
 class TestResolveModelName:
@@ -88,8 +88,8 @@ class TestRecommendModels:
 
     def test_default_order_is_pretrained_first_and_says_so(self):
         """Without ranks, pretrained models come first and `why` admits it is not an accuracy ranking."""
-        recs = recommend_models(TaskDescriptor(horizon=8), top_k=6)
-        assert {c["name"] for c in recs[:4]} == PRETRAINED
+        recs = recommend_models(TaskDescriptor(horizon=8), top_k=7)
+        assert {c["name"] for c in recs[:5]} == PRETRAINED
         assert all("not an accuracy ranking" in c["why"] for c in recs)
 
     def test_ranks_order_candidates(self):

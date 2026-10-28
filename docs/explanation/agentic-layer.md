@@ -139,7 +139,7 @@ to do instead (``AgentToolError`` also exposes them as ``problem``, ``cause`` an
 > id, or forecast with a pretrained model available here: ['chronos2', 'chronos_bolt'].*
 
 > *Unknown model 'chronos_bollt'. Cause: no registered model or alias has that name. What to do:
-> did you mean chronos_bolt, chronos2? call list_models for the 31 available names.*
+> did you mean chronos_bolt, chronos2? call list_models for the 32 available names.*
 
 Unexpected exceptions reach the agent only as a generic error; their details go to the server's
 stderr.
