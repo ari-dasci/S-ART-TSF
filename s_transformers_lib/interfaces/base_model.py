@@ -565,20 +565,24 @@ class BaseTransformerModel(nn.Module, ABC):
         else:
             arch_line = "  Architecture: (default)"
 
-        # --- Parameters line ---
+        lines = [f"{name}(", task_line, arch_line, self._repr_parameters_line(), ")"]
+        return "\n".join(lines)
+
+    def _repr_parameters_line(self) -> str:
+        """The *Parameters* line of :meth:`__repr__` (total, trainable and frozen counts).
+
+        Returns:
+            The line, indented as the other ``__repr__`` lines.
+        """
         total, trainable = self._count_parameters()
         if total == trainable:
-            param_line = f"  Parameters:   {self._format_number(total)} (all trainable)"
-        else:
-            frozen = total - trainable
-            param_line = (
-                f"  Parameters:   {self._format_number(total)} total, "
-                f"{self._format_number(trainable)} trainable, "
-                f"{self._format_number(frozen)} frozen"
-            )
-
-        lines = [f"{name}(", task_line, arch_line, param_line, ")"]
-        return "\n".join(lines)
+            return f"  Parameters:   {self._format_number(total)} (all trainable)"
+        frozen = total - trainable
+        return (
+            f"  Parameters:   {self._format_number(total)} total, "
+            f"{self._format_number(trainable)} trainable, "
+            f"{self._format_number(frozen)} frozen"
+        )
 
     def summary(self) -> str:
         """

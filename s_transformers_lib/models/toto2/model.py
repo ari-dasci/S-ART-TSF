@@ -93,6 +93,12 @@ class Toto2(PretrainedZeroShotModel):
         model = Toto2Model.from_pretrained(self._model_id)
         self._toto = model.to(device).eval()
 
+    def pretrained_param_count(self) -> int:
+        """Number of parameters in the loaded Toto 2.0 model (0 before the first ``predict()``)."""
+        if self._toto is None:
+            return 0
+        return int(sum(p.numel() for p in self._toto.parameters()))
+
     def _run_pretrained_predict(self, x_orig: np.ndarray, device: str) -> np.ndarray:
         """Run Toto 2.0 on original-scale values.
 

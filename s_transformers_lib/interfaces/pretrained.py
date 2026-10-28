@@ -68,6 +68,32 @@ class PretrainedZeroShotModel(BaseTransformerModel):
         # Dummy parameter so nn.Module.parameters() is not empty.
         self._dummy = nn.Parameter(torch.zeros(1), requires_grad=False)
 
+    def pretrained_param_count(self) -> int:
+        """Number of parameters of the loaded checkpoint (0 before the first ``predict()``).
+
+        Subclasses that load their weights lazily override it; the benchmark
+        records this count instead of the placeholder's.
+
+        Returns:
+            The parameter count, or 0 while the checkpoint is not loaded.
+        """
+        return 0
+
+    def _repr_parameters_line(self) -> str:
+        """The *Parameters* line of ``repr``: the checkpoint's size, not the placeholder's.
+
+        Before the first ``predict()`` only a one-element placeholder exists, so
+        counting module parameters would report "1"; the line says instead that
+        the checkpoint is loaded on first use.
+
+        Returns:
+            The line, indented as the other ``__repr__`` lines.
+        """
+        n = self.pretrained_param_count()
+        if n > 0:
+            return f"  Parameters:   {self._format_number(n)} pretrained (frozen, zero-shot)"
+        return "  Parameters:   pretrained checkpoint, loaded on the first predict()"
+
     # ------------------------------------------------------------------
     # Abstract method stubs required by BaseTransformerModel ABC
     # ------------------------------------------------------------------
