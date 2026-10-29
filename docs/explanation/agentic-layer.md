@@ -25,7 +25,7 @@ config classes ────┘                     │
 
 | Function | Answers |
 |---|---|
-| `capabilities(name)` | What the model needs and supports (time marks, irregular sampling, exogenous inputs, pretrained). Read from a cache, no torch import. |
+| `capabilities(name)` | What the model needs and supports (time marks, exogenous inputs, univariate or multivariate series, pretrained). Read from a cache, no torch import. |
 | `describe_model(name)` | The model card: capabilities, summary, paper, when to use it, runtime requirements, known issues, config schema. |
 | `model_config_schema(name)` | The JSON Schema of the model's config, with defaults, types and descriptions. |
 | `recommend_models(task)` | Which models can run a task, and why. Without benchmark ranks the order is **not** an accuracy ranking, and it says so. |
@@ -55,8 +55,7 @@ reports epochs and losses and can wait for news; `cancel_training` stops a job. 
 epochs and 120 minutes, early stopping after 3 epochs without validation improvement. The data
 protocol is the benchmark's: temporal split before windowing, scaler fitted on the training part,
 calendar features as time marks, the benchmark's generic model sizes plus per-model defaults
-(`agent_training` in `model_docs.yaml`). One model is not offered for training: `tpatchgnn` (needs
-irregular-sampling inputs). The trained
+(`agent_training` in `model_docs.yaml`). The trained
 model is saved under `trained_models/<id>/` in the data directory (weights loaded with
 `weights_only=True`), with its scaler and its **validation error relative to a seasonal-naive
 baseline**, measured like `backtest_forecast`, so trained and pretrained candidates compare on the
@@ -139,7 +138,7 @@ to do instead (``AgentToolError`` also exposes them as ``problem``, ``cause`` an
 > id, or forecast with a pretrained model available here: ['chronos2', 'chronos_bolt'].*
 
 > *Unknown model 'chronos_bollt'. Cause: no registered model or alias has that name. What to do:
-> did you mean chronos_bolt, chronos2? call list_models for the 32 available names.*
+> did you mean chronos_bolt, chronos2? call list_models for the 31 available names.*
 
 Unexpected exceptions reach the agent only as a generic error; their details go to the server's
 stderr.

@@ -62,9 +62,9 @@ class TestDiscoveryTools:
     """list_models / describe_model / recommend_models."""
 
     def test_list_models_marks_pretrained_and_availability(self, stub_inference):
-        """32 models; can_forecast_here only for available pretrained ones."""
+        """Every model; can_forecast_here only for available pretrained ones."""
         out = tools.list_models()
-        assert out["count"] == 32
+        assert out["count"] == 31
         here = [m["name"] for m in out["models"] if m["can_forecast_here"]]
         assert here == ["chronos_bolt"]
         assert {m["name"] for m in tools.list_models(pretrained_only=True)["models"]} == {

@@ -9,10 +9,10 @@
 
 ## 1. What this project is
 
-**S-TransformerTS** (`s-transformers-lib`) is a library of **32 Transformer models for time-series
-forecasting** (27 trained from scratch, 5 pretrained foundation models), exposed through a single, sklearn-style unified interface. Every model
+**S-TransformerTS** (`s-transformers-lib`) is a library of **31 Transformer models for time-series
+forecasting** (26 trained from scratch, 5 pretrained foundation models), exposed through a single, sklearn-style unified interface. Every model
 — from a vanilla encoder-decoder Transformer to frequency-domain, decomposition-based, channel-
-independent, irregular-time, spatio-temporal, and foundation-style architectures — is driven by the
+independent, continuous-time, spatio-temporal, and foundation-style architectures — is driven by the
 **same four-step workflow**:
 
 ```
@@ -74,7 +74,6 @@ prediction = out.prediction          # (B, pred_len, C) point forecast — alway
 | `y_mark` | common | seq2seq decoders (time features for the prediction horizon) |
 | `static` | special | TFT-style static covariates |
 | `t` | special | the continuous-time model (`contiformer_fast`) |
-| `x_time`, `x_mask`, `pred_time` | special | irregular-series models (`tpatchgnn`) only |
 | `return_quantiles` | optional | `chronos2`, `chronos_bolt`, `lag_llama` and `timesfm` return quantile forecasts `(B, Q, pred_len, C)` with the levels in `metadata["quantile_levels"]`; the point forecast is their median |
 | `return_all_scales` | optional | multi-scale models (`scaleformer`) |
 
@@ -108,7 +107,7 @@ and **Suggested Model Batteries**. Prefer those as the source of truth. Condense
 | Probabilistic / calibrated intervals | `chronos2` → `timesfm` → `chronos_bolt` → `lag_llama` | `ForecastInput(return_quantiles=True)` returns their quantile forecasts; for trained models `forecast_series(interval_level=...)` estimates the interval from validation errors. |
 | Interpretability required | `tft` → `etsformer` → `autoformer` | |
 | Very long sequences / tight VRAM | `reformer` → `triformer` → `pyraformer` | Sub-quadratic attention. |
-| Irregularly sampled / missing timestamps | `tpatchgnn` → `contiformer_fast` | `tpatchgnn` needs `x_time` / `x_mask` / `pred_time` (see §4); `contiformer_fast` takes the observation times in `t`. |
+| Irregularly sampled / missing timestamps | `contiformer_fast` | It takes the observation times in `t` (see §4). |
 | Spatio-temporal sensor networks | `airformer` → `spacetimeformer` → `triformer` | Input is `[B, T, N]` over spatial nodes. |
 | Gridded Earth / weather data | `earthformer` → `spacetimeformer` | See `earthformer` note in §5. |
 | Quick baseline / ablation | `transformer` (vanilla) → `informer` → `patchtst` | |
@@ -144,12 +143,8 @@ absent): `autoformer`, `informer`, `nonstationary_transformer`, `scaleformer`, `
 Models that **ignore** marks (encoder-only / channel-independent): `patchtst`, `cats`,
 `itransformer`, `airformer`, among others — passing zeros is harmless.
 
-Irregular-time models need a *different* input contract and are **not** drop-in replacements for the
-regular-MTS models — do not route regular sampled data through them:
+Continuous-time model:
 
-- `tpatchgnn` — requires `x_time`, `x_mask`, `pred_time` with patched 4-D inputs `(B, M, L, N)`.
-  This is so specific it cannot run under the standard regular/M4 benchmark protocols; treat it as a
-  dedicated irregular-series tool only.
 - `contiformer_fast` — the library's implementation of ContiFormer, a continuous-time ODE model; takes
   an optional timestamps tensor `t` of shape `(B, T)` (uniform on [0, 1] when omitted) and uses the
   integrated ODE solver. Same model and parameters as the published ContiFormer, but one ODE
@@ -229,7 +224,7 @@ The former names `chronos2_pretrained` and `lag_llama_pretrained` are accepted a
   only** (TimesFM Non-Commercial License v1.0): tell the user, and for commercial use set
   `model_id="google/timesfm-2.5-200m-pytorch"` (TimesFM 2.5, univariate, Apache-2.0).
 - `toto2` needs Python >= 3.12, which runs every other model too: on 3.12 the `pretrained` extra
-  installs it and one environment serves all 32 models (see the README).
+  installs it and one environment serves all 31 models (see the README).
 - `chronos2`, `chronos_bolt`, `lag_llama` and `timesfm` return quantile forecasts on request
   (`return_quantiles=True`); otherwise the point forecast is the median (`lag_llama`: the mean of
   its Student-t in the default greedy decoding, which is also the median).
@@ -245,11 +240,6 @@ The former names `chronos2_pretrained` and `lag_llama_pretrained` are accepted a
 - `airformer` exposes a `kl_weight` training knob that the base `fit()` loop does not use; it trains
   as a deterministic model regardless. Do not assume stochastic/variational behaviour.
 
-### Excluded by design
-
-- **`tpatchgnn`** appears in `list_models()` but is for *irregular* series only (`x_time`, `x_mask`,
-  `pred_time`). It is **not** valid for standard regular-MTS forecasting and is excluded from the
-  regular benchmark. Use it only for an explicit irregular-series task.
 
 ---
 

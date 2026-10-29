@@ -92,7 +92,6 @@ CAPABILITIES = ModelCapabilities(
     supports_univariate=True,
     requires_time_marks=False,
     requires_exogenous=False,
-    requires_irregular_times=False,
     requires_spatial_structure=False,
     is_pretrained_zeroshot=True,
     family="pretrained_zeroshot",

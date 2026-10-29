@@ -34,7 +34,7 @@ if _mcp_major() < 2:
 from mcp import Client  # noqa: E402
 from mcp.client.stdio import StdioServerParameters  # noqa: E402
 
-from s_transformers_lib import check_availability  # noqa: E402
+from s_transformers_lib import check_availability, list_models  # noqa: E402
 from s_transformers_lib.agent import mcp_server, tools  # noqa: E402
 
 
@@ -116,7 +116,7 @@ class TestSurface:
             card = json.loads((await client.read_resource("stlib://models/chronos_bolt")).contents[0].text)
             assert card["name"] == "chronos_bolt"
             caps = json.loads((await client.read_resource("stlib://capabilities")).contents[0].text)
-            assert len(caps) == 32
+            assert len(caps) == len(list_models())
             prompt = await client.get_prompt("forecast_csv_workflow", {"path": "sales.csv", "horizon": "14"})
             assert "backtest_forecast" in prompt.messages[0].content.text
 

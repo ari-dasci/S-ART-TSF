@@ -873,7 +873,6 @@ def recommend_models(
     n_channels: int | None = None,
     univariate: bool = False,
     exogenous: bool = False,
-    irregular: bool = False,
     zero_shot_only: bool = False,
     top_k: int = 10,
     scenario: str = "auto",
@@ -890,7 +889,6 @@ def recommend_models(
         n_channels: Number of series forecast together (1 = univariate).
         univariate: A single series is forecast.
         exogenous: External covariates must be used.
-        irregular: Observations are irregularly spaced.
         zero_shot_only: Leave out the models that need training.
         top_k: Maximum number of trainable candidates (1-32); every feasible
             pretrained model is always listed.
@@ -912,7 +910,7 @@ def recommend_models(
     _check_format(response_format)
     try:
         task = TaskDescriptor(horizon=horizon, n_channels=n_channels, univariate=univariate,
-                              exogenous=exogenous, irregular=irregular, zero_shot_only=zero_shot_only)
+                              exogenous=exogenous, zero_shot_only=zero_shot_only)
     except ValueError as exc:
         raise AgentToolError("Invalid task", str(exc), "pass a positive horizon and, if given, n_channels >= 1") from exc
     if scenario not in ("auto", "long_horizon", "short_horizon", "none"):
@@ -945,7 +943,7 @@ def recommend_models(
         trainable = [{k: c[k] for k in keep if k in c} for c in trainable]
     return {
         "task": {"horizon": horizon, "n_channels": n_channels, "univariate": task.is_univariate,
-                 "exogenous": exogenous, "irregular": irregular, "zero_shot_only": zero_shot_only},
+                 "exogenous": exogenous, "zero_shot_only": zero_shot_only},
         "pretrained": pretrained,
         "needs_training": trainable[: max(1, min(int(top_k), 32))],
         "needs_training_total": len(trainable),

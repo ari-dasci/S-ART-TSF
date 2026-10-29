@@ -299,9 +299,6 @@ class BaseTransformerModel(nn.Module, ABC):
             "y_mark": ("x_mark_dec", "decoder_input_marks", "y_mark"),
             "static": ("static",),
             "t": ("t",),
-            "x_time": ("x_time",),
-            "x_mask": ("x_mask",),
-            "pred_time": ("pred_time",),
             "x_future_covariates": ("x_future_covariates",),
             "group_ids": ("group_ids",),
             "return_quantiles": ("return_quantiles",),
@@ -315,9 +312,6 @@ class BaseTransformerModel(nn.Module, ABC):
             "y_mark": "x_mark_dec",
             "static": "static",
             "t": "t",
-            "x_time": "x_time",
-            "x_mask": "x_mask",
-            "pred_time": "pred_time",
             "x_future_covariates": "x_future_covariates",
             "group_ids": "group_ids",
             "return_quantiles": "return_quantiles",
@@ -405,9 +399,6 @@ class BaseTransformerModel(nn.Module, ABC):
             "decoder_input_marks": "y_mark",
             "static": "static",
             "t": "t",
-            "x_time": "x_time",
-            "x_mask": "x_mask",
-            "pred_time": "pred_time",
         }
 
         for name, param in params.items():

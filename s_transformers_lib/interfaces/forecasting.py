@@ -19,9 +19,6 @@ class ForecastInput:
     y_full: torch.Tensor | None = None
     static: torch.Tensor | None = None
     t: torch.Tensor | None = None
-    x_time: torch.Tensor | None = None
-    x_mask: torch.Tensor | None = None
-    pred_time: torch.Tensor | None = None
     x_future_covariates: torch.Tensor | None = None
     group_ids: torch.Tensor | None = None
     return_quantiles: bool = False
@@ -48,9 +45,6 @@ class ForecastInput:
             "y_full",
             "static",
             "t",
-            "x_time",
-            "x_mask",
-            "pred_time",
             "x_future_covariates",
             "group_ids",
             "return_quantiles",
@@ -92,9 +86,6 @@ class ForecastInput:
             y_full=_slice_value(self.y_full),
             static=_slice_value(self.static),
             t=_slice_value(self.t),
-            x_time=_slice_value(self.x_time),
-            x_mask=_slice_value(self.x_mask),
-            pred_time=_slice_value(self.pred_time),
             x_future_covariates=_slice_value(self.x_future_covariates),
             group_ids=_slice_value(self.group_ids),
             return_quantiles=self.return_quantiles,
@@ -113,9 +104,6 @@ class ForecastInput:
             "y_full": self.y_full,
             "static": self.static,
             "t": self.t,
-            "x_time": self.x_time,
-            "x_mask": self.x_mask,
-            "pred_time": self.pred_time,
             "x_future_covariates": self.x_future_covariates,
             "group_ids": self.group_ids,
         }

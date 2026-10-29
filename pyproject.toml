@@ -1,7 +1,7 @@
 [project]
 name = "s-transformers-lib"
 version = "0.1.0"
-description = "Unified sklearn-style API for 32 transformer models for time-series forecasting (27 trained from scratch, 5 pretrained foundation models), with an MCP server for AI agents."
+description = "Unified sklearn-style API for 31 transformer models for time-series forecasting (26 trained from scratch, 5 pretrained foundation models), with an MCP server for AI agents."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
@@ -33,7 +33,7 @@ agent = ["mcp>=2.3,<3", "matplotlib>=3.7"]
 
 # Runtime packages of the pretrained foundation-model wrappers (chronos2,
 # chronos_bolt, lag_llama, toto2). toto-models (Toto 2.0) needs Python >= 3.12, so
-# it is only installed there: on Python 3.12 one environment serves all 32 models.
+# it is only installed there: on Python 3.12 one environment serves all 31 models.
 # TimesFM 3.0 is not on PyPI and is installed from GitHub (see the README).
 # transformers is held below 5: 5.x fails to import its model classes with
 # torch 2.6 on machines without a visible GPU ("Cannot access accelerator

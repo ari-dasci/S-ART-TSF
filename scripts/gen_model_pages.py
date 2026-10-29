@@ -35,7 +35,6 @@ _CAP_LABELS = {
     "supports_univariate": "Univariate series",
     "requires_time_marks": "Requires time marks (`x_mark`/`y_mark`)",
     "requires_exogenous": "Requires exogenous covariates",
-    "requires_irregular_times": "Requires irregular sampling inputs",
     "requires_spatial_structure": "Requires spatial structure",
     "is_pretrained_zeroshot": "Pretrained / zero-shot",
 }

@@ -24,8 +24,8 @@ means:
 
 - **`create_model(name, config)`** — the registry entry point; returns a configured model.
 - **`BaseTransformerModel`** — defines `fit` / `predict` and the training loop hooks.
-- **`ForecastInput`** — typed inputs: `x`, `x_mark`, `y_full`, `y_mark` (plus irregular-series
-  fields for the models that need them).
+- **`ForecastInput`** — typed inputs: `x`, `x_mark`, `y_full`, `y_mark` (plus `static`, `t` and
+  the other fields of the few models that need them).
 - **`TrainingConfig`** — epochs, device, learning rate, and related knobs.
 - **`ForecastOutput`** — carries `prediction` of shape `(batch, pred_len, channels)`.
 

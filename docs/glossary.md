@@ -14,7 +14,6 @@ This glossary explains recurring terms used across [README.md](https://github.co
 - **DSW (Dimension-Segment-Wise) embedding**: An embedding strategy that segments each variable into local windows before cross-variable interaction.
 - **FlashAttention / SDPA**: In this repo, usually refers to `torch.nn.functional.scaled_dot_product_attention`, the optimized native PyTorch attention kernel.
 - **Full attention**: Standard dense attention where every token can attend to every allowed token under the mask.
-- **GSL (Graph Structure Learning)**: A module that learns the adjacency or connectivity pattern between variables instead of assuming a fixed graph.
 - **LSH attention**: Locality-Sensitive Hashing attention, which clusters similar tokens into buckets to reduce the cost of long-sequence attention.
 - **MLP (Multi-Layer Perceptron)**: A feed-forward neural subnetwork, usually the nonlinear block that follows attention.
 - **MoE (Mixture-of-Experts)**: A design where several expert subnetworks exist in parallel and a router selects which ones process each sample or token.
@@ -30,6 +29,5 @@ This glossary explains recurring terms used across [README.md](https://github.co
 - **Semi-autoregressive decoding**: A decoding strategy that predicts the forecast in several sequential blocks rather than generating one step at a time or all steps at once.
 - **Spatial MSA**: Multi-head self-attention applied across variables, nodes, or spatial positions rather than across time.
 - **Time2Vec**: A time encoding method that combines a linear time component with periodic components to represent temporal information.
-- **TTCN (Time-adaptive Temporal Convolution Network)**: A temporal convolution whose filters depend on timestamps, making it suitable for irregularly sampled observations.
 - **TrendNorm**: A normalization scheme that explicitly removes and later restores trend information instead of treating all variation as stationary noise.
 - **Window Attention**: Attention restricted to a local time window rather than the entire sequence, reducing complexity and emphasizing locality.

@@ -49,7 +49,6 @@ if TYPE_CHECKING:
     from ..models.tft import TFT, TFTConfig
     from ..models.timesfm import TimesFM, TimesFMConfig
     from ..models.timexer import TimeXer, TimeXerConfig
-    from ..models.tpatchgnn import tPatchGNN, tPatchGNNConfig
     from ..models.transformer import VanillaTransformer, TransformerConfig
     from ..models.triformer import Triformer, TriformerConfig
     from ..models.toto2 import Toto2, Toto2Config
@@ -80,7 +79,6 @@ __all__ = [
     "Reformer", "ReformerConfig",
     "Scaleformer", "ScaleformerConfig",
     "Spacetimeformer", "SpacetimeformerConfig",
-    "tPatchGNN", "tPatchGNNConfig",
     "TFT", "TFTConfig",
     "TimesFM", "TimesFMConfig",
     "TimeXer", "TimeXerConfig",
@@ -101,8 +99,6 @@ _COMPAT_ALIASES = {
     "ETSFormerConfig": "ETSformerConfig",
     "SpaceTimeFormer": "Spacetimeformer",
     "SpaceTimeFormerConfig": "SpacetimeformerConfig",
-    "TPatchGNN": "tPatchGNN",
-    "TPatchGNNConfig": "tPatchGNNConfig",
     "ITransformer": "iTransformer",
     "ITransformerConfig": "iTransformerConfig",
 }
@@ -114,8 +110,6 @@ _CANONICAL_NAME_POLICY = {
     "ETSFormerConfig": "ETSformerConfig",
     "SpaceTimeFormer": "Spacetimeformer",
     "SpaceTimeFormerConfig": "SpacetimeformerConfig",
-    "TPatchGNN": "tPatchGNN",
-    "TPatchGNNConfig": "tPatchGNNConfig",
     "ITransformer": "iTransformer",
     "ITransformerConfig": "iTransformerConfig",
 }

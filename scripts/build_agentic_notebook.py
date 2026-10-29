@@ -49,7 +49,7 @@ print("s-transformers-lib", st.__version__, "-", len(st.list_models()), "models"
 
 ### Which models can forecast here, without training?
 
-Four of the 32 models are pretrained foundation models. `check_availability` says whether
+Five of the 31 models are pretrained foundation models. `check_availability` says whether
 each one can run in *this* environment (packages, Python version, weights) without
 importing it."""),
     ("code", """rows = []

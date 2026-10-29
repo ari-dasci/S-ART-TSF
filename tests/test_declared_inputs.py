@@ -4,9 +4,8 @@ The capability records (``ModelCapabilities`` in each model's ``config.py``) are
 written by hand. ``test_capabilities_consistency`` checks that the cache matches
 them, but not that they describe the model correctly. This module closes that
 gap: the inputs of each model are built **only** from its declared record
-(time marks if ``requires_time_marks``, the patched irregular layout if
-``requires_irregular_times``, one channel if ``supports_univariate``, several if
-``supports_regular_mts``), with no per-model input code, and the model must then
+(time marks if ``requires_time_marks``, one channel if ``supports_univariate``,
+several if ``supports_regular_mts``), with no per-model input code, and the model must then
 train for one epoch (if it is trained from scratch) and forecast with them.
 
 A record that understates what a model needs (for example a missing
@@ -89,26 +88,13 @@ def _declared_inputs(caps: ModelCapabilities, model: BaseTransformerModel, n_cha
 
     Returns:
         A :class:`ForecastInput` with ``x`` and ``y``, plus time marks when the
-        record requires them, or the irregular patched layout when it requires
-        irregular times.
+        record requires them.
     """
     seq_len = _config_value(model, "seq_len", "context_length", default=24)
     pred_len = _config_value(model, "pred_len", "prediction_length", default=6)
     label_len = _config_value(model, "label_len", default=0)
     n_time = _config_value(model, "n_time_features", "d_mark", default=4)
     y = torch.randn(_BATCH, pred_len, n_channels)
-
-    if caps.requires_irregular_times:
-        # The irregular family's layout: (batch, patches, points per patch, channels).
-        n_patches = _config_value(model, "n_patches", default=2)
-        shape = (_BATCH, n_patches, seq_len, n_channels)
-        return ForecastInput(
-            x=torch.randn(*shape),
-            y=y,
-            x_time=torch.rand(*shape),
-            x_mask=torch.ones(*shape),
-            pred_time=torch.rand(_BATCH, pred_len),
-        )
 
     fields: dict[str, Any] = {"x": torch.randn(_BATCH, seq_len, n_channels), "y": y}
     if caps.requires_time_marks:
@@ -125,7 +111,7 @@ def _cases() -> list:
         layouts = []
         if caps.supports_univariate:
             layouts.append(1)
-        if caps.supports_regular_mts or caps.requires_irregular_times:
+        if caps.supports_regular_mts:
             layouts.append(_MULTI_CHANNELS)
         marks = [pytest.mark.pretrained_weights] if caps.is_pretrained_zeroshot else []
         cases += [pytest.param(name, c, marks=marks, id=f"{name}-{c}ch") for c in layouts]
@@ -136,7 +122,7 @@ def test_every_model_declares_at_least_one_layout() -> None:
     """A record that supports neither layout would leave the model untested."""
     for name in list_models():
         caps = capabilities(name)
-        assert caps.supports_univariate or caps.supports_regular_mts or caps.requires_irregular_times, name
+        assert caps.supports_univariate or caps.supports_regular_mts, name
 
 
 @pytest.mark.parametrize(("name", "n_channels"), _cases())
