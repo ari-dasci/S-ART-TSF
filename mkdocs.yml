@@ -86,4 +86,6 @@ nav:
       - Glossary: glossary.md
   - Models: models/          # auto-generated (gen_model_pages.py + literate-nav)
   - API Reference: reference/ # auto-generated (gen_ref_pages.py + literate-nav)
-  - Benchmark & Results: benchmark/results.md
+  - Benchmark & Results:
+      - benchmark/results.md
+      - Ranking: benchmark/ranking.md   # auto-generated from runtime_evidence.json

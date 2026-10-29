@@ -91,6 +91,17 @@ class TestDiscoveryTools:
                          "toto2": False}
         assert out["needs_training"] and all(c["needs_training"] for c in out["needs_training"])
         assert "backtest_forecast" in out["how_to_choose"] and "train_model" in out["how_to_choose"]
+        assert out["ordered_by"].startswith("the library's short-horizon benchmark ranking")
+        assert all("short_horizon" in c["benchmark"] for c in out["pretrained"])
+
+    def test_recommend_concise_benchmark_line(self):
+        """The concise format condenses each model's benchmark record to one line."""
+        out = tools.recommend_models(horizon=96, scenario="long_horizon")
+        lines = [c["benchmark"] for c in out["pretrained"] + out["needs_training"]]
+        assert all("long-horizon " in line and "parameters" in line for line in lines)
+        assert tools.recommend_models(horizon=96, scenario="none")["ordered_by"].startswith("name")
+        with pytest.raises(AgentToolError):
+            tools.recommend_models(horizon=96, scenario="medium")
 
     def test_recommend_invalid_horizon_is_an_error(self):
         """Invalid task descriptors become AgentToolError."""

@@ -11,7 +11,8 @@ from s_transformers_lib import (
     resolve_model_name,
 )
 from s_transformers_lib.interfaces.capabilities import load_capabilities
-from s_transformers_lib.selection import infeasibility_reason
+from s_transformers_lib.model_cards import benchmark_ranks, load_benchmark_evidence
+from s_transformers_lib.selection import benchmark_scenario, infeasibility_reason
 
 PRETRAINED = {"chronos2", "chronos_bolt", "lag_llama", "timesfm", "toto2"}
 
@@ -86,11 +87,27 @@ class TestRecommendModels:
         names = [c["name"] for c in recommend_models(TaskDescriptor(horizon=8, exogenous=True), top_k=50)]
         assert names == ["timexer"]
 
-    def test_default_order_is_pretrained_first_and_says_so(self):
-        """Without ranks, pretrained models come first and `why` admits it is not an accuracy ranking."""
-        recs = recommend_models(TaskDescriptor(horizon=8), top_k=7)
+    def test_without_ranking_order_is_pretrained_first_and_says_so(self):
+        """With scenario=None, pretrained models come first and `why` admits it is not an accuracy ranking."""
+        recs = recommend_models(TaskDescriptor(horizon=8), scenario=None, top_k=7)
         assert {c["name"] for c in recs[:5]} == PRETRAINED
         assert all("not an accuracy ranking" in c["why"] for c in recs)
+
+    def test_default_order_follows_the_shipped_benchmark(self):
+        """By default the order is the benchmark ranking of the scenario the horizon falls in."""
+        for horizon, scenario in [(14, "short_horizon"), (96, "long_horizon")]:
+            assert benchmark_scenario(TaskDescriptor(horizon=horizon)) == scenario
+            ranks = benchmark_ranks(scenario)
+            recs = recommend_models(TaskDescriptor(horizon=horizon), top_k=50)
+            ranked = [c["name"] for c in recs if c["name"] in ranks]
+            assert ranked == sorted(ranked, key=lambda n: (ranks[n], n))
+            assert all(f"{scenario.replace('_', '-')} benchmark" in c["why"] for c in recs if c["name"] in ranks)
+            assert all(c["benchmark"][scenario]["mean_rank"] == ranks[c["name"]] for c in recs if c["name"] in ranks)
+
+    def test_unknown_scenario_is_rejected(self):
+        """Only the two benchmark scenarios, 'auto' and None are accepted."""
+        with pytest.raises(ValueError, match="scenario"):
+            recommend_models(TaskDescriptor(horizon=8), scenario="medium")
 
     def test_ranks_order_candidates(self):
         """Provided ranks decide the order; unranked models go last."""
@@ -110,3 +127,41 @@ class TestRecommendModels:
                  TaskDescriptor(horizon=8, exogenous=True), TaskDescriptor(horizon=8, univariate=True)]
         for name, caps in load_capabilities().items():
             assert any(infeasibility_reason(caps, t) is None for t in tasks), name
+
+
+class TestBenchmarkEvidence:
+    """The benchmark evidence shipped with the library."""
+
+    def test_every_ranked_model_is_registered(self):
+        """The evidence only names registered models (a new model may not be ranked yet)."""
+        ranked = set(load_benchmark_evidence()["models"])
+        assert ranked and ranked <= set(list_models()), sorted(ranked - set(list_models()))
+
+    def test_unranked_models_go_last(self):
+        """A feasible model the benchmark did not rank is listed after the ranked ones."""
+        evidence = load_benchmark_evidence()["models"]
+        assert "tpatchgnn" not in evidence  # irregular inputs: outside the benchmark's protocols
+        (rec,) = recommend_models(TaskDescriptor(horizon=8, irregular=True), top_k=50)
+        assert rec["name"] == "tpatchgnn" and rec["benchmark"] == {} and "not ranked" in rec["why"]
+        ranked = {"cats": 1.0, "patchtst": 2.0}
+        names = [c["name"] for c in recommend_models(TaskDescriptor(horizon=96), ranks=ranked, top_k=50)]
+        assert names[:2] == ["cats", "patchtst"] and len(names) > 2
+
+    def test_records_are_consistent(self):
+        """Positions follow the mean ranks, and the scenario's tied list matches the records."""
+        evidence = load_benchmark_evidence()
+        for scenario, summary in evidence["scenarios"].items():
+            entries = {m: e[scenario] for m, e in evidence["models"].items() if scenario in e}
+            assert len(entries) == summary["n_models"]
+            assert sorted(m for m, e in entries.items() if e["tied_with_best"]) == summary["tied_with_best"]
+            assert entries[summary["best"]]["position"] == 1
+            for e in entries.values():
+                better = sum(other["mean_rank"] < e["mean_rank"] for other in entries.values())
+                assert e["position"] == better + 1
+
+    def test_card_carries_the_evidence_with_its_source(self):
+        """A model card's runtime section is the benchmark record plus its provenance."""
+        card = describe_model("chronos_bolt", with_config_schema=False)
+        assert card.runtime["short_horizon"]["position"] >= 1
+        assert "protocol" in card.runtime["source"]
+        assert describe_model("tpatchgnn", with_config_schema=False).runtime == {}

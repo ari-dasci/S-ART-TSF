@@ -60,8 +60,10 @@ for name in st.filter_models(lambda c: c.is_pretrained_zeroshot):
 pd.DataFrame(rows)"""),
     ("md", """### Recommend models for a task
 
-`recommend_models` filters by the declared capabilities. Without benchmark ranks its order
-is **not** an accuracy ranking, and it says so: the way to choose is to measure (below)."""),
+`recommend_models` filters by the declared capabilities and orders the candidates by the
+benchmark ranking shipped with the library (here the short-horizon one, since the horizon is 14
+steps). That benchmark used public datasets, so the way to choose for this data is to measure
+(below)."""),
     ("code", """task = st.TaskDescriptor(horizon=14, n_channels=2, zero_shot_only=True)
 pd.DataFrame(st.recommend_models(task, check_availability=True))[["name", "family", "why", "notes"]]"""),
     ("code", """card = st.describe_model("Chronos-Bolt", with_config_schema=False)   # aliases work

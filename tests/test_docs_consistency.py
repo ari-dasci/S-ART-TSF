@@ -96,5 +96,8 @@ def test_site_nav_points_to_existing_pages():
             for value in node.values():
                 yield from pages(value)
 
-    missing = [p for p in pages(config["nav"]) if p.endswith(".md") and not (ROOT / "docs" / p).is_file()]
+    # Pages written at build time by the gen-files scripts, not stored under docs/.
+    generated = {"benchmark/ranking.md"}
+    missing = [p for p in pages(config["nav"])
+               if p.endswith(".md") and p not in generated and not (ROOT / "docs" / p).is_file()]
     assert not missing

@@ -20,7 +20,7 @@ from .models import (
 # Agentic integration layer (capabilities, model cards, selection, schemas,
 # availability). Importing these does not import any model.
 from .interfaces.capabilities import ModelCapabilities, capabilities, filter_models
-from .model_cards import ModelCard, describe_model
+from .model_cards import ModelCard, benchmark_ranks, describe_model, load_benchmark_evidence
 from .selection import TaskDescriptor, recommend_models
 from .availability import Availability, check_availability
 from .schemas import (
@@ -46,6 +46,8 @@ __all__ = [
 	"filter_models",
 	"ModelCard",
 	"describe_model",
+	"load_benchmark_evidence",
+	"benchmark_ranks",
 	"TaskDescriptor",
 	"recommend_models",
 	"Availability",

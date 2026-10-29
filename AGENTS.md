@@ -100,7 +100,7 @@ and **Suggested Model Batteries**. Prefer those as the source of truth. Condense
 
 | If the task is… | Start here → then try | Notes |
 |---|---|---|
-| General long-horizon regular multivariate forecasting | `patchtst` → `itransformer` → `fedformer` → `cats` | PatchTST is the safest default baseline. |
+| General long-horizon regular multivariate forecasting | `cats` → `deformable_tst` → `timexer` → `chronos2` (pretrained) | The leaders of the shipped long-horizon benchmark; `itransformer` and `patchtst` are close behind. |
 | Many highly-correlated variables | `itransformer` | Inverted tokenization makes cross-variate attention `O(N²)` not `O(L²)`. |
 | Distribution shift / non-stationary data | `nonstationary_transformer` → `autoformer` → `scaleformer` | Preserves non-stationary structure normalization would destroy. |
 | Strong seasonality + trend | `autoformer` → `fedformer` → `etsformer` | Decomposition-based families. |
@@ -113,14 +113,17 @@ and **Suggested Model Batteries**. Prefer those as the source of truth. Condense
 | Gridded Earth / weather data | `earthformer` → `spacetimeformer` | See `earthformer` note in §5. |
 | Quick baseline / ablation | `transformer` (vanilla) → `informer` → `patchtst` | |
 
-**Default recommendation when unsure:** start with `patchtst`, add `itransformer` and `fedformer`
-as comparators. They cover the majority of regular-MTS cases with sane defaults. This is expert
-guidance, not the output of a function.
+**Default recommendation when unsure:** follow the benchmark shipped with the library. On long
+horizons the leaders are `cats`, `deformable_tst` and `timexer` (trained) and `chronos2`
+(pretrained); on short horizons (M4) the pretrained `chronos_bolt`, `chronos2` and `timesfm` lead.
+Many models are statistically tied with the leader, so backtest two or three on your data.
 
 **Programmatic selection.** `recommend_models(TaskDescriptor(...))` filters the models by their
-declared capabilities and explains each candidate. Without a `ranks=` leaderboard its order is a
-convention (pretrained first, then alphabetical), **not** an accuracy ranking, and its `why` field
-says so. `describe_model(name)` returns the model card; `check_availability(name)` says whether a
+declared capabilities and orders them by the shipped benchmark ranking (short-horizon for horizons
+up to 48 steps, long-horizon beyond; `scenario=` picks one, `ranks=` passes your own leaderboard,
+`scenario=None` falls back to pretrained first, then alphabetical). Each candidate's `why` names the
+ranking used and `benchmark` carries the model's ranks and measured cost;
+`load_benchmark_evidence()` returns the whole file. `describe_model(name)` returns the model card; `check_availability(name)` says whether a
 pretrained model can run in the current environment. With no training data, use a pretrained model
 (`chronos2`, `chronos_bolt`).
 

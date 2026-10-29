@@ -186,7 +186,7 @@ class VanillaTransformer(BaseTransformerModel):
         """Run one optimisation step on ``batch``.
 
         The decoder input is the first ``label_len`` steps of ``y_full`` (the end of
-        the history; ``y`` if absent) followed by ``pred_len`` zeros.
+        the history; built from the end of ``x`` if absent) followed by ``pred_len`` zeros.
 
         Args:
             batch: Dict with ``x``, ``y`` and optionally ``x_mark``, ``y_mark``, ``y_full``.
@@ -203,7 +203,11 @@ class VanillaTransformer(BaseTransformerModel):
         y = batch["y"].float().to(device)
         _ym = batch.get("y_mark")
         y_mark = _ym.float().to(device) if _ym is not None else None
-        batch_y = batch.get("y_full", y)
+        # Without y_full the decoder context is the end of the history, as in
+        # Scaleformer and TFT. Slicing it from y would show the decoder the target.
+        batch_y = batch.get("y_full")
+        batch_y = (batch_y.float().to(device) if batch_y is not None
+                   else torch.cat([x[:, -self.label_len:, :], y], dim=1))
 
         # Build decoder input: label_len known context + zeros for pred_len
         dec_inp = torch.zeros(
@@ -232,7 +236,7 @@ class VanillaTransformer(BaseTransformerModel):
         """Evaluate the model on ``batch`` without gradients.
 
         The decoder input is the first ``label_len`` steps of ``y_full`` (the end of
-        the history; ``y`` if absent) followed by ``pred_len`` zeros.
+        the history; built from the end of ``x`` if absent) followed by ``pred_len`` zeros.
 
         Args:
             batch: Same layout as in :meth:`train_step`.
@@ -250,7 +254,11 @@ class VanillaTransformer(BaseTransformerModel):
             y = batch["y"].float().to(device)
             _ym = batch.get("y_mark")
             y_mark = _ym.float().to(device) if _ym is not None else None
-            batch_y = batch.get("y_full", y)
+            # Without y_full the decoder context is the end of the history, as in
+            # Scaleformer and TFT. Slicing it from y would show the decoder the target.
+            batch_y = batch.get("y_full")
+            batch_y = (batch_y.float().to(device) if batch_y is not None
+                       else torch.cat([x[:, -self.label_len:, :], y], dim=1))
 
             dec_inp = torch.zeros(
                 [batch_y.shape[0], self.pred_len, batch_y.shape[-1]],

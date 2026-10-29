@@ -21,3 +21,12 @@ from a single checkout.
 
 The tables and figures of the accompanying article are generated from the benchmark's persisted
 results by its reporting module.
+
+## Results inside the library
+
+The ranking and the measured cost of every model ship with the library in
+`s_transformers_lib/runtime_evidence.json`, exported from the benchmark's persisted results.
+`recommend_models` orders its candidates by it (the short-horizon ranking for horizons up to 48
+steps, the long-horizon one beyond), each model card carries its own result, and
+`st.load_benchmark_evidence()` returns the whole file. The full tables are on the
+[ranking page](ranking.md).

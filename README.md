@@ -297,7 +297,7 @@ claude mcp add stlib -e STLIB_MCP_DATA_DIR="$PWD" -- python -m s_transformers_li
 
 | Tool | Does |
 |---|---|
-| `list_models`, `describe_model`, `recommend_models` | Discover the models, read their cards, get candidates for a task |
+| `list_models`, `describe_model`, `recommend_models` | Discover the models, read their cards (with their benchmark results), get candidates for a task ordered by the shipped benchmark ranking |
 | `inspect_csv` | Columns, rows, dates and frequency of a CSV (never its values) |
 | `backtest_forecast`, `compare_models` | Error of one pretrained model on the end of your own series, or a ranking of several models (pretrained and trained) in one call: relative to a seasonal-naive baseline, as a percentage, and its bias |
 | `train_model`, `training_status`, `cancel_training`, `list_trained_models` | Train any other model in the background, follow it, stop it, list the trained models |

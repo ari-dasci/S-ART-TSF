@@ -6,14 +6,15 @@ place (no duplicated prose):
 1. **Model card** — rendered from :func:`s_transformers_lib.describe_model`, the
    *same* card the agentic layer serves over MCP. Capabilities come from each
    model's declared ``ModelCapabilities``; the prose comes from
-   ``s_transformers_lib/model_docs.yaml``; empirical ``runtime`` evidence is
-   filled by the benchmark when available.
+   ``s_transformers_lib/model_docs.yaml``; the measured ``runtime`` section
+   comes from the benchmark evidence shipped with the library.
 2. **API reference** — a mkdocstrings ``:::`` directive for the model package.
 3. **Quickstart notebook** — copied into the docs tree and rendered by
    mkdocs-jupyter, when the model ships one under ``examples/``.
 
 Also writes ``models/SUMMARY.md`` for mkdocs-literate-nav, so a newly registered
-model appears in the navigation automatically.
+model appears in the navigation automatically, and ``benchmark/ranking.md``, the
+full benchmark ranking, from ``s_transformers_lib/runtime_evidence.json``.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from pathlib import Path
 
 import mkdocs_gen_files
 
-from s_transformers_lib import describe_model, list_models
+from s_transformers_lib import describe_model, list_models, load_benchmark_evidence
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 EXAMPLES = REPO_ROOT / "examples"
@@ -92,9 +93,64 @@ def _render_card(name: str) -> str:
         lines.append("")
 
     if card.runtime:
-        lines += ["## Runtime notes (measured by the benchmark)", ""]
-        for key, value in card.runtime.items():
-            lines.append(f"- **{key}:** {value}")
+        lines += ["## Benchmark results (measured)", ""]
+        lines += [f"- {line}" for line in _benchmark_lines(card.runtime)]
+        lines += ["", "Protocol and full ranking: [Benchmark & Results](../benchmark/results.md).", ""]
+    return "\n".join(lines)
+
+
+# Display names of the benchmark scenarios and of their metrics.
+SCENARIO_LABELS = {"long_horizon": ("Long-horizon", "MAE"), "short_horizon": ("Short-horizon (M4)", "OWA")}
+
+
+def _benchmark_lines(runtime: dict) -> list[str]:
+    """Render a model's benchmark record as short Markdown sentences."""
+    lines = []
+    for scenario, (label, metric) in SCENARIO_LABELS.items():
+        result = runtime.get(scenario)
+        if not result:
+            continue
+        text = (f"**{label}:** position {result['position']} of {result['of']} "
+                f"(mean {metric} rank {result['mean_rank']:.2f}")
+        text += f", overall OWA {result['owa']:.3f})" if "owa" in result else ")"
+        if result.get("tied_with_best"):
+            text += ", statistically tied with the best (Nemenyi, 5 %)"
+        lines.append(text + ".")
+    cost = runtime.get("cost") or {}
+    if cost.get("params") is not None:
+        lines.append(f"**Cost:** {cost['params'] / 1e6:.2f} M parameters, "
+                     f"{cost.get('peak_gpu_mb')} MB peak GPU memory in the benchmark runs.")
+    if runtime.get("benchmark_settings"):
+        lines.append(f"**Benchmark settings:** {runtime['benchmark_settings']}.")
+    return lines
+
+
+def _ranking_page(evidence: dict) -> str:
+    """Render the full benchmark ranking (both scenarios) as a Markdown page."""
+    source = evidence.get("source", {})
+    lines = ["# Benchmark ranking", "",
+             "Generated from `s_transformers_lib/runtime_evidence.json`, the file that "
+             "`recommend_models` and the model cards read. " + source.get("protocol", ""), "",
+             f"Report generated at {source.get('report_generated_at', 'n/a')}. {source.get('cost', '')}", ""]
+    models = evidence.get("models", {})
+    for scenario, (label, metric) in SCENARIO_LABELS.items():
+        info = evidence.get("scenarios", {}).get(scenario)
+        if not info:
+            continue
+        lines += [f"## {label}", "", info["description"], "",
+                  f"{info['n_models']} models over {info['n_tasks']} tasks. Critical difference "
+                  f"{info['critical_difference']:.2f}: the models marked = cannot be told apart from "
+                  "the best at the 5 % level (Nemenyi).", ""]
+        has_owa = any("owa" in m.get(scenario, {}) for m in models.values())
+        header = f"| Position | Model | Mean {metric} rank |" + (" OWA |" if has_owa else "") + " Tied with the best | Parameters (M) | Peak GPU (MB) |"
+        lines += [header, "|" + "---|" * (header.count("|") - 1)]
+        rows = sorted((m for m in models.items() if scenario in m[1]), key=lambda kv: (kv[1][scenario]["mean_rank"], kv[0]))
+        for name, entry in rows:
+            r, cost = entry[scenario], entry.get("cost") or {}
+            params = f"{cost['params'] / 1e6:.2f}" if cost.get("params") is not None else ""
+            owa = f" {r['owa']:.3f} |" if has_owa else ""
+            lines.append(f"| {r['position']} | [{name}](../models/{name}.md) | {r['mean_rank']:.2f} |{owa} "
+                         f"{'=' if r['tied_with_best'] else ''} | {params} | {cost.get('peak_gpu_mb', '')} |")
         lines.append("")
     return "\n".join(lines)
 
@@ -127,3 +183,9 @@ for name in sorted(list_models()):
 
 with mkdocs_gen_files.open("models/SUMMARY.md", "w") as nav_file:
     nav_file.writelines(nav.build_literate_nav())
+
+_evidence = load_benchmark_evidence()
+if _evidence:
+    with mkdocs_gen_files.open("benchmark/ranking.md", "w") as fd:
+        fd.write(_ranking_page(_evidence))
+    mkdocs_gen_files.set_edit_path("benchmark/ranking.md", Path("scripts/gen_model_pages.py"))
