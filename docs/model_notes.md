@@ -330,7 +330,8 @@ Recurring terminology and abbreviations are defined in [glossary.md](glossary.md
 ### Toto 2.0
 - Datadog's Toto 2.0, successor of *Toto: Time Series Optimized Transformer for Observability* (Ben Cohen et al., 2024). [Repository](https://github.com/DataDog/toto).
 - **Pretrained foundation model, zero-shot**, natively multivariate (attention over time and over variates); 4 M to 2.5 B parameters (`Datadog/Toto-2.0-22m` by default).
-- Needs **Python 3.12+** and its own package (`pip install toto-models`), so it usually lives in a separate environment; `check_availability("toto2")` says what is missing.
+- Needs **Python 3.12+** and its own package (`toto-models`, installed by the `pretrained` extra on Python 3.12, where all 32 models run in one environment); `check_availability("toto2")` says what is missing.
+- The context is read in 32-step patches; a context whose length is not a multiple of 32 is left-padded with unobserved positions.
 
 ### Triformer
 - [Paper](https://arxiv.org/abs/2204.13767) — *Triformer: Triangular, Variable-Specific Attentions for Long Sequence Multivariate Time Series Forecasting* (Cirstea et al., IJCAI 2022).

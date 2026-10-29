@@ -8,7 +8,7 @@ declared capabilities, then **measure** on your own data.
 
 | Your data | Consider |
 |---|---|
-| No training data or no time to train | pretrained: `chronos2`, `chronos_bolt` (`toto2` needs Python 3.12) |
+| No training data or no time to train | pretrained: `chronos2`, `chronos_bolt` (`toto2` needs Python 3.12, which runs every model) |
 | Regular multivariate series, long horizon | `patchtst`, `itransformer`, `cats`, `timexer`, `card` |
 | Channel-independent / many channels | `patchtst`, `itransformer`, `multipatchformer` |
 | A target with external drivers (exogenous covariates) | `timexer` |

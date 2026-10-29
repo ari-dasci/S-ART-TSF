@@ -55,7 +55,7 @@ A library of Transformer models for time series forecasting.
 | TFT (Temporal Fusion Transformer) | 58/58 | ✅ OK |
 | **TimesFM** *(pretrained)* | 21/21 | ✅ OK |
 | TimeXer | 61/61 | ✅ OK |
-| **Toto 2.0** *(pretrained)* | 7/7 (Python 3.12 env) | ✅ OK |
+| **Toto 2.0** *(pretrained)* | 8/8 | ✅ OK |
 | Triformer | 45/45 | ✅ OK |
 | Vanilla Transformer | 47/47 | ✅ OK |
 
@@ -77,7 +77,7 @@ Five official pretrained foundation models are included as baselines. They follo
 | **Chronos-Bolt** | `chronos_bolt` | `amazon/chronos-bolt-small` | ~48 M params | Predecessor of Chronos-2 (Amazon, 2024). Parallel (direct multi-step) decoding. Multi-channel via per-channel univariate inference. Other sizes: `tiny` ~9 M, `mini` ~21 M, `base` ~205 M. |
 | **Lag-Llama** | `lag_llama` | `time-series-foundation-models/Lag-Llama` | ~2.5 M params | Autoregressive decoding (~pred_len× slower). Intrinsically univariate. Reproduces the official implementation (validated against it); pass calendar features as `x_mark` / `y_mark` built with `lag_llama_time_features(dates)`. Greedy decoding (default, deterministic) or `decoding="sample"` (median of `num_samples` sample paths). |
 | **TimesFM** | `timesfm` | `google/timesfm-3.0-pytorch` | ~0.3 B params | Decoder-only (Google Research; 3.0 released 2026). By default the channels of each window are forecast **jointly** (attention across variates); `multivariate=False` forecasts each channel independently. Median of the 9 quantiles used as point forecast. **Weights under the TimesFM Non-Commercial License v1.0** (non-commercial, non-production use); `model_id="google/timesfm-2.5-200m-pytorch"` gives TimesFM 2.5 (univariate, Apache-2.0). Install from GitHub, see [TimesFM installation](#timesfm-installation). |
-| **Toto 2.0** *(pretrained)* | `toto2` | `Datadog/Toto-2.0-22m` | ~22 M params | Natively multivariate (joint time/variate attention); quantile head (0.5 used). **Requires its own Python 3.12+ environment** — see [Toto 2.0 environment setup](#toto-20-environment-setup) below. |
+| **Toto 2.0** *(pretrained)* | `toto2` | `Datadog/Toto-2.0-22m` | ~22 M params | Natively multivariate (joint time/variate attention); quantile head (0.5 used). **Requires Python 3.12+**, which every other model supports too — see [One environment for every model](#one-environment-for-every-model) below. |
 
 ### TimesFM installation
 
@@ -89,55 +89,38 @@ pip install "timesfm[torch] @ git+https://github.com/google-research/timesfm"
 
 TimesFM 2.5 alone only needs `pip install "timesfm[torch]"`. Before using TimesFM 3.0, read the licence of its weights (TimesFM Non-Commercial License v1.0, linked from `google/timesfm-3.0-pytorch` on HuggingFace).
 
-### Toto 2.0 environment setup
+### One environment for every model
 
-Toto 2.0 (`toto2`) is different from the other four foundation models: its upstream package (`toto-2`, distributed as `toto-models` on PyPI) **requires Python ≥3.12**, while this library targets Python ≥3.10 and the main dev/benchmark environment here runs 3.11. Installing it into that shared environment is not possible (a Python version mismatch, not just a dependency conflict), so it needs its **own virtual environment**.
+All 32 models run in a single Python 3.12 environment. Toto 2.0 (`toto2`) is the reason for the version: its upstream package (`toto-2`, distributed as `toto-models` on PyPI) **requires Python ≥3.12**, and the `pretrained` extra installs it only there. On Python 3.10 or 3.11 the library and the other 31 models work as usual, and calling `toto2` raises a clear `ImportError` that names the package and the Python requirement.
 
 Also note: `pip install toto-ts` is **Toto 1.0** — not this model. Toto 2.0 is `pip install toto-models` (an umbrella package that pulls in `toto-2`, whose importable module is `toto2`).
 
-The recipe below (verified working end-to-end, including a real weight download and forecast) uses [`uv`](https://docs.astral.sh/uv/) for speed and correct dependency resolution:
+The recipe below (verified with the full test suite, Toto 2.0 and TimesFM 3.0 included) uses [`uv`](https://docs.astral.sh/uv/):
 
 ```bash
-# 1. Create an isolated Python 3.12 environment (uv downloads the interpreter if needed).
-uv venv .venv-toto2 --python 3.12
+# 1. A Python 3.12 environment (uv downloads the interpreter if needed).
+uv venv .venv --python 3.12
 
-# 2. Install torch matching your CUDA toolkit BEFORE toto-models, from the correct
-#    index (--no-config avoids inheriting this repo's cu124 pin from pyproject.toml
-#    if you want a different build; keep it to match cu124 as below).
-uv pip install --no-config --python .venv-toto2/bin/python torch==2.6.0 \
-    --index-url https://download.pytorch.org/whl/cu124
-# (CPU-only alternative, e.g. for a quick local check with no GPU:)
-#   uv pip install --no-config --python .venv-toto2/bin/python torch==2.7.0 \
-#       --index-url https://download.pytorch.org/whl/cpu
+# 2. The library with its pretrained runtime (toto-models included on 3.12), the MCP server and the tests.
+#    pyproject.toml points uv at the CUDA 12.4 build of torch.
+uv pip install --python .venv/bin/python -e ".[pretrained,agent,test]"
 
-# 3. Install Toto 2.0. Its declared requirements (torch>=2.4, einops>=0.7, ...) are
-#    loose, so this will NOT touch the torch just installed.
-uv pip install --no-config --python .venv-toto2/bin/python toto-models
-
-# 4. Install this library into the same env, WITHOUT its own dependency set
-#    (torch/numpy/pandas are already satisfied by steps 2-3; --no-deps skips the
-#    other 31 models' extra packages, which toto2 does not need).
-uv pip install --no-config --python .venv-toto2/bin/python --no-deps -e .
+# 3. TimesFM 3.0, from GitHub (see TimesFM installation above).
+uv pip install --python .venv/bin/python "timesfm[torch] @ git+https://github.com/google-research/timesfm"
 ```
 
-Then use it exactly like any other model, from that environment:
+`scripts/setup_env.sh` runs these steps. Then use Toto 2.0 like any other model:
 
-```bash
-.venv-toto2/bin/python -c "
+```python
 from s_transformers_lib.models import create_model, get_config_class
 from s_transformers_lib.interfaces import ForecastInput
 import torch
 
-cfg = get_config_class('toto2')(seq_len=512, pred_len=96, enc_in=7, c_out=7, model_id='Datadog/Toto-2.0-4m')
-model = create_model('toto2', config=cfg)
+cfg = get_config_class("toto2")(seq_len=512, pred_len=96, enc_in=7, c_out=7, model_id="Datadog/Toto-2.0-4m")
+model = create_model("toto2", config=cfg)
 out = model.predict(ForecastInput(x=torch.randn(2, 512, 7)))
 print(out.prediction.shape)  # (2, 96, 7)
-"
 ```
-
-Calling `predict()` / `create_model("toto2", ...)` from a Python <3.12 environment (the main one) raises a clear `ImportError` naming the correct package and the Python-version requirement, rather than failing silently.
-
-A ready-to-run helper that performs steps 1–4 is at `scripts/setup_toto2_env.sh`.
 
 ### Usage — identical to any other model
 
@@ -335,8 +318,9 @@ The tools never forecast with an untrained model, only read files under `STLIB_M
 git clone https://github.com/ari-dasci/S-TransformerTS.git
 cd S-TransformerTS
 
-# Create an environment (Python 3.10+) and install the library in editable mode
-python -m venv .venv && source .venv/bin/activate      # or: uv venv && source .venv/bin/activate
+# Create an environment and install the library in editable mode. Python 3.12 runs all
+# 32 models; 3.10 and 3.11 run all of them except Toto 2.0.
+python3.12 -m venv .venv && source .venv/bin/activate      # or: uv venv --python 3.12 && source .venv/bin/activate
 pip install -e .
 ```
 
@@ -344,7 +328,7 @@ Optional extras, combinable as `pip install -e ".[pretrained,agent]"`:
 
 | Extra | Adds |
 |---|---|
-| `pretrained` | runtime of the pretrained models (`chronos-forecasting`, `transformers<5`, `huggingface_hub`, `safetensors`) |
+| `pretrained` | runtime of the pretrained models (`chronos-forecasting`, `transformers<5`, `huggingface_hub`, `safetensors`, and `toto-models` on Python 3.12) |
 | `agent` | the MCP server (`mcp>=2.3`) |
 | `agent-example` | `agent` + `pretrained` + `claude-agent-sdk`, for `examples/agentic/` |
 | `docs` | the documentation site (MkDocs) |

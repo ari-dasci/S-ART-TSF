@@ -225,7 +225,8 @@ The former names `chronos2_pretrained` and `lag_llama_pretrained` are accepted a
   channel-independent inference. **Its weights are licensed for non-commercial, non-production use
   only** (TimesFM Non-Commercial License v1.0): tell the user, and for commercial use set
   `model_id="google/timesfm-2.5-200m-pytorch"` (TimesFM 2.5, univariate, Apache-2.0).
-- `toto2` needs its own Python >= 3.12 environment (see the README).
+- `toto2` needs Python >= 3.12, which runs every other model too: on 3.12 the `pretrained` extra
+  installs it and one environment serves all 32 models (see the README).
 - `chronos2`, `chronos_bolt`, `lag_llama` and `timesfm` return quantile forecasts on request
   (`return_quantiles=True`); otherwise the point forecast is the median (`lag_llama`: the mean of
   its Student-t in the default greedy decoding, which is also the median).

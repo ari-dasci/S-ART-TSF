@@ -14,7 +14,7 @@ class Toto2Config(ForecastBaseConfig):
     official ``toto-2`` package (importable module ``toto2``; install the
     umbrella package with ``pip install toto-models``) and loads weights from
     HuggingFace at runtime via ``from_pretrained`` (``PyTorchModelHubMixin``).
-    Requires Python >=3.12 in a dedicated environment (see the package README).
+    Requires Python >=3.12, which runs every model of the library (see the package README).
 
     The model runs zero-shot: ``fit()`` is a no-op and no gradient updates are
     performed. Training hyperparameters inherited from ForecastBaseConfig are
@@ -39,7 +39,8 @@ class Toto2Config(ForecastBaseConfig):
     model_id: str = "Datadog/Toto-2.0-22m"
 
     # Block-decode chunk size for the autoregressive quantile decoder. Must be
-    # >= pred_len; the wrapper raises it to pred_len when necessary.
+    # >= pred_len; the wrapper raises it to pred_len, rounded up to a multiple of
+    # the 32-step patch, when necessary.
     decode_block_size: int = 768
 
     def __post_init__(self) -> None:

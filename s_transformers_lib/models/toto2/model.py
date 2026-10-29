@@ -17,9 +17,11 @@ Toto 2.0 specifics (verified against DataDog/toto @ toto2):
 - ``forecast(...)`` returns quantiles of shape ``(9, batch, n_variates, horizon)``
   for levels [0.1..0.9]; the point forecast is the 0.5 quantile (index 4).
 - Requires Python >=3.12 and the optional ``toto-2`` package
-  (``pip install toto-models``; NOT ``toto-ts``, which is Toto 1.0). Run this
-  model from a dedicated Python 3.12+ environment (see README). The
+  (``pip install toto-models``; NOT ``toto-ts``, which is Toto 1.0). The whole
+  library runs on Python 3.12, so one 3.12 environment serves every model. The
   import is lazy so the rest of the library works without it.
+- The context is read in patches (32 steps): a context whose length is not a
+  multiple of the patch is left-padded with unobserved positions.
 """
 
 from __future__ import annotations
@@ -80,9 +82,9 @@ class Toto2(PretrainedZeroShotModel):
             if sys.version_info < (3, 12):
                 py_hint = (
                     f" NOTE: the 'toto-2' package requires Python >=3.12; this "
-                    f"interpreter is {sys.version.split()[0]}. Run this model from "
-                    f"a separate Python 3.12+ environment (e.g. `uv venv --python "
-                    f"3.12`), not the main library/benchmark environment."
+                    f"interpreter is {sys.version.split()[0]}. The whole library runs "
+                    f"on Python 3.12, so install it and toto-models in a 3.12 "
+                    f"environment (e.g. `uv venv --python 3.12`)."
                 )
             raise ImportError(
                 "Toto 2.0 requires the 'toto-2' package (the importable module is "
@@ -117,15 +119,25 @@ class Toto2(PretrainedZeroShotModel):
             x_orig.transpose(0, 2, 1), dtype=torch.float32, device=device
         )
         target_mask = torch.ones_like(target, dtype=torch.bool)
+        # Toto reads the context in patches, so its length must be a multiple of the patch
+        # size. A remainder is left-padded with zeros marked as unobserved, which is how the
+        # official model represents missing history.
+        patch_size = self._toto.config.patch_size
+        pad = (-L) % patch_size
+        if pad:
+            target = torch.nn.functional.pad(target, (pad, 0))
+            target_mask = torch.nn.functional.pad(target_mask, (pad, 0), value=False)
         # One multivariate series per batch item: its variates share a series id.
         series_ids = torch.zeros(B, C, dtype=torch.long, device=device)
+        # The decode block must cover the horizon and be a multiple of the patch size.
+        block = max(self._decode_block_size, -(-self.pred_len // patch_size) * patch_size)
 
         with torch.no_grad():
             quantiles = self._toto.forecast(
                 {"target": target, "target_mask": target_mask, "series_ids": series_ids},
                 horizon=self.pred_len,
-                decode_block_size=max(self._decode_block_size, self.pred_len),
-                has_missing_values=False,
+                decode_block_size=block,
+                has_missing_values=bool(pad),
             )
 
         # quantiles: (9, B, C, horizon) → median (B, C, horizon) → (B, horizon, C).
