@@ -92,7 +92,7 @@ print(cmp["baseline"])
 pd.DataFrame(cmp["ranking"]).set_index("rank")[["model", "mean_relative_mae", "mean_percent_error", "mean_bias_percent"]]"""),
     ("md", """### Train a model that needs training
 
-`recommend_models` also lists the 27 models that are trained on the user's data. `train_model`
+`recommend_models` also lists the 26 models that are trained on the user's data. `train_model`
 starts the training in the background and returns at once; `training_status` follows it. The
 trained model is scored on its held-out data (the last 2 x 14 days, as in the comparison
 above), so `compare_models` can rank it with the pretrained models."""),
