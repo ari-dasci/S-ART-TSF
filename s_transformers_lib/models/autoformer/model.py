@@ -255,7 +255,11 @@ class Autoformer(BaseTransformerModel):
         # context) may be supplied by the dataloader; it must be moved to the
         # compute device just like the other batch tensors, otherwise the
         # torch.cat below mixes a CPU tensor with the CUDA ``dec_inp``.
-        batch_y = batch.get('y_full', y).float().to(device)
+        # Without y_full the decoder context is the end of the history, as in
+        # Scaleformer and TFT. Slicing it from y would show the decoder the target.
+        batch_y = batch.get("y_full")
+        batch_y = (batch_y.float().to(device) if batch_y is not None
+                   else torch.cat([x[:, -self.label_len:, :], y], dim=1))
 
         # Use zeros for decoder input (standard practice for Autoformer)
         dec_inp = torch.zeros(
@@ -307,7 +311,11 @@ class Autoformer(BaseTransformerModel):
 
             # Prepare decoder input. ``y_full`` must be on the compute device
             # before the torch.cat below (see train_step for details).
-            batch_y = batch.get('y_full', y).float().to(device)
+            # Without y_full the decoder context is the end of the history, as in
+            # Scaleformer and TFT. Slicing it from y would show the decoder the target.
+            batch_y = batch.get("y_full")
+            batch_y = (batch_y.float().to(device) if batch_y is not None
+                       else torch.cat([x[:, -self.label_len:, :], y], dim=1))
 
             dec_inp = torch.zeros(
                 [batch_y.shape[0], self.pred_len, batch_y.shape[-1]]

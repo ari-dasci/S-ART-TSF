@@ -35,12 +35,17 @@ for candidate in st.recommend_models(task, top_k=5):
 st.recommend_models(st.TaskDescriptor(horizon=14, zero_shot_only=True), check_availability=True)
 ```
 
-Without benchmark ranks, `recommend_models` orders candidates by a convention (pretrained first,
-then alphabetical) and says so in `why`: **it is not an accuracy ranking**. Pass the leaderboard
-of a benchmark to order by measured accuracy:
+`recommend_models` orders the candidates by the benchmark ranking that ships with the library
+(see [Benchmark ranking](../benchmark/ranking.md)): the short-horizon ranking (M4) for horizons up
+to 48 steps, the long-horizon one beyond. Each candidate's `why` names the ranking and the model's
+position, and `benchmark` holds its ranks in both scenarios and its measured cost. The benchmark
+used public datasets under one common protocol, so confirm the choice on your own series with a
+backtest. You can pick the scenario, pass your own leaderboard, or turn the ranking off:
 
 ```python
+st.recommend_models(task, scenario="long_horizon")
 st.recommend_models(task, ranks={"itransformer": 3.1, "patchtst": 3.4, "cats": 5.0})
+st.recommend_models(task, scenario=None)   # pretrained first, then alphabetical
 ```
 
 ## Read the model card

@@ -7,9 +7,10 @@ A card composes three sources, each authored once:
    Schema of the model's config (:mod:`s_transformers_lib.schemas`).
 2. **Documented**: summary, paper, selection hints and, for the pretrained
    wrappers, the runtime requirements, hand-written in ``model_docs.yaml``.
-3. **Empirical** (optional): runtime evidence measured by an external benchmark
-   (``runtime_evidence.json``, not shipped yet), kept apart so that declared and
-   measured facts stay distinguishable.
+3. **Measured**: the ranking and cost each model obtained in the benchmark of
+   the library's paper (``runtime_evidence.json``, exported from that
+   benchmark's persisted results), kept apart so that declared and measured
+   facts stay distinguishable.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from typing import Any
 from .interfaces.capabilities import ModelCapabilities, capabilities
 from .models.registry import resolve_model_name
 
-# Hand-written docs (shipped) and benchmark-fed runtime evidence (optional).
+# Hand-written docs and benchmark-measured evidence (both shipped).
 _DOCS_FILE = Path(__file__).resolve().parent / "model_docs.yaml"
 _RUNTIME_FILE = Path(__file__).resolve().parent / "runtime_evidence.json"
 
@@ -43,7 +44,9 @@ class ModelCard:
         requirements: Packages, Python version and weights a pretrained wrapper
             needs at run time (empty for models trained from scratch).
         config_schema: JSON Schema of the model's config (empty when not requested).
-        runtime: Empirical evidence from a benchmark, with its provenance.
+        runtime: Benchmark evidence: the model's rank in each benchmark scenario,
+            its measured cost and the provenance (empty for a model the
+            benchmark did not rank).
         known_issue: A verified problem that makes the model unfit for use
             (empty when there is none).
         notes: Problems found while building the card (for example a config
@@ -81,11 +84,56 @@ def load_model_docs() -> dict[str, dict[str, Any]]:
     return yaml.safe_load(_DOCS_FILE.read_text(encoding="utf-8")) or {}
 
 
-def _load_runtime_evidence() -> dict[str, Any]:
-    """Return the optional benchmark evidence (``{}`` while none is shipped)."""
+@lru_cache(maxsize=1)
+def load_benchmark_evidence() -> dict[str, Any]:
+    """Return the benchmark evidence shipped with the library.
+
+    The file is exported from the persisted results of the benchmark that
+    accompanies the library's paper. It holds ``source`` (provenance and
+    protocol), ``scenarios`` (what each benchmark scenario measures, its
+    statistics and the models tied with the best) and ``models`` (per model,
+    its rank in each scenario and its measured cost).
+
+    Returns:
+        The evidence document, or ``{}`` if the file is absent.
+    """
     if not _RUNTIME_FILE.is_file():
         return {}
     return json.loads(_RUNTIME_FILE.read_text(encoding="utf-8"))
+
+
+def benchmark_ranks(scenario: str) -> dict[str, float]:
+    """Return ``{model: mean_rank}`` measured by the benchmark in ``scenario``.
+
+    Args:
+        scenario: ``"long_horizon"`` or ``"short_horizon"`` (see
+            ``load_benchmark_evidence()["scenarios"]``).
+
+    Returns:
+        The mean rank of every model the benchmark ranked there (lower is better).
+
+    Raises:
+        KeyError: If the scenario is unknown.
+    """
+    evidence = load_benchmark_evidence()
+    if scenario not in evidence.get("scenarios", {}):
+        raise KeyError(f"unknown benchmark scenario {scenario!r}; known: {sorted(evidence.get('scenarios', {}))}")
+    return {
+        model: entry[scenario]["mean_rank"]
+        for model, entry in evidence.get("models", {}).items()
+        if scenario in entry
+    }
+
+
+def _runtime_card(key: str) -> dict[str, Any]:
+    """Return the benchmark evidence of one model, with a short provenance."""
+    evidence = load_benchmark_evidence()
+    entry = evidence.get("models", {}).get(key)
+    if not entry:
+        return {}
+    source = evidence.get("source", {})
+    provenance = {k: source[k] for k in ("benchmark", "report_generated_at", "protocol", "cost") if k in source}
+    return {**entry, "source": provenance}
 
 
 def describe_model(name: str, *, with_config_schema: bool = True) -> ModelCard:
@@ -126,7 +174,7 @@ def describe_model(name: str, *, with_config_schema: bool = True) -> ModelCard:
         selection_hints=docs.get("selection_hints", {}),
         requirements=docs.get("requirements", {}),
         config_schema=config_schema,
-        runtime=_load_runtime_evidence().get(key, {}),
+        runtime=_runtime_card(key),
         known_issue=docs.get("known_issue", ""),
         notes=notes,
     )

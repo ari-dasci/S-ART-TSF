@@ -240,12 +240,15 @@ def recommend_models(
     irregular: Annotated[bool, Field(description="Observations are irregularly spaced.")] = False,
     zero_shot_only: Annotated[bool, Field(description="Leave out the models that need training.")] = False,
     top_k: Annotated[int, Field(description="Maximum models that need training to list.", ge=1, le=32)] = 10,
+    scenario: Annotated[Literal["auto", "long_horizon", "short_horizon", "none"], Field(
+        description="Benchmark ranking that orders each list: auto picks it from the horizon "
+                    "(up to 48 steps: short_horizon); none lists them alphabetically.")] = "auto",
     response_format: ResponseFormat = "concise",
 ) -> dict[str, Any]:
-    """Recommend models for a task: pretrained ones (ready at once, `ready_here`) and ones that need training (`can_train_here`), each with the reason. Not an accuracy ranking."""
+    """Recommend models for a task: pretrained ones (ready at once, `ready_here`) and ones that need training (`can_train_here`), each ordered by the library's benchmark ranking, with the reason and the model's benchmark result. The benchmark used public datasets: confirm on your data with compare_models."""
     return tools.recommend_models(horizon, n_channels=n_channels, univariate=univariate, exogenous=exogenous,
                                   irregular=irregular, zero_shot_only=zero_shot_only, top_k=top_k,
-                                  response_format=response_format)
+                                  scenario=scenario, response_format=response_format)
 
 
 @mcp.tool(title="Inspect a CSV", annotations=_READ_ONLY)

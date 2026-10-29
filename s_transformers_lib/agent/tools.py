@@ -44,7 +44,7 @@ from ..interfaces.capabilities import capabilities, load_capabilities
 from ..model_cards import describe_model as _describe_model
 from ..model_cards import load_model_docs
 from ..models.registry import resolve_model_name
-from ..selection import TaskDescriptor
+from ..selection import TaskDescriptor, benchmark_scenario
 from ..selection import recommend_models as _recommend_models
 
 #: Hard limits on what one tool call may ask for.
@@ -876,9 +876,14 @@ def recommend_models(
     irregular: bool = False,
     zero_shot_only: bool = False,
     top_k: int = 10,
+    scenario: str = "auto",
     response_format: str = "concise",
 ) -> dict[str, Any]:
     """Recommend models for a forecasting task, split into pretrained and trainable ones.
+
+    Each list is ordered by the benchmark ranking shipped with the library (see
+    :func:`s_transformers_lib.selection.recommend_models`), and every entry
+    carries the model's benchmark result.
 
     Args:
         horizon: Steps to forecast.
@@ -889,6 +894,8 @@ def recommend_models(
         zero_shot_only: Leave out the models that need training.
         top_k: Maximum number of trainable candidates (1-32); every feasible
             pretrained model is always listed.
+        scenario: ``"auto"`` (from the horizon), ``"long_horizon"``,
+            ``"short_horizon"`` or ``"none"`` (alphabetical, no ranking).
         response_format: ``"concise"`` (name, summary, readiness, notes) or
             ``"detailed"`` (also family, reasons and how to use each model).
 
@@ -896,7 +903,9 @@ def recommend_models(
         ``{"task", "pretrained": [...], "needs_training": [...], "how_to_choose"}``.
         Pretrained entries say whether they can forecast here (``ready_here``
         and, if not, ``not_ready_because``); trainable entries say whether
-        ``train_model`` accepts them (``can_train_here``).
+        ``train_model`` accepts them (``can_train_here``). ``benchmark`` is a
+        one-line summary in the concise format and the full record in the
+        detailed one.
     """
     from .training import training_support  # noqa: PLC0415
 
@@ -906,7 +915,11 @@ def recommend_models(
                               exogenous=exogenous, irregular=irregular, zero_shot_only=zero_shot_only)
     except ValueError as exc:
         raise AgentToolError("Invalid task", str(exc), "pass a positive horizon and, if given, n_channels >= 1") from exc
-    candidates = _recommend_models(task, top_k=64)
+    if scenario not in ("auto", "long_horizon", "short_horizon", "none"):
+        raise AgentToolError("Invalid scenario", f"got {scenario!r}",
+                             "use 'auto', 'long_horizon', 'short_horizon' or 'none'")
+    chosen = benchmark_scenario(task) if scenario == "auto" else (None if scenario == "none" else scenario)
+    candidates = _recommend_models(task, scenario=chosen, top_k=64)
     pretrained, trainable = [], []
     for c in candidates:
         if c["is_pretrained_zeroshot"]:
@@ -924,7 +937,9 @@ def recommend_models(
             c["how_to_use"] = "train_model, wait with training_status, then forecast_series with the trained id"
             trainable.append(c)
     if response_format == "concise":
-        keep = ("name", "summary", "ready_here", "not_ready_because", "can_train_here",
+        for c in pretrained + trainable:
+            c["benchmark"] = _benchmark_summary(c["benchmark"])
+        keep = ("name", "summary", "benchmark", "ready_here", "not_ready_because", "can_train_here",
                 "cannot_train_because", "notes")
         pretrained = [{k: c[k] for k in keep if k in c} for c in pretrained]
         trainable = [{k: c[k] for k in keep if k in c} for c in trainable]
@@ -934,12 +949,33 @@ def recommend_models(
         "pretrained": pretrained,
         "needs_training": trainable[: max(1, min(int(top_k), 32))],
         "needs_training_total": len(trainable),
-        "how_to_choose": "Neither list is an accuracy ranking. Pretrained models are ready at once: rank "
-                         "them with compare_models (backtest_forecast measures one). Models that need "
-                         "training take minutes to hours; train_model reports their validation error on the "
-                         "same scale (relative to a seasonal-naive baseline), and compare_models ranks trained "
-                         "ids together with pretrained names.",
+        "ordered_by": (f"the library's {chosen.replace('_', '-')} benchmark ranking (best first)" if chosen
+                       else "name (no benchmark ranking)"),
+        "how_to_choose": "The order comes from a benchmark on public datasets, so confirm it on this data. "
+                         "Pretrained models are ready at once: rank them with compare_models "
+                         "(backtest_forecast measures one). Models that need training take minutes to hours; "
+                         "train_model reports their validation error on the same scale (relative to a "
+                         "seasonal-naive baseline), and compare_models ranks trained ids together with "
+                         "pretrained names.",
     }
+
+
+def _benchmark_summary(entry: dict[str, Any]) -> str:
+    """Condense a model's benchmark record to one line for the concise format."""
+    if not entry:
+        return "not ranked by the library's benchmark"
+    parts = []
+    for scenario in ("short_horizon", "long_horizon"):
+        result = entry.get(scenario)
+        if result:
+            tied = ", tied with the best" if result.get("tied_with_best") else ""
+            parts.append(f"{scenario.replace('_', '-')} {result['position']}/{result['of']}{tied}")
+    cost = entry.get("cost") or {}
+    if cost.get("params") is not None:
+        parts.append(f"{cost['params'] / 1e6:.1f}M parameters")
+    if cost.get("peak_gpu_mb") is not None:
+        parts.append(f"{cost['peak_gpu_mb']} MB GPU")
+    return "; ".join(parts)
 
 
 def inspect_csv(path: str, timestamp_column: str | None = None, offset: int = 0,
