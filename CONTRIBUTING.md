@@ -33,7 +33,7 @@ Every model contribution must satisfy the following minimum baseline.
 
 - Encoder-decoder models: decoder overlap/time-mark contracts tested.
 - Encoder-only models: direct forecasting path tested without decoder inputs.
-- Irregular-time-series models: time and mask contracts tested.
+- Continuous-time models: observation-time (`t`) contract tested.
 - Probabilistic models: quantile path and quantile output-shape tests.
 
 ### Practical target size

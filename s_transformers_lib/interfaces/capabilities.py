@@ -1,8 +1,9 @@
 """Intrinsic model capabilities — Component 1 (P1) of the integration design.
 
-A model *declares* what it needs (time marks, exogenous inputs, …) so consumers never have to *guess* by introspection. This is the
-single source of truth the API reference, the model cards, the model-aware
-dataloaders, and the agent tools all read.
+A model *declares* what it needs (time marks, exogenous inputs, …) so
+consumers never have to *guess* by introspection. This is the single source of
+truth the API reference, the model cards, the model-aware dataloaders, and the
+agent tools all read.
 
 Each model's ``models/<name>/config.py`` declares an authoritative
 ``CAPABILITIES = ModelCapabilities(...)`` characterised from the model's own code

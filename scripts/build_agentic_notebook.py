@@ -180,7 +180,7 @@ else:
   troubleshooting) and how to register the server in **Claude Code**
   (`claude mcp add stlib -e STLIB_MCP_DATA_DIR="$PWD" -- python -m s_transformers_lib.agent.mcp_server`)
   or **Claude Desktop**.
-- To train one of the 28 from-scratch models, use the Python API (`create_model(...).fit(...)`);
+- To train one of the 26 from-scratch models, use the Python API (`create_model(...).fit(...)`);
   see the model quickstart notebooks."""),
 ]
 
