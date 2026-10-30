@@ -350,18 +350,6 @@ toto2:
     weights:
     - Datadog/Toto-2.0-22m
 
-tpatchgnn:
-  summary: Graph neural network over transformable patches for irregularly sampled multivariate series.
-  paper: 'Irregular Multivariate Time Series Forecasting: A Transformable Patching Graph Neural Networks Approach (Zhang et al., ICML 2024)'
-  selection_hints:
-    good_for:
-    - irregularly sampled multivariate series
-    avoid_when:
-    - regularly sampled series (it needs x_time / x_mask / pred_time inputs)
-  agent_training:
-    supported: false
-    reason: it needs irregular-sampling inputs (x_time, x_mask, pred_time) that a regular CSV does not provide
-
 transformer:
   summary: The original encoder-decoder transformer applied to forecasting; the reference point for the other models.
   paper: Attention Is All You Need (Vaswani et al., NeurIPS 2017)

@@ -272,24 +272,6 @@ Recurring terminology and abbreviations are defined in [glossary.md](glossary.md
 - **Optional convolutional downsampling**: `initial_downsample_convs` (in embedding) and `intermediate_downsample_convs` (between encoder layers).
 - Requires `label_len`, `x_mark`, `y_mark` (time features). Encoder-decoder architecture.
 
-### t-PatchGNN
-- [Paper](https://openreview.net/pdf?id=UZlMXUGI6e) — *Irregular Multivariate Time Series Forecasting: A Transformable Patching Graph Neural Networks Approach* (Zhang et al., ICML 2024).
-- [Reference repository](https://github.com/usail-hkust/t-PatchGNN).
-- Designed for **irregular time series**: observations with non-uniform timestamps and partially observed variates.
-- **Transformable patching**: divides each univariate irregular series into patches with **unified temporal horizon** but different number of observations per patch.
-- **TTCN (Time-adaptive Temporal Convolution Network)**: network with input-generated filters that aggregates irregular observations from each patch to fixed-dimension vector, respecting observation mask.
-- **Learnable Time Encoding**: `scale(t) || sin(periodic(t))` — learnable temporal encoding for non-uniform timestamps.
-- **Temporal Transformer**: self-attention between patches of each variate (models inter-patch dependencies).
-- **Time-adaptive Graph Structure Learning (GSL)**: learns **time-varying graph structure** `(B, M, N, N)` via static node vectors + dynamic gating based on hidden states.
-- **Multi-hop GCN**: graph diffusion with adaptive adjacency matrix modeling inter-variate spatial dependencies.
-- **Iterative architecture**: Transformer + GCN layers stacked with **residual connections** (from 2nd layer onward).
-- **Temporal aggregation**: `outlayer="Linear"` (flatten + projection) or `outlayer="CNN"` (Conv1d over patches).
-- **MLP decoder**: encoder representation repeated for each forecast timestep, concatenated with target timestep temporal encoding, 3-layer MLP produces per-variate forecast.
-- **Input**: `x (B, M, L, N)` patch values, `x_time (B, M, L, N)` timestamps [0,1], `x_mask (B, M, L, N)` binary mask, `pred_time (B, pred_len)` forecast timestamps.
-- **Does not require Seq2Seq-style decoder input**: encoder-only model with MLP decoder.
-- Supports `c_out != enc_in` via additional linear projection.
-- Supports **gradient checkpointing** for Transformer layers (`use_gradient_checkpointing=True`).
-
 ### TFT (Temporal Fusion Transformer)
 - [Paper](https://arxiv.org/abs/1912.09363) — *Temporal Fusion Transformers for Interpretable Multi-horizon Time Series Forecasting* (Lim et al., 2021).
 - [Reference repository](https://github.com/google-research/google-research/tree/master/tft).
@@ -330,7 +312,7 @@ Recurring terminology and abbreviations are defined in [glossary.md](glossary.md
 ### Toto 2.0
 - Datadog's Toto 2.0, successor of *Toto: Time Series Optimized Transformer for Observability* (Ben Cohen et al., 2024). [Repository](https://github.com/DataDog/toto).
 - **Pretrained foundation model, zero-shot**, natively multivariate (attention over time and over variates); 4 M to 2.5 B parameters (`Datadog/Toto-2.0-22m` by default).
-- Needs **Python 3.12+** and its own package (`toto-models`, installed by the `pretrained` extra on Python 3.12, where all 32 models run in one environment); `check_availability("toto2")` says what is missing.
+- Needs **Python 3.12+** and its own package (`toto-models`, installed by the `pretrained` extra on Python 3.12, where all 31 models run in one environment); `check_availability("toto2")` says what is missing.
 - The context is read in 32-step patches; a context whose length is not a multiple of 32 is left-padded with unobserved positions.
 
 ### Triformer

@@ -61,7 +61,6 @@ CAPABILITIES = ModelCapabilities(
     supports_univariate=True,
     requires_time_marks=True,
     requires_exogenous=False,
-    requires_irregular_times=False,
     requires_spatial_structure=False,
     is_pretrained_zeroshot=False,
     family="seq2seq",

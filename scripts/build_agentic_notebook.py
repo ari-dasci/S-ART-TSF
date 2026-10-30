@@ -49,7 +49,7 @@ print("s-transformers-lib", st.__version__, "-", len(st.list_models()), "models"
 
 ### Which models can forecast here, without training?
 
-Four of the 32 models are pretrained foundation models. `check_availability` says whether
+Five of the 31 models are pretrained foundation models. `check_availability` says whether
 each one can run in *this* environment (packages, Python version, weights) without
 importing it."""),
     ("code", """rows = []
@@ -92,7 +92,7 @@ print(cmp["baseline"])
 pd.DataFrame(cmp["ranking"]).set_index("rank")[["model", "mean_relative_mae", "mean_percent_error", "mean_bias_percent"]]"""),
     ("md", """### Train a model that needs training
 
-`recommend_models` also lists the 27 models that are trained on the user's data. `train_model`
+`recommend_models` also lists the 26 models that are trained on the user's data. `train_model`
 starts the training in the background and returns at once; `training_status` follows it. The
 trained model is scored on its held-out data (the last 2 x 14 days, as in the comparison
 above), so `compare_models` can rank it with the pretrained models."""),
@@ -180,7 +180,7 @@ else:
   troubleshooting) and how to register the server in **Claude Code**
   (`claude mcp add stlib -e STLIB_MCP_DATA_DIR="$PWD" -- python -m s_transformers_lib.agent.mcp_server`)
   or **Claude Desktop**.
-- To train one of the 28 from-scratch models, use the Python API (`create_model(...).fit(...)`);
+- To train one of the 26 from-scratch models, use the Python API (`create_model(...).fit(...)`);
   see the model quickstart notebooks."""),
 ]
 

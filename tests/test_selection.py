@@ -12,6 +12,7 @@ from s_transformers_lib import (
 )
 from s_transformers_lib.interfaces.capabilities import load_capabilities
 from s_transformers_lib.model_cards import benchmark_ranks, load_benchmark_evidence
+from s_transformers_lib import model_cards, selection
 from s_transformers_lib.selection import benchmark_scenario, infeasibility_reason
 
 PRETRAINED = {"chronos2", "chronos_bolt", "lag_llama", "timesfm", "toto2"}
@@ -66,15 +67,10 @@ class TestTaskDescriptor:
 class TestRecommendModels:
     """Feasibility, ordering and honesty of the reasons."""
 
-    def test_irregular_task_returns_irregular_models(self):
-        """Irregular tasks get the irregular-only models (this used to return [])."""
-        names = [c["name"] for c in recommend_models(TaskDescriptor(horizon=8, irregular=True), top_k=50)]
-        assert names == ["tpatchgnn"]
-
-    def test_regular_task_excludes_irregular_only_models(self):
-        """tpatchgnn is never offered for regular data."""
+    def test_plain_task_offers_every_model(self):
+        """A multivariate task without covariates can be run by every model."""
         names = [c["name"] for c in recommend_models(TaskDescriptor(horizon=8), top_k=50)]
-        assert "tpatchgnn" not in names and len(names) == len(list_models()) - 1
+        assert sorted(names) == sorted(list_models())
 
     def test_zero_shot_only(self):
         """zero_shot_only keeps exactly the pretrained wrappers."""
@@ -123,8 +119,8 @@ class TestRecommendModels:
 
     def test_every_model_is_feasible_for_some_task(self):
         """No declared model is unreachable by every task."""
-        tasks = [TaskDescriptor(horizon=8), TaskDescriptor(horizon=8, irregular=True),
-                 TaskDescriptor(horizon=8, exogenous=True), TaskDescriptor(horizon=8, univariate=True)]
+        tasks = [TaskDescriptor(horizon=8), TaskDescriptor(horizon=8, exogenous=True),
+                 TaskDescriptor(horizon=8, univariate=True)]
         for name, caps in load_capabilities().items():
             assert any(infeasibility_reason(caps, t) is None for t in tasks), name
 
@@ -137,12 +133,17 @@ class TestBenchmarkEvidence:
         ranked = set(load_benchmark_evidence()["models"])
         assert ranked and ranked <= set(list_models()), sorted(ranked - set(list_models()))
 
-    def test_unranked_models_go_last(self):
-        """A feasible model the benchmark did not rank is listed after the ranked ones."""
-        evidence = load_benchmark_evidence()["models"]
-        assert "tpatchgnn" not in evidence  # irregular inputs: outside the benchmark's protocols
-        (rec,) = recommend_models(TaskDescriptor(horizon=8, irregular=True), top_k=50)
-        assert rec["name"] == "tpatchgnn" and rec["benchmark"] == {} and "not ranked" in rec["why"]
+    def test_unranked_models_go_last(self, monkeypatch):
+        """A feasible model the benchmark did not rank (here CATS, removed) is listed last."""
+        full = load_benchmark_evidence()
+        partial = dict(full, models={m: e for m, e in full["models"].items() if m != "cats"})
+        monkeypatch.setattr(selection, "load_benchmark_evidence", lambda: partial)
+        monkeypatch.setattr(selection, "benchmark_ranks", lambda scenario: {
+            m: e[scenario]["mean_rank"] for m, e in partial["models"].items() if scenario in e})
+        monkeypatch.setattr(model_cards, "load_benchmark_evidence", lambda: partial)
+        recs = recommend_models(TaskDescriptor(horizon=96), top_k=50)
+        assert recs[-1]["name"] == "cats" and recs[-1]["benchmark"] == {} and "not ranked" in recs[-1]["why"]
+        assert describe_model("cats", with_config_schema=False).runtime == {}
         ranked = {"cats": 1.0, "patchtst": 2.0}
         names = [c["name"] for c in recommend_models(TaskDescriptor(horizon=96), ranks=ranked, top_k=50)]
         assert names[:2] == ["cats", "patchtst"] and len(names) > 2
@@ -164,4 +165,3 @@ class TestBenchmarkEvidence:
         card = describe_model("chronos_bolt", with_config_schema=False)
         assert card.runtime["short_horizon"]["position"] >= 1
         assert "protocol" in card.runtime["source"]
-        assert describe_model("tpatchgnn", with_config_schema=False).runtime == {}

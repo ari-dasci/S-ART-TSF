@@ -188,11 +188,3 @@ def test_fit_pyraformer_canonical_dict() -> None:
     m = Pyraformer(PyraformerConfig(seq_len=_T, pred_len=_P, enc_in=_C, c_out=_C, decoder_type="FC"))
     m.fit(_SIMPLE_BATCH, training=_TRAINING)
     assert len(m.history_["train_loss"]) == 1
-
-
-def test_fit_tpatchgnn_canonical_dict() -> None:
-    """tpatchgnn with n_patches=1 should accept standard (B, T, N) input."""
-    from s_transformers_lib.models.tpatchgnn import tPatchGNN, tPatchGNNConfig
-    m = tPatchGNN(tPatchGNNConfig(seq_len=_T, pred_len=_P, enc_in=_C, c_out=_C, n_patches=1))
-    m.fit(_SIMPLE_BATCH, training=_TRAINING)
-    assert len(m.history_["train_loss"]) == 1

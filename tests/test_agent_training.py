@@ -13,7 +13,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from s_transformers_lib import capabilities
 from s_transformers_lib.agent import tools
+from s_transformers_lib.agent import training as training_module
 from s_transformers_lib.agent.tools import AgentToolError
 from s_transformers_lib.agent.training import training_support
 
@@ -71,7 +73,7 @@ class TestRecommendAll:
         """list_models says which models train_model accepts."""
         models = {m["name"]: m for m in tools.list_models()["models"]}
         assert models["patchtst"]["can_train_here"] and not models["chronos_bolt"]["can_train_here"]
-        assert not models["tpatchgnn"]["can_train_here"]
+        assert all(m["can_train_here"] for m in models.values() if not capabilities(m["name"]).is_pretrained_zeroshot)
 
 
 class TestTrainingRoundTrip:
@@ -116,13 +118,20 @@ class TestRefusalsAndControl:
 
     @pytest.mark.parametrize("model, cause", [
         ("chronos_bolt", "pretrained model"),
-        ("tpatchgnn", "irregular"),
         ("patchtsst", "no registered model"),
     ])
     def test_refused_models(self, data_dir, model, cause):
         """Untrainable or unknown models are refused at once, saying why."""
         with pytest.raises(AgentToolError, match=cause):
             tools.train_model(model, "sales.csv", 7)
+
+    def test_model_documented_as_untrainable_is_refused(self, data_dir, monkeypatch):
+        """A model marked agent_training.supported: false is refused with its documented reason."""
+        docs = {"patchtst": {"agent_training": {"supported": False, "reason": "documented reason"}}}
+        monkeypatch.setattr(training_module, "load_model_docs", lambda: docs)
+        assert training_support("patchtst") == (False, "documented reason")
+        with pytest.raises(AgentToolError, match="documented reason"):
+            tools.train_model("patchtst", "sales.csv", 7)
 
     def test_unknown_config_key_and_short_history(self, data_dir):
         """Invalid overrides and too little data fail before queueing."""

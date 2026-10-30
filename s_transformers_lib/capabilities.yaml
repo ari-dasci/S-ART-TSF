@@ -6,7 +6,6 @@ airformer:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -15,7 +14,6 @@ autoformer:
   family: seq2seq
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: true
   supports_regular_mts: true
@@ -24,7 +22,6 @@ basisformer:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -33,7 +30,6 @@ card:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -42,7 +38,6 @@ cats:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -51,7 +46,6 @@ chronos2:
   family: pretrained_zeroshot
   is_pretrained_zeroshot: true
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -60,7 +54,6 @@ chronos_bolt:
   family: pretrained_zeroshot
   is_pretrained_zeroshot: true
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -69,7 +62,6 @@ contiformer_fast:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -78,7 +70,6 @@ crossformer:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -87,7 +78,6 @@ deformable_tst:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -96,7 +86,6 @@ earthformer:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -105,7 +94,6 @@ etsformer:
   family: seq2seq
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -114,7 +102,6 @@ fedformer:
   family: seq2seq
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -123,7 +110,6 @@ informer:
   family: seq2seq
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: true
   supports_regular_mts: true
@@ -132,7 +118,6 @@ itransformer:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -141,7 +126,6 @@ lag_llama:
   family: pretrained_zeroshot
   is_pretrained_zeroshot: true
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -150,7 +134,6 @@ multipatchformer:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -159,7 +142,6 @@ nonstationary_transformer:
   family: seq2seq
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: true
   supports_regular_mts: true
@@ -168,7 +150,6 @@ patchtst:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -177,7 +158,6 @@ pathformer:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -186,7 +166,6 @@ pyraformer:
   family: seq2seq
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: true
   supports_regular_mts: true
@@ -195,7 +174,6 @@ quatformer:
   family: seq2seq
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: true
   supports_regular_mts: true
@@ -204,7 +182,6 @@ reformer:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -213,7 +190,6 @@ scaleformer:
   family: seq2seq
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: true
   supports_regular_mts: true
@@ -222,7 +198,6 @@ spacetimeformer:
   family: seq2seq
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: true
   supports_regular_mts: true
@@ -231,7 +206,6 @@ tft:
   family: seq2seq
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: true
   supports_regular_mts: true
@@ -240,7 +214,6 @@ timesfm:
   family: pretrained_zeroshot
   is_pretrained_zeroshot: true
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -249,7 +222,6 @@ timexer:
   family: exogenous_aware
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
@@ -258,25 +230,14 @@ toto2:
   family: pretrained_zeroshot
   is_pretrained_zeroshot: true
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true
-  supports_univariate: true
-tpatchgnn:
-  family: irregular
-  is_pretrained_zeroshot: false
-  requires_exogenous: false
-  requires_irregular_times: true
-  requires_spatial_structure: false
-  requires_time_marks: false
-  supports_regular_mts: false
   supports_univariate: true
 transformer:
   family: seq2seq
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: true
   supports_regular_mts: true
@@ -285,7 +246,6 @@ triformer:
   family: encoder_only
   is_pretrained_zeroshot: false
   requires_exogenous: false
-  requires_irregular_times: false
   requires_spatial_structure: false
   requires_time_marks: false
   supports_regular_mts: true

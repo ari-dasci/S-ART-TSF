@@ -1,9 +1,9 @@
 """Intrinsic model capabilities — Component 1 (P1) of the integration design.
 
-A model *declares* what it needs (time marks, exogenous inputs, irregular
-sampling, …) so consumers never have to *guess* by introspection. This is the
-single source of truth the API reference, the model cards, the model-aware
-dataloaders, and the agent tools all read.
+A model *declares* what it needs (time marks, exogenous inputs, …) so
+consumers never have to *guess* by introspection. This is the single source of
+truth the API reference, the model cards, the model-aware dataloaders, and the
+agent tools all read.
 
 Each model's ``models/<name>/config.py`` declares an authoritative
 ``CAPABILITIES = ModelCapabilities(...)`` characterised from the model's own code
@@ -39,20 +39,17 @@ class ModelCapabilities:
         requires_time_marks: Needs calendar/time-feature tensors
             (``x_mark`` / ``y_mark``).
         requires_exogenous: Needs exogenous covariates.
-        requires_irregular_times: Needs irregular-sampling inputs
-            (``x_time`` / ``x_mask`` / ``pred_time``).
         requires_spatial_structure: Needs an explicit spatial/graph structure.
         is_pretrained_zeroshot: Ships pretrained weights and forecasts without
             training.
         family: Batch/architecture family: ``"encoder_only"``, ``"seq2seq"``,
-            ``"exogenous_aware"``, ``"irregular"``, ``"pretrained_zeroshot"``.
+            ``"exogenous_aware"``, ``"pretrained_zeroshot"``.
     """
 
     supports_regular_mts: bool
     supports_univariate: bool
     requires_time_marks: bool
     requires_exogenous: bool
-    requires_irregular_times: bool
     requires_spatial_structure: bool
     is_pretrained_zeroshot: bool
     family: str

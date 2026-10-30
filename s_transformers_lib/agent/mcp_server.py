@@ -66,7 +66,7 @@ logger = logging.getLogger("s_transformers_lib.agent")
 TOOL_NAMES = tools.TOOL_NAMES
 
 INSTRUCTIONS = """\
-Time-series forecasting with s-transformers-lib: 32 transformer models. 5 are pretrained foundation
+Time-series forecasting with s-transformers-lib: 31 transformer models. 5 are pretrained foundation
 models that forecast at once (check the weights licence in recommend_models / describe_model notes); the others are trained on the user's data first (minutes to hours).
 Recommended workflow for a CSV:
 1. inspect_csv(path) to learn the columns, the date column and the frequency.
@@ -237,7 +237,6 @@ def recommend_models(
     n_channels: Annotated[int | None, Field(description="Series forecast together (1 = univariate).", ge=1)] = None,
     univariate: bool = False,
     exogenous: Annotated[bool, Field(description="External covariates must be used.")] = False,
-    irregular: Annotated[bool, Field(description="Observations are irregularly spaced.")] = False,
     zero_shot_only: Annotated[bool, Field(description="Leave out the models that need training.")] = False,
     top_k: Annotated[int, Field(description="Maximum models that need training to list.", ge=1, le=32)] = 10,
     scenario: Annotated[Literal["auto", "long_horizon", "short_horizon", "none"], Field(
@@ -247,7 +246,7 @@ def recommend_models(
 ) -> dict[str, Any]:
     """Recommend models for a task: pretrained ones (ready at once, `ready_here`) and ones that need training (`can_train_here`), each ordered by the library's benchmark ranking, with the reason and the model's benchmark result. The benchmark used public datasets: confirm on your data with compare_models."""
     return tools.recommend_models(horizon, n_channels=n_channels, univariate=univariate, exogenous=exogenous,
-                                  irregular=irregular, zero_shot_only=zero_shot_only, top_k=top_k,
+                                  zero_shot_only=zero_shot_only, top_k=top_k,
                                   scenario=scenario, response_format=response_format)
 
 

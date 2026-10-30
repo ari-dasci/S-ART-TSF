@@ -34,7 +34,6 @@ class TaskDescriptor:
         multivariate: The series are forecast together as one multivariate
             input. Ignored when ``univariate`` is set or ``n_channels == 1``.
         exogenous: The task provides exogenous covariates that the model must use.
-        irregular: The observations are irregularly spaced in time.
         univariate: A single series is forecast.
         zero_shot_only: Keep only pretrained models that forecast without training.
     """
@@ -43,7 +42,6 @@ class TaskDescriptor:
     n_channels: int | None = None
     multivariate: bool = True
     exogenous: bool = False
-    irregular: bool = False
     univariate: bool = False
     zero_shot_only: bool = False
 
@@ -75,18 +73,13 @@ def infeasibility_reason(caps: ModelCapabilities, task: TaskDescriptor) -> str |
     Returns:
         A short reason, or ``None`` when the model is feasible.
     """
-    if task.irregular and not caps.requires_irregular_times:
-        return "needs regularly sampled inputs"
-    if not task.irregular and caps.requires_irregular_times:
-        return "only handles irregularly sampled series"
     if task.exogenous and not (caps.requires_exogenous or caps.family == "exogenous_aware"):
         return "does not use exogenous covariates"
     if not task.exogenous and caps.requires_exogenous:
         return "requires exogenous covariates"
     if task.is_univariate and not caps.supports_univariate:
         return "does not support univariate series"
-    # Regular multivariate support only matters for regularly sampled tasks.
-    if not task.irregular and task.is_multivariate and not caps.supports_regular_mts:
+    if task.is_multivariate and not caps.supports_regular_mts:
         return "does not support regular multivariate series"
     if task.zero_shot_only and not caps.is_pretrained_zeroshot:
         return "needs training (zero_shot_only was requested)"

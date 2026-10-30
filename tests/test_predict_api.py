@@ -140,15 +140,6 @@ def _build_predict_input(model_name: str, model: BaseTransformerModel) -> Foreca
     enc_in = int(getattr(cfg, "enc_in", getattr(cfg, "c_out", 3)))
     n_time = int(getattr(cfg, "n_time_features", getattr(cfg, "d_mark", 4)))
 
-    if model_name == "tpatchgnn":
-        n_patches = int(getattr(cfg, "n_patches", 2))
-        return ForecastInput(
-            x=torch.randn(bsz, n_patches, seq_len, enc_in),
-            x_time=torch.rand(bsz, n_patches, seq_len, enc_in),
-            x_mask=torch.ones(bsz, n_patches, seq_len, enc_in),
-            pred_time=torch.rand(bsz, pred_len),
-        )
-
     x = torch.randn(bsz, seq_len, enc_in)
 
 

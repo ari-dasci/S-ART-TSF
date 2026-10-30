@@ -4,7 +4,7 @@ A library of Transformer models for time series forecasting.
 
 ## Overview
 
-- 32 models for time series forecasting: 27 task-specific Transformers trained from scratch + 5 pretrained foundation models (Chronos-2, Chronos-Bolt, Lag-Llama, TimesFM, Toto 2.0).
+- 31 models for time series forecasting: 26 task-specific Transformers trained from scratch + 5 pretrained foundation models (Chronos-2, Chronos-Bolt, Lag-Llama, TimesFM, Toto 2.0).
 - Unified training/evaluation/inference interface across all model families — pretrained models expose the same `fit → predict` API; `fit()` is simply a no-op.
 - Detailed model-level API contracts, usage notes, and test status.
 
@@ -51,7 +51,6 @@ A library of Transformer models for time series forecasting.
 | Reformer | 58/58 | ✅ OK |
 | Scaleformer | 68/68 | ✅ OK |
 | Spacetimeformer | 89/89 | ✅ OK |
-| t-PatchGNN | 68/68 | ✅ OK |
 | TFT (Temporal Fusion Transformer) | 58/58 | ✅ OK |
 | **TimesFM** *(pretrained)* | 21/21 | ✅ OK |
 | TimeXer | 61/61 | ✅ OK |
@@ -61,7 +60,7 @@ A library of Transformer models for time series forecasting.
 
 **Total: 2000+ tests passed** (full suite, including the agentic layer).
 
-**Total models: 32** (27 trained from scratch + 5 pretrained foundation models).
+**Total models: 31** (26 trained from scratch + 5 pretrained foundation models).
 
 > The pretrained wrappers' unit tests use stub pipelines (no download); real-weight inference is tested when the weights are cached. `fit()` is a no-op for them.
 
@@ -91,7 +90,7 @@ TimesFM 2.5 alone only needs `pip install "timesfm[torch]"`. Before using TimesF
 
 ### One environment for every model
 
-All 32 models run in a single Python 3.12 environment. Toto 2.0 (`toto2`) is the reason for the version: its upstream package (`toto-2`, distributed as `toto-models` on PyPI) **requires Python ≥3.12**, and the `pretrained` extra installs it only there. On Python 3.10 or 3.11 the library and the other 31 models work as usual, and calling `toto2` raises a clear `ImportError` that names the package and the Python requirement.
+All 31 models run in a single Python 3.12 environment. Toto 2.0 (`toto2`) is the reason for the version: its upstream package (`toto-2`, distributed as `toto-models` on PyPI) **requires Python ≥3.12**, and the `pretrained` extra installs it only there. On Python 3.10 or 3.11 the library and the other 31 models work as usual, and calling `toto2` raises a clear `ImportError` that names the package and the Python requirement.
 
 Also note: `pip install toto-ts` is **Toto 1.0** — not this model. Toto 2.0 is `pip install toto-models` (an umbrella package that pulls in `toto-2`, whose importable module is `toto2`).
 
@@ -184,7 +183,6 @@ Use the table below to match your data type and forecasting goal to the right mo
 | Reformer | Regular MTS | Long sequences under tight VRAM; LSH-based attention halves both memory and compute versus full attention. |
 | Scaleformer | Regular MTS | Coarse-to-fine iterative multi-scale refinement; useful when forecast quality benefits from shared multi-resolution passes. |
 | Spacetimeformer | Regular MTS | Joint space-time modeling where rich (variable × timestep) interactions are needed and quadratic cost is acceptable. |
-| t-PatchGNN | Irregular MTS | Multivariate irregular data with partial/asynchronous observations, structural missingness, or non-uniform sampling rates. |
 | TFT (Temporal Fusion Transformer) | Regular MTS | Business/demand forecasting with known future covariates (promotions, calendar) and need for variable importance scores. |
 | **TimesFM** *(pretrained)* | Universal MTS | **Zero-shot foundation model** (Google Research). Decoder-only with attention across variates; long contexts (up to 15 360 points) and quantile forecasts. Weights for non-commercial use (TimesFM 2.5 via `model_id` for commercial use). |
 | TimeXer | Regular MTS | Target series driven by exogenous covariates; endogenous patch tokens + exogenous variate tokens via dedicated cross-attention. |
@@ -205,7 +203,7 @@ Select a battery matching your problem type. Models are listed from recommended 
 | **Exogenous / known-future covariates** | Chronos-2 → TimeXer → TFT → Informer |
 | **Probabilistic forecasts with calibrated intervals** | Chronos-2, Chronos-Bolt, Lag-Llama and TimesFM return quantile forecasts with `ForecastInput(return_quantiles=True)` (Toto 2.0: median only); the agent tools also estimate intervals for trained models |
 | **Interpretability required** | TFT → ETSformer → Autoformer |
-| **Irregularly sampled / missing data** | t-PatchGNN → ContiFormer-fast |
+| **Irregularly sampled / missing data** | ContiFormer-fast (observation times in `t`) |
 | **Spatio-temporal sensor networks** | AirFormer → Spacetimeformer → Triformer |
 | **Gridded Earth / weather data** | Earthformer → Spacetimeformer → FEDformer |
 | **Multi-scale / hierarchical patterns** | MultiPatchFormer → Pathformer → Scaleformer → DeformableTST |
@@ -261,7 +259,6 @@ pred = out.prediction
 - Special-case optional fields:
   - `static` for TFT-style static covariates
   - `t` for the continuous-time model (ContiFormer-fast)
-  - `x_time`, `x_mask`, `pred_time` for irregular-series models (t-PatchGNN)
   - `return_quantiles` for quantile forecasts (Chronos-2, Chronos-Bolt, Lag-Llama and TimesFM)
   - `return_all_scales` for multi-scale outputs (Scaleformer)
 
@@ -279,7 +276,6 @@ pred = out.prediction
 
 - Seq2Seq models usually consume `x + x_mark + y_mark` and internally build decoder inputs when needed.
 - Encoder-only models usually require only `x` (some also use `x_mark`).
-- Irregular-time models require `x_time`, `x_mask`, and `pred_time`.
 - `return_quantiles=True` returns quantile forecasts from Chronos-2, Chronos-Bolt, Lag-Llama and TimesFM; their point forecast is then the median. Toto 2.0 returns the median only, and the trained models return point forecasts (the agent tools estimate their intervals from validation errors).
 
 ## Model-Specific Notes and Peculiarities
@@ -319,7 +315,7 @@ git clone https://github.com/ari-dasci/S-TransformerTS.git
 cd S-TransformerTS
 
 # Create an environment and install the library in editable mode. Python 3.12 runs all
-# 32 models; 3.10 and 3.11 run all of them except Toto 2.0.
+# 31 models; 3.10 and 3.11 run all of them except Toto 2.0.
 python3.12 -m venv .venv && source .venv/bin/activate      # or: uv venv --python 3.12 && source .venv/bin/activate
 pip install -e .
 ```

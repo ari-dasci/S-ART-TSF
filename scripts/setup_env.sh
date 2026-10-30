@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Set up one Python 3.12 environment that runs all 32 models of the library.
+# Set up one Python 3.12 environment that runs all 31 models of the library.
 #
 # Python 3.12 is what Toto 2.0 (`toto2`) needs: its upstream package (`toto-2`,
 # distributed as `toto-models` on PyPI) requires Python >=3.12, and the

@@ -47,7 +47,7 @@ def test_root_exports_canonical_forecasting_api() -> None:
 
 def test_registry_accepts_alias_names() -> None:
     assert get_model_class("vanilla_transformer").__name__ == "VanillaTransformer"
-    assert get_model_class("t-patchgnn").__name__ == "tPatchGNN"
+    assert get_model_class("timesfm3").__name__ == "TimesFM"
     assert get_model_class("space_time_former").__name__ == "Spacetimeformer"
 
 
@@ -62,8 +62,8 @@ def test_lazy_api_compat_aliases_emit_deprecation_warnings() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always", DeprecationWarning)
         _ = public_models.ITransformer
-        _ = public_models.TPatchGNN
+        _ = public_models.SpaceTimeFormer
 
     messages = [str(item.message) for item in caught]
     assert any("Use 'iTransformer' instead." in message for message in messages)
-    assert any("Use 'tPatchGNN' instead." in message for message in messages)
+    assert any("Use 'Spacetimeformer' instead." in message for message in messages)

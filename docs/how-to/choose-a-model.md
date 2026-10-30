@@ -1,6 +1,6 @@
 # How to choose a model
 
-The library exposes 32 models: 27 trained from scratch on your data and 5 pretrained foundation
+The library exposes 31 models: 26 trained from scratch on your data and 5 pretrained foundation
 models that forecast without training. Pick one by matching your data and task to the models'
 declared capabilities, then **measure** on your own data.
 
@@ -12,7 +12,7 @@ declared capabilities, then **measure** on your own data.
 | Regular multivariate series, long horizon | `patchtst`, `itransformer`, `cats`, `timexer`, `card` |
 | Channel-independent / many channels | `patchtst`, `itransformer`, `multipatchformer` |
 | A target with external drivers (exogenous covariates) | `timexer` |
-| Irregularly sampled series | `tpatchgnn` |
+| Irregularly sampled series | `contiformer_fast` (observation times in `t`) |
 | Calendar time features available | the encoder-decoder family (`autoformer`, `informer`, `fedformer`, ...); nine of them require them |
 
 ## Programmatically
