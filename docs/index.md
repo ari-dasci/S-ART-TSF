@@ -1,4 +1,4 @@
-# s-transformers-lib
+# S-TransformerTS
 
 A unified toolkit of **state-of-the-art transformer models for time-series forecasting**, exposed
 through a single, consistent API.

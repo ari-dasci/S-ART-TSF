@@ -1,11 +1,11 @@
 # Benchmark & Results
 
-The library is validated by an independent benchmark,
-[`transformer-ts-ranking`](https://github.com/JJavier98/transformer-ts-ranking), that runs the
-models under a fixed protocol and ranks them with the standard statistical machinery (Friedman
-and Nemenyi tests, critical difference diagram). The benchmark repository holds the protocol,
-the preparation scripts and the complete leaderboards, so that any result can be regenerated
-from a single checkout.
+The library is validated by an independent benchmark that runs the models under a fixed
+protocol and ranks them with the standard statistical machinery (Friedman and Nemenyi tests,
+critical difference diagram). Its complete results, per dataset, horizon and seed, are on the
+[complete results page](full_results.md), with one file per scenario to download. The benchmark
+code, including the data preparation and the exact splits, is available from the authors on
+request.
 
 ## Protocol (summary)
 

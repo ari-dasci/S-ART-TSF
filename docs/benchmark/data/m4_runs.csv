@@ -1,0 +1,211 @@
+key,model,frequency,horizon,seed,smape,mase,owa
+airformer,AirFormer,Yearly,6,42,21.7113,5.00779,1.29428
+autoformer,Autoformer,Yearly,6,42,32.6352,6.46459,1.81178
+basisformer,BasisFormer,Yearly,6,42,20.2752,4.83003,1.22798
+card,CARD,Yearly,6,42,15.1573,3.41106,0.89288
+cats,CATS,Yearly,6,42,15.0047,3.48382,0.897365
+chronos2,Chronos-2,Yearly,6,42,13.7826,3.07132,0.808079
+chronos_bolt,Chronos-Bolt,Yearly,6,42,14.1785,3.13405,0.828084
+chronos_bolt,Chronos-Bolt,Yearly,6,123,14.1785,3.13405,0.828084
+chronos_bolt,Chronos-Bolt,Yearly,6,2026,14.1785,3.13405,0.828084
+contiformer_fast,ContiFormer-fast,Yearly,6,42,18.3786,4.95138,1.18522
+crossformer,Crossformer,Yearly,6,42,15.1138,3.44644,0.896
+deformable_tst,DeformableTST,Yearly,6,42,14.9129,3.3759,0.880979
+earthformer,Earthformer,Yearly,6,42,21.1858,5.95007,1.39675
+etsformer,ETSformer,Yearly,6,42,20.0653,5.04401,1.24848
+fedformer,FEDformer,Yearly,6,42,30.1125,7.63071,1.8813
+informer,Informer,Yearly,6,42,17.386,4.79073,1.13464
+itransformer,iTransformer,Yearly,6,42,15.1592,3.32834,0.882532
+lag_llama,Lag-Llama,Yearly,6,42,51.9115,12.1053,3.11119
+multipatchformer,MultiPatchFormer,Yearly,6,42,15.5828,3.47906,0.914456
+nonstationary_transformer,Non-stationary Transformer,Yearly,6,42,15.8757,3.34404,0.90643
+patchtst,PatchTST,Yearly,6,42,15.6806,3.45959,0.914996
+pathformer,Pathformer,Yearly,6,42,16.3745,3.55551,0.948294
+pyraformer,Pyraformer,Yearly,6,42,14.6536,3.32924,0.867177
+quatformer,Quatformer,Yearly,6,42,18.883,5.20925,1.2331
+reformer,Reformer,Yearly,6,42,14.3853,3.28337,0.853197
+scaleformer,Scaleformer,Yearly,6,42,14.3923,3.18706,0.841294
+spacetimeformer,Spacetimeformer,Yearly,6,42,15.4778,4.24416,1.0075
+tft,TFT,Yearly,6,42,13.8065,3.0583,0.807174
+timesfm,TimesFM,Yearly,6,42,14.3208,3.15835,0.835493
+timexer,TimeXer,Yearly,6,42,14.3851,3.17027,0.838962
+toto2,Toto 2.0,Yearly,6,42,18.6548,4.2066,1.09997
+toto2,Toto 2.0,Yearly,6,123,18.6548,4.2066,1.09997
+toto2,Toto 2.0,Yearly,6,2026,18.6548,4.2066,1.09997
+transformer,Vanilla Transformer,Yearly,6,42,23.2592,8.73975,1.81115
+triformer,Triformer,Yearly,6,42,19.878,5.01953,1.23967
+airformer,AirFormer,Quarterly,8,42,14.3578,1.92665,1.35439
+autoformer,Autoformer,Quarterly,8,42,18.4809,3.18083,1.99888
+basisformer,BasisFormer,Quarterly,8,42,12.7319,1.44692,1.10566
+card,CARD,Quarterly,8,42,11.5874,1.30687,1.00262
+cats,CATS,Quarterly,8,42,11.0592,1.24846,0.957349
+chronos2,Chronos-2,Quarterly,8,42,10.244,1.18915,0.898707
+chronos_bolt,Chronos-Bolt,Quarterly,8,42,10.7552,1.2514,0.944616
+chronos_bolt,Chronos-Bolt,Quarterly,8,123,10.7552,1.2514,0.944616
+chronos_bolt,Chronos-Bolt,Quarterly,8,2026,10.7552,1.2514,0.944616
+contiformer_fast,ContiFormer-fast,Quarterly,8,42,12.243,1.52153,1.11066
+crossformer,Crossformer,Quarterly,8,42,11.2418,1.29471,0.982501
+deformable_tst,DeformableTST,Quarterly,8,42,11.1654,1.26289,0.967432
+earthformer,Earthformer,Quarterly,8,42,11.9345,1.48986,1.08511
+etsformer,ETSformer,Quarterly,8,42,14.7855,1.91146,1.36827
+fedformer,FEDformer,Quarterly,8,42,79.3769,10.457,7.41682
+informer,Informer,Quarterly,8,42,12.4448,1.5152,1.11751
+itransformer,iTransformer,Quarterly,8,42,11.686,1.31488,1.01002
+lag_llama,Lag-Llama,Quarterly,8,42,14.8763,1.95531,1.38838
+multipatchformer,MultiPatchFormer,Quarterly,8,42,11.853,1.29207,1.00929
+nonstationary_transformer,Non-stationary Transformer,Quarterly,8,42,11.8894,1.50069,1.08701
+patchtst,PatchTST,Quarterly,8,42,12.1421,1.30181,1.02597
+pathformer,Pathformer,Quarterly,8,42,12.8019,1.43038,1.1028
+pyraformer,Pyraformer,Quarterly,8,42,11.6478,1.29962,1.00272
+quatformer,Quatformer,Quarterly,8,42,19.5632,3.12222,2.02665
+reformer,Reformer,Quarterly,8,42,11.157,1.27175,0.970277
+scaleformer,Scaleformer,Quarterly,8,42,11.7377,1.44749,1.06072
+spacetimeformer,Spacetimeformer,Quarterly,8,42,11.3513,1.4198,1.03308
+tft,TFT,Quarterly,8,42,11.063,1.30645,0.978659
+timesfm,TimesFM,Quarterly,8,42,10.1434,1.16151,0.884062
+timexer,TimeXer,Quarterly,8,42,11.6418,1.42138,1.04685
+toto2,Toto 2.0,Quarterly,8,42,10.365,1.21249,0.912709
+toto2,Toto 2.0,Quarterly,8,123,10.365,1.21249,0.912709
+toto2,Toto 2.0,Quarterly,8,2026,10.365,1.21249,0.912709
+transformer,Vanilla Transformer,Quarterly,8,42,12.2563,1.66183,1.16241
+triformer,Triformer,Quarterly,8,42,13.1063,1.48308,1.13584
+airformer,AirFormer,Monthly,18,42,14.9704,1.10712,1.03942
+autoformer,Autoformer,Monthly,18,42,17.3579,1.43137,1.27462
+basisformer,BasisFormer,Monthly,18,42,14.8331,1.08424,1.0239
+card,CARD,Monthly,18,42,14.2421,1.00725,0.967216
+cats,CATS,Monthly,18,42,13.4687,0.97466,0.925085
+chronos2,Chronos-2,Monthly,18,42,13.6635,0.959253,0.924594
+chronos_bolt,Chronos-Bolt,Monthly,18,42,12.9765,0.951675,0.897219
+chronos_bolt,Chronos-Bolt,Monthly,18,123,12.9765,0.951675,0.897219
+chronos_bolt,Chronos-Bolt,Monthly,18,2026,12.9765,0.951675,0.897219
+contiformer_fast,ContiFormer-fast,Monthly,18,42,14.4111,1.09766,1.01559
+crossformer,Crossformer,Monthly,18,42,13.7866,1.0264,0.960433
+deformable_tst,DeformableTST,Monthly,18,42,13.8264,0.990687,0.945019
+earthformer,Earthformer,Monthly,18,42,18.0918,1.4107,1.29034
+etsformer,ETSformer,Monthly,18,42,15.4121,1.176,1.08711
+fedformer,FEDformer,Monthly,18,42,49.8738,4.90267,4.03379
+informer,Informer,Monthly,18,42,14.29,1.12163,1.02266
+itransformer,iTransformer,Monthly,18,42,14.1516,1.01321,0.966879
+lag_llama,Lag-Llama,Monthly,18,42,16.2955,1.38741,1.21713
+multipatchformer,MultiPatchFormer,Monthly,18,42,14.8286,1.05112,1.00817
+nonstationary_transformer,Non-stationary Transformer,Monthly,18,42,13.7622,1.03737,0.964749
+patchtst,PatchTST,Monthly,18,42,14.7092,1.03513,0.996511
+pathformer,Pathformer,Monthly,18,42,15.0541,1.05183,1.01632
+pyraformer,Pyraformer,Monthly,18,42,14.1887,1.01652,0.969724
+quatformer,Quatformer,Monthly,18,42,24.9167,2.80983,2.18476
+reformer,Reformer,Monthly,18,42,13.7692,0.974434,0.935396
+scaleformer,Scaleformer,Monthly,18,42,14.4893,1.08503,1.01235
+spacetimeformer,Spacetimeformer,Monthly,18,42,14.4418,1.04492,0.99185
+tft,TFT,Monthly,18,42,14.2156,1.10211,1.0109
+timesfm,TimesFM,Monthly,18,42,13.2206,0.948534,0.904203
+timexer,TimeXer,Monthly,18,42,13.991,1.03042,0.969405
+toto2,Toto 2.0,Monthly,18,42,13.6191,0.959898,0.923358
+toto2,Toto 2.0,Monthly,18,123,13.6191,0.959898,0.923358
+toto2,Toto 2.0,Monthly,18,2026,13.6191,0.959898,0.923358
+transformer,Vanilla Transformer,Monthly,18,42,14.464,1.10112,1.01904
+triformer,Triformer,Monthly,18,42,17.2727,1.21742,1.17107
+airformer,AirFormer,Weekly,13,42,15.986,6.24219,1.99626
+autoformer,Autoformer,Weekly,13,42,23.4078,15.4133,4.05242
+basisformer,BasisFormer,Weekly,13,42,14.0302,8.57534,2.30956
+card,CARD,Weekly,13,42,10.3614,2.95378,1.09727
+cats,CATS,Weekly,13,42,11.4171,3.10023,1.18125
+chronos2,Chronos-2,Weekly,13,42,6.78074,2.1452,0.756279
+chronos_bolt,Chronos-Bolt,Weekly,13,42,6.77446,2.11714,0.750884
+chronos_bolt,Chronos-Bolt,Weekly,13,123,6.77446,2.11714,0.750884
+chronos_bolt,Chronos-Bolt,Weekly,13,2026,6.77446,2.11714,0.750884
+contiformer_fast,ContiFormer-fast,Weekly,13,42,13.2499,4.43247,1.52113
+crossformer,Crossformer,Weekly,13,42,12.8622,4.46387,1.50562
+deformable_tst,DeformableTST,Weekly,13,42,9.63329,2.68489,1.00913
+earthformer,Earthformer,Weekly,13,42,12.5382,4.31361,1.46089
+etsformer,ETSformer,Weekly,13,42,11.8274,5.24609,1.58997
+fedformer,FEDformer,Weekly,13,42,24.7476,17.8411,4.56263
+informer,Informer,Weekly,13,42,15.9517,5.99582,1.95004
+itransformer,iTransformer,Weekly,13,42,11.1099,3.27616,1.19616
+lag_llama,Lag-Llama,Weekly,13,42,12.9005,7.10411,1.98304
+multipatchformer,MultiPatchFormer,Weekly,13,42,10.8712,3.09565,1.15064
+nonstationary_transformer,Non-stationary Transformer,Weekly,13,42,12.4106,3.31957,1.27496
+patchtst,PatchTST,Weekly,13,42,11.3272,3.39831,1.23001
+pathformer,Pathformer,Weekly,13,42,11.2874,3.25243,1.20158
+pyraformer,Pyraformer,Weekly,13,42,11.2308,4.35535,1.39705
+quatformer,Quatformer,Weekly,13,42,31.6968,28.4168,6.84585
+reformer,Reformer,Weekly,13,42,17.0053,7.02586,2.19298
+scaleformer,Scaleformer,Weekly,13,42,17.6506,4.77166,1.82237
+spacetimeformer,Spacetimeformer,Weekly,13,42,12.3354,3.58424,1.31851
+tft,TFT,Weekly,13,42,11.5256,5.12352,1.55143
+timesfm,TimesFM,Weekly,13,42,6.80942,2.18236,0.764534
+timexer,TimeXer,Weekly,13,42,10.6882,3.25196,1.16879
+toto2,Toto 2.0,Weekly,13,42,6.98512,2.10557,0.760298
+toto2,Toto 2.0,Weekly,13,123,6.98512,2.10557,0.760298
+toto2,Toto 2.0,Weekly,13,2026,6.98512,2.10557,0.760298
+transformer,Vanilla Transformer,Weekly,13,42,15.2575,3.68084,1.49538
+triformer,Triformer,Weekly,13,42,10.0142,4.19372,1.30155
+airformer,AirFormer,Daily,14,42,27.0946,34.4017,9.69535
+autoformer,Autoformer,Daily,14,42,14.4535,16.9174,4.95324
+basisformer,BasisFormer,Daily,14,42,5.43294,6.10697,1.82342
+card,CARD,Daily,14,42,3.59075,3.85846,1.17803
+cats,CATS,Daily,14,42,3.47537,3.64687,1.12681
+chronos2,Chronos-2,Daily,14,42,3.1086,3.34242,1.02016
+chronos_bolt,Chronos-Bolt,Daily,14,42,3.0673,3.28934,1.00528
+chronos_bolt,Chronos-Bolt,Daily,14,123,3.0673,3.28934,1.00528
+chronos_bolt,Chronos-Bolt,Daily,14,2026,3.0673,3.28934,1.00528
+contiformer_fast,ContiFormer-fast,Daily,14,42,6.65244,6.52453,2.08734
+crossformer,Crossformer,Daily,14,42,17.4325,20.783,6.03191
+deformable_tst,DeformableTST,Daily,14,42,3.27606,3.49378,1.07074
+earthformer,Earthformer,Daily,14,42,8.03173,7.48435,2.46019
+etsformer,ETSformer,Daily,14,42,10.9206,10.7837,3.4377
+fedformer,FEDformer,Daily,14,42,56.3537,54.6846,17.5928
+informer,Informer,Daily,14,42,18.5491,25.2135,6.89095
+itransformer,iTransformer,Daily,14,42,3.36158,3.51503,1.08802
+lag_llama,Lag-Llama,Daily,14,42,4.94694,5.48675,1.64904
+multipatchformer,MultiPatchFormer,Daily,14,42,3.6,3.86202,1.18009
+nonstationary_transformer,Non-stationary Transformer,Daily,14,42,3.55286,3.71483,1.1499
+patchtst,PatchTST,Daily,14,42,3.81853,3.95776,1.23057
+pathformer,Pathformer,Daily,14,42,3.48713,3.70744,1.13798
+pyraformer,Pyraformer,Daily,14,42,4.58073,4.9799,1.51161
+quatformer,Quatformer,Daily,14,42,21.3813,20.5772,6.64888
+reformer,Reformer,Daily,14,42,3.91808,4.53295,1.33464
+scaleformer,Scaleformer,Daily,14,42,6.74971,6.76834,2.14049
+spacetimeformer,Spacetimeformer,Daily,14,42,15.7919,17.4722,5.25759
+tft,TFT,Daily,14,42,8.64343,8.69423,2.74514
+timesfm,TimesFM,Daily,14,42,3.14656,3.40899,1.03655
+timexer,TimeXer,Daily,14,42,3.34885,3.56612,1.09373
+toto2,Toto 2.0,Daily,14,42,3.0508,3.28175,1.00142
+toto2,Toto 2.0,Daily,14,123,3.0508,3.28175,1.00142
+toto2,Toto 2.0,Daily,14,2026,3.0508,3.28175,1.00142
+transformer,Vanilla Transformer,Daily,14,42,16.6075,21.5846,6.0187
+triformer,Triformer,Daily,14,42,14.1983,20.2814,5.42438
+airformer,AirFormer,Hourly,48,42,18.1252,2.83105,1.08401
+autoformer,Autoformer,Hourly,48,42,21.756,3.05616,1.22977
+basisformer,BasisFormer,Hourly,48,42,23.731,3.89236,1.45805
+card,CARD,Hourly,48,42,17.6286,1.74296,0.843352
+cats,CATS,Hourly,48,42,18.1634,1.99165,0.909817
+chronos2,Chronos-2,Hourly,48,42,12.1954,0.955316,0.531141
+chronos_bolt,Chronos-Bolt,Hourly,48,42,11.7894,0.961656,0.521422
+chronos_bolt,Chronos-Bolt,Hourly,48,123,11.7894,0.961656,0.521422
+chronos_bolt,Chronos-Bolt,Hourly,48,2026,11.7894,0.961656,0.521422
+contiformer_fast,ContiFormer-fast,Hourly,48,42,20.0858,3.00137,1.1729
+crossformer,Crossformer,Hourly,48,42,17.7777,1.9178,0.883909
+deformable_tst,DeformableTST,Hourly,48,42,19.8842,2.04865,0.968521
+earthformer,Earthformer,Hourly,48,42,18.3309,2.33554,0.986165
+etsformer,ETSformer,Hourly,48,42,21.3109,2.58005,1.11826
+fedformer,FEDformer,Hourly,48,42,34.2362,10.0627,3.03193
+informer,Informer,Hourly,48,42,19.7445,2.24485,1.00568
+itransformer,iTransformer,Hourly,48,42,18.4031,1.84343,0.885395
+lag_llama,Lag-Llama,Hourly,48,42,78.7519,28.3426,8.05892
+multipatchformer,MultiPatchFormer,Hourly,48,42,18.0426,1.67009,0.839401
+nonstationary_transformer,Non-stationary Transformer,Hourly,48,42,19.4605,2.55236,1.06215
+patchtst,PatchTST,Hourly,48,42,20.4166,1.74043,0.918656
+pathformer,Pathformer,Hourly,48,42,19.9129,1.72513,0.901761
+pyraformer,Pyraformer,Hourly,48,42,18.2065,1.98787,0.910201
+quatformer,Quatformer,Hourly,48,42,29.0187,8.79068,2.62447
+reformer,Reformer,Hourly,48,42,19.6869,3.13198,1.18931
+scaleformer,Scaleformer,Hourly,48,42,23.4844,4.55904,1.59052
+spacetimeformer,Spacetimeformer,Hourly,48,42,19.1835,2.52556,1.04902
+tft,TFT,Hourly,48,42,19.2799,2.76706,1.10206
+timesfm,TimesFM,Hourly,48,42,12.0567,1.50094,0.641277
+timexer,TimeXer,Hourly,48,42,16.8932,1.81651,0.838705
+toto2,Toto 2.0,Hourly,48,42,15.7469,1.33817,0.707664
+toto2,Toto 2.0,Hourly,48,123,15.7469,1.33817,0.707664
+toto2,Toto 2.0,Hourly,48,2026,15.7469,1.33817,0.707664
+transformer,Vanilla Transformer,Hourly,48,42,22.8352,2.54881,1.1532
+triformer,Triformer,Hourly,48,42,17.0216,1.64574,0.806547
