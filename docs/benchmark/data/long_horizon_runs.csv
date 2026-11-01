@@ -2709,6 +2709,7 @@ tft,TFT,electricity,supplementary,720,2026,325.396,8.02767e+06,2833.31
 timesfm,TimesFM,electricity,supplementary,96,42,254.789,6.30072e+06,2510.12
 timesfm,TimesFM,electricity,supplementary,192,42,263.646,7.72546e+06,2779.47
 timesfm,TimesFM,electricity,supplementary,336,42,289.282,9.72024e+06,3117.73
+timesfm,TimesFM,electricity,supplementary,720,42,339.144,1.3699e+07,3701.22
 timexer,TimeXer,electricity,supplementary,96,42,236.715,5.42079e+06,2328.26
 timexer,TimeXer,electricity,supplementary,96,123,240.696,5.70692e+06,2388.92
 timexer,TimeXer,electricity,supplementary,96,2026,240.293,5.58485e+06,2363.23
@@ -2839,8 +2840,13 @@ crossformer,Crossformer,traffic,supplementary,336,2026,0.0125717,0.000834794,0.0
 crossformer,Crossformer,traffic,supplementary,720,2026,0.0135527,0.000942664,0.0307028
 deformable_tst,DeformableTST,traffic,supplementary,96,42,0.0148389,0.000951633,0.0308485
 deformable_tst,DeformableTST,traffic,supplementary,96,123,0.0143952,0.000939709,0.0306547
+deformable_tst,DeformableTST,traffic,supplementary,96,2026,0.0147801,0.000949663,0.0308166
+deformable_tst,DeformableTST,traffic,supplementary,192,42,0.0143008,0.000954246,0.0308909
+deformable_tst,DeformableTST,traffic,supplementary,192,123,0.0140896,0.000945491,0.0307488
+deformable_tst,DeformableTST,traffic,supplementary,192,2026,0.0144039,0.000950062,0.0308231
 deformable_tst,DeformableTST,traffic,supplementary,336,42,0.0145022,0.00097267,0.0311877
 deformable_tst,DeformableTST,traffic,supplementary,336,123,0.0143594,0.000970429,0.0311517
+deformable_tst,DeformableTST,traffic,supplementary,336,2026,0.0147994,0.000975812,0.031238
 deformable_tst,DeformableTST,traffic,supplementary,720,42,0.0151776,0.00101562,0.0318688
 deformable_tst,DeformableTST,traffic,supplementary,720,123,0.0154109,0.00102029,0.0319419
 deformable_tst,DeformableTST,traffic,supplementary,720,2026,0.0155669,0.00102721,0.0320501
