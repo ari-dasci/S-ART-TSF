@@ -19,6 +19,9 @@ request.
 - **Ranking:** per-task ranks averaged across datasets; incomplete models are reported
   separately, never silently dropped.
 
+The [Datasets](datasets.md) page gives the source, size, period, split and horizons of every
+dataset, including those of the article's agentic case study.
+
 The tables and figures of the accompanying article are generated from the benchmark's persisted
 results by its reporting module.
 

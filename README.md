@@ -21,6 +21,7 @@ A library of Transformer models for time series forecasting.
 - [Installation](#installation)
 - [Tests](#tests)
 - [Quick Example](#quick-example)
+- [Datasets](#datasets)
 
 ## Implemented Models
 
@@ -383,6 +384,24 @@ print(output.prediction.shape)
 ```
 
 See the `examples/` folder for a quickstart notebook of every model (`quickstart_<model>.ipynb`; Toto 2.0: `toto2_demo.ipynb`), and `examples/agentic_quickstart.ipynb` for the agentic workflow.
+
+## Datasets
+
+The library is evaluated on public datasets, none of which is redistributed with it; each must be
+obtained from its source, under that source's terms. The full description (sources, sizes, periods,
+splits, horizons and the evaluation protocol) is in
+[docs/benchmark/datasets.md](docs/benchmark/datasets.md).
+
+| Benchmark | Datasets | Source |
+|---|---|---|
+| Long horizon (ranking) | ETTh1, ETTh2, ETTm1, ETTm2, weather, exchange rate, illness | [ETDataset](https://github.com/zhouhaoyi/ETDataset), [MPI-BGC Jena](https://www.bgc-jena.mpg.de/wetter/), [LSTNet data](https://github.com/laiguokun/multivariate-time-series-data), [CDC ILINet](https://gis.cdc.gov/grasp/fluview/fluportaldashboard.html), as preprocessed in [Time-Series-Library](https://github.com/thuml/Time-Series-Library) |
+| Long horizon (supplementary) | electricity, traffic | [UCI](https://archive.ics.uci.edu/dataset/321/electricityloaddiagrams20112014), [Caltrans PeMS](https://pems.dot.ca.gov) |
+| Short horizon | M4, six frequencies, 100,000 series | [M4 competition](https://github.com/Mcompetitions/M4-methods) |
+| Agentic case study | German electricity, Granada weather, Wikipedia page views, US river discharge (2025-2026) | [Energy-Charts](https://www.energy-charts.info), [Open-Meteo](https://open-meteo.com), [Wikimedia](https://wikimedia.org/api/rest_v1/), [USGS](https://waterservices.usgs.gov) |
+
+The ETT datasets use the fixed 12/4/4-month split of Informer and the others a chronological
+70/10/20 % split, always made before windowing, with the scaler fitted on the training part only and
+metrics in the original units.
 
 ## License and citation
 
