@@ -1,7 +1,7 @@
 # How to normalize inputs (RevIN & scalers)
 
 Transformer forecasters are sensitive to input scale. The library ships two complementary tools in
-`s_transformers_lib.data`.
+`art_tsf.data`.
 
 ## Scalers
 
@@ -9,7 +9,7 @@ Standardize features before windowing. **Fit on the training split only**, then 
 so no future statistics leak:
 
 ```python
-from s_transformers_lib.data.scalers import StandardScaler   # see API reference for exact names
+from art_tsf.data.scalers import StandardScaler   # see API reference for exact names
 
 scaler = StandardScaler()
 scaler.fit(train_array)
@@ -22,7 +22,7 @@ original units.
 ## RevIN
 
 Reversible Instance Normalization normalizes each instance on the way in and denormalizes on the way
-out — useful for distribution shift. It is available as `s_transformers_lib.data.revin` and is used
+out — useful for distribution shift. It is available as `art_tsf.data.revin` and is used
 internally by several models.
 
 !!! warning "Order of operations"

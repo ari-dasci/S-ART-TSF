@@ -1,14 +1,14 @@
-# MkDocs configuration for the S-TransformerTS documentation site (package s-transformers-lib).
+# MkDocs configuration for the ART-TSF documentation site (package art-tsf).
 # Stack: MkDocs + Material + mkdocstrings (see docs/documentation_site_design.md).
 #
 # Published on Read the Docs (.readthedocs.yaml) at the `site_url` below, the
 # address the accompanying article cites.
 
-site_name: S-TransformerTS
-site_description: A unified toolkit of state-of-the-art transformer models for time-series forecasting.
-site_url: https://s-transformerts.readthedocs.io/
-repo_url: https://github.com/ari-dasci/S-TransformerTS
-repo_name: ari-dasci/S-TransformerTS
+site_name: ART-TSF
+site_description: ART-TSF (Agent-Ready Transformers for Time Series Forecasting), a unified toolkit of state-of-the-art transformer models for time-series forecasting.
+site_url: https://art-tsf.readthedocs.io/
+repo_url: https://github.com/ari-dasci/S-ART-TSF
+repo_name: ari-dasci/S-ART-TSF
 
 theme:
   name: material

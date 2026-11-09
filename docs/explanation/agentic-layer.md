@@ -106,7 +106,7 @@ file. It measures the error on the newest held-out points before and after, keep
 weights if no epoch improves on them, and stores the result as a new model; the old one is
 kept. If the file has nothing newer than what the model saw, it asks first.
 
-**Data stays local.** The tools read CSV files from a single folder (`STLIB_MCP_DATA_DIR`) and
+**Data stays local.** The tools read CSV files from a single folder (`ART_TSF_MCP_DATA_DIR`) and
 refuse paths that leave it. They return metadata, error measures and forecasts, never the input
 values, so the series are not sent to the model provider.
 
@@ -143,11 +143,11 @@ to do instead (``AgentToolError`` also exposes them as ``problem``, ``cause`` an
 Unexpected exceptions reach the agent only as a generic error; their details go to the server's
 stderr.
 
-**Audit log.** The server appends one line per tool call to `<data dir>/.stlib_mcp/audit.jsonl`:
+**Audit log.** The server appends one line per tool call to `<data dir>/.art_tsf_mcp/audit.jsonl`:
 time, tool, arguments (inline series reduced to their number of values), outcome (`ok`,
 `refused`, `error`), the problem when refused, duration and response size. It is a record kept by
 the server itself, independent of the host, of what an agent did with your data.
-`STLIB_MCP_AUDIT_LOG` sets another file, or `off` disables it.
+`ART_TSF_MCP_AUDIT_LOG` sets another file, or `off` disables it.
 
 **Provenance.** Every forecast carries the library version, model, weights, device, context
 length and time of creation.
@@ -158,7 +158,7 @@ The agent's host (`examples/agentic/run_agent.py`) is where the security decisio
 
 | Concern | Decision |
 |---|---|
-| What the agent may call | Only the twelve `mcp__stlib__*` tools; built-in tools disabled (`tools=[]`); anything else denied (`permission_mode="dontAsk"`). |
+| What the agent may call | Only the twelve `mcp__art-tsf__*` tools; built-in tools disabled (`tools=[]`); anything else denied (`permission_mode="dontAsk"`). |
 | Outside influence | The user's Claude Code settings, hooks and other MCP servers are ignored (`setting_sources=[]`, `strict_mcp_config=True`). |
 | Secrets | The API key is given to the Claude Code process only; the MCP server receives `ANTHROPIC_API_KEY` and `HF_TOKEN` blanked. |
 | Cost | Hard caps on turns and dollars; the real cost is recorded. |
@@ -177,7 +177,7 @@ The tests follow the layers, so most of them need neither an API key nor network
    API key. The session's first message proves the server connects with exactly its tools, then
    the API rejects the key.
 4. **A live run** (`pytest -m live_llm`), only with `ANTHROPIC_API_KEY` **and**
-   `STLIB_RUN_LIVE=1`, so that a key in the environment never triggers paid calls by accident.
+   `ART_TSF_RUN_LIVE=1`, so that a key in the environment never triggers paid calls by accident.
 
 Agents are not deterministic, so the live check looks at the outcome (a valid forecast from a
 pretrained or trained model that beats the baseline), not at an exact sequence of calls.

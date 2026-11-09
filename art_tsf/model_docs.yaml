@@ -1,0 +1,370 @@
+# Human-authored documentation for the model cards (art_tsf.model_cards).
+#
+# The DECLARED capabilities (capabilities.yaml) and the config schema are derived
+# from the code; only the prose below is hand-written. One entry per registered
+# model (tests/test_docs_consistency.py enforces it). Fields:
+#
+#   summary          One sentence: what the architecture does.
+#   paper            The original method, as cited in the model's code.
+#   selection_hints  good_for / avoid_when: practical guidance, kept factual.
+#   known_issue      A verified problem that makes the model unfit for use; while
+#                    present, availability reports the model as not ready.
+#   agent_training   How the agent tool train_model treats the model: extra
+#                    config values it always applies (config), or supported:
+#                    false with the reason shown to the agent.
+#   requirements     Pretrained (zero-shot) wrappers only: what must be installed
+#                    or downloaded before the model can run. Read by
+#                    art_tsf.availability.
+#                      python_packages            modules imported at inference
+#                      install                    command that provides them
+#                      python_min                 minimum Python, if above the library's
+#                      weights                    HuggingFace repositories loaded at run time
+#                      weights_license            licence of the weights, when it is not Apache-2.0
+#                                                 or MIT (shown to people and agents in the card)
+#                      native_prediction_length   checkpoint limits, when known
+#                      max_context_length
+#
+# The empirical runtime evidence of the benchmark (memory, failures) is NOT here.
+
+airformer:
+  summary: 'Spatio-temporal transformer: causal attention over time, attention across channels (stations) and an optional stochastic latent block.'
+  paper: 'AirFormer: Predicting Nationwide Air Quality in China with Transformers (Liang et al., AAAI 2023)'
+  selection_hints:
+    good_for:
+    - many related sensors or stations observed together
+    avoid_when:
+    - data with extreme outliers unless logvar_clamp is set
+  agent_training:
+    config:
+      logvar_clamp: 6.0
+
+autoformer:
+  summary: Encoder-decoder with built-in trend/seasonal decomposition and an auto-correlation mechanism instead of point-wise attention.
+  paper: 'Autoformer: Decomposition Transformers with Auto-Correlation for Long-Term Series Forecasting (Wu et al., NeurIPS 2021)'
+  selection_hints:
+    good_for:
+    - long horizons on clearly periodic series
+    avoid_when:
+    - inputs without x_mark / y_mark calendar features (this model requires them)
+
+basisformer:
+  summary: Learns a set of basis functions and forecasts by attending from the history to that basis (interpretable through the basis).
+  paper: 'BasisFormer: Attention-based Time Series Forecasting with Learnable and Interpretable Basis (Ni et al., NeurIPS 2023)'
+  selection_hints:
+    good_for:
+    - long-term multivariate forecasting
+    avoid_when:
+    - irregular sampling
+
+card:
+  summary: Channel-aligned transformer that attends over channels and over time tokens, trained with a robust loss that down-weights distant steps.
+  paper: 'CARD: Channel Aligned Robust Blend Transformer for Time Series Forecasting (Wang et al., ICLR 2024)'
+  selection_hints:
+    good_for:
+    - multivariate series with correlated channels
+    avoid_when:
+    - irregular sampling
+
+cats:
+  summary: 'Cross-attention-only transformer: learnable future queries attend to patches of the past, with no self-attention.'
+  paper: Are Self-Attentions Effective for Time Series Forecasting? (Kim et al., NeurIPS 2024)
+  selection_hints:
+    good_for:
+    - long horizons with few parameters
+    avoid_when:
+    - irregular sampling
+
+chronos2:
+  summary: Pretrained foundation model (Amazon, 120M parameters); forecasts zero-shot and models several channels jointly with group attention.
+  paper: 'Chronos-2: From Univariate to Universal Forecasting (Ansari et al., 2025)'
+  selection_hints:
+    good_for:
+    - zero-shot forecasting with no training data
+    - several related series forecast together
+    avoid_when:
+    - the weights are not downloaded and there is no internet access
+  requirements:
+    python_packages:
+    - chronos
+    install: pip install 'chronos-forecasting>=2.0'
+    weights:
+    - amazon/chronos-2
+    native_prediction_length: 1024
+    max_context_length: 8192
+
+chronos_bolt:
+  summary: Pretrained foundation model (Amazon, Chronos family; 9M-205M parameters); fast zero-shot forecasts, each channel treated as an independent series.
+  paper: 'Chronos: Learning the Language of Time Series (Ansari et al., TMLR 2024); Chronos-Bolt is Amazon''s faster follow-up and Chronos-2''s predecessor'
+  selection_hints:
+    good_for:
+    - fast zero-shot forecasting on CPU or GPU
+    - univariate or independent series
+    avoid_when:
+    - horizons far beyond 64 steps (longer ones are extrapolated autoregressively)
+  requirements:
+    python_packages:
+    - chronos
+    install: pip install chronos-forecasting
+    weights:
+    - amazon/chronos-bolt-small
+    native_prediction_length: 64
+    max_context_length: 2048
+
+contiformer_fast:
+  summary: 'Continuous-time transformer (ContiFormer): keys and values are Neural-ODE trajectories, so attention works on irregularly spaced observations. The library integrates one ODE trajectory per start point instead of one per pair of points: far cheaper, same parameters.'
+  paper: 'Library implementation of ContiFormer: Continuous-Time Transformer for Irregular Time Series Modeling (Chen et al., NeurIPS 2023); it replaces the published implementation, whose one ODE solve per pair of time steps is too slow to train'
+  selection_hints:
+    good_for:
+    - research on continuous-time dynamics
+    - series with irregular observation times (pass them in `t`)
+    avoid_when:
+    - you need the exact published algorithm (outputs match it only up to ODE discretisation error)
+
+crossformer:
+  summary: Embeds each channel's segments separately and applies two-stage attention across time and across channels.
+  paper: 'Crossformer: Transformer Utilizing Cross-Dimension Dependency for Multivariate Time Series Forecasting (Zhang and Yan, ICLR 2023)'
+  selection_hints:
+    good_for:
+    - multivariate series where channels influence each other
+    avoid_when:
+    - very many channels (cost grows with the channel count)
+
+deformable_tst:
+  summary: Transformer with deformable attention that samples the important time points itself, without relying on patching.
+  paper: 'DeformableTST: Transformer for Time Series Forecasting without Over-reliance on Patching (Luo and Wang, NeurIPS 2024)'
+  selection_hints:
+    good_for:
+    - long-term forecasting
+    avoid_when:
+    - irregular sampling
+
+earthformer:
+  summary: Space-time transformer with cuboid attention, designed for Earth-system grids; runs in 1D mode on ordinary series.
+  paper: 'Earthformer: Exploring Space-Time Transformers for Earth System Forecasting (Gao et al., NeurIPS 2022)'
+  selection_hints:
+    good_for:
+    - gridded spatio-temporal data
+    avoid_when:
+    - ordinary series without data_mode='1d' set explicitly
+  agent_training:
+    config:
+      data_mode: 1d
+
+etsformer:
+  summary: 'Transformer built on exponential smoothing: attention variants that decompose the series into level, growth and seasonality.'
+  paper: 'ETSformer: Exponential Smoothing Transformers for Time-series Forecasting (Woo et al., 2022)'
+  selection_hints:
+    good_for:
+    - series with clear trend and seasonality
+    - interpretable components
+    avoid_when:
+    - irregular sampling
+  agent_training:
+    config:
+      d_layers: 2
+
+fedformer:
+  summary: Decomposition transformer whose attention works on a few selected Fourier (or wavelet) modes, with linear complexity.
+  paper: 'FEDformer: Frequency Enhanced Decomposed Transformer for Long-term Series Forecasting (Zhou et al., ICML 2022)'
+  selection_hints:
+    good_for:
+    - long horizons on periodic series
+    avoid_when:
+    - irregular sampling
+
+informer:
+  summary: Encoder-decoder with ProbSparse self-attention, attention distilling and a one-shot generative decoder for long sequences.
+  paper: 'Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting (Zhou et al., AAAI 2021)'
+  selection_hints:
+    good_for:
+    - long input sequences
+    avoid_when:
+    - inputs without x_mark / y_mark calendar features (this model requires them)
+
+itransformer:
+  summary: 'Inverts the attention to operate over variates: each channel''s whole history is one token.'
+  paper: 'iTransformer: Inverted Transformers Are Effective for Time Series Forecasting (Liu et al., ICLR 2024)'
+  selection_hints:
+    good_for:
+    - multivariate series with many channels
+    avoid_when:
+    - irregular sampling
+
+lag_llama:
+  summary: Pretrained decoder-only foundation model (official weights); univariate, uses lagged values and calendar features and forecasts a Student-t distribution autoregressively.
+  paper: 'Lag-Llama: Towards Foundation Models for Probabilistic Time Series Forecasting (Rasul et al., 2024)'
+  selection_hints:
+    good_for:
+    - zero-shot univariate forecasting
+    - probabilistic forecasts (Student-t quantiles)
+    avoid_when:
+    - long horizons on CPU (one forward pass per step)
+    - inputs without dates (it was trained with calendar features)
+  requirements:
+    python_packages:
+    - safetensors
+    - huggingface_hub
+    install: pip install safetensors huggingface_hub
+    weights:
+    - time-series-foundation-models/Lag-Llama
+    max_context_length: 1124
+
+multipatchformer:
+  summary: 'Multi-scale patch transformer: patches of several sizes are encoded in parallel and combined.'
+  paper: 'MultiPatchFormer: A Multi-Scale Multi-Patch Transformer for time series forecasting (Scientific Reports, 2024)'
+  selection_hints:
+    good_for:
+    - series with patterns at several time scales
+    avoid_when:
+    - irregular sampling
+
+nonstationary_transformer:
+  summary: Encoder-decoder that normalises each window and restores the removed statistics inside attention (de-stationary attention).
+  paper: 'Non-stationary Transformers: Exploring the Stationarity in Time Series Forecasting (Liu et al., NeurIPS 2022)'
+  selection_hints:
+    good_for:
+    - series whose level or variance drifts over time
+    avoid_when:
+    - inputs without x_mark / y_mark calendar features (this model requires them)
+
+patchtst:
+  summary: Patch-based channel-independent transformer; strong general long-term baseline.
+  paper: 'A Time Series is Worth 64 Words: Long-term Forecasting with Transformers (Nie et al., ICLR 2023)'
+  selection_hints:
+    good_for:
+    - long-horizon multivariate
+    - channel-independent series
+    avoid_when:
+    - irregular sampling
+    - very short series
+
+pathformer:
+  summary: 'Multi-scale transformer with adaptive pathways: a router chooses the patch scales used for each input.'
+  paper: 'Pathformer: Multi-Scale Transformers with Adaptive Pathways for Time Series Forecasting (Chen et al., ICLR 2024)'
+  selection_hints:
+    good_for:
+    - series with patterns at several time scales
+    avoid_when:
+    - many channels (memory grows quickly)
+
+pyraformer:
+  summary: Pyramidal attention over a multi-resolution tree of the sequence, with linear cost in the sequence length.
+  paper: 'Pyraformer: Low-Complexity Pyramidal Attention for Long-Range Time Series Modeling and Forecasting (Liu et al., ICLR 2022)'
+  selection_hints:
+    good_for:
+    - long input sequences
+    avoid_when:
+    - inputs without x_mark / y_mark calendar features (this model requires them)
+
+quatformer:
+  summary: Quaternion transformer that rotates representations to model periods that change over time, with trend normalisation.
+  paper: 'Learning to Rotate: Quaternion Transformer for Complicated Periodical Time Series Forecasting (Chen et al., KDD 2022)'
+  selection_hints:
+    good_for:
+    - series with several or drifting periods
+    avoid_when:
+    - inputs without x_mark / y_mark calendar features (this model requires them)
+
+reformer:
+  summary: Memory-efficient transformer with locality-sensitive-hashing attention and reversible layers.
+  paper: 'Reformer: The Efficient Transformer (Kitaev, Kaiser and Levskaya, ICLR 2020)'
+  selection_hints:
+    good_for:
+    - long sequences under tight memory
+    avoid_when:
+    - irregular sampling
+
+scaleformer:
+  summary: Wraps a transformer forecaster and refines its forecast iteratively from coarse to fine time scales.
+  paper: 'Scaleformer: Iterative Multi-scale Refining Transformers for Time Series Forecasting (Shabani et al., ICLR 2023)'
+  selection_hints:
+    good_for:
+    - long horizons where a coarse-to-fine forecast helps
+    avoid_when:
+    - inputs without x_mark / y_mark calendar features (this model requires them)
+  agent_training:
+    config:
+      scales:
+      - 1
+
+spacetimeformer:
+  summary: Flattens time and variables into one sequence so attention learns spatial and temporal relations together.
+  paper: Long-Range Transformers for Dynamic Spatiotemporal Forecasting (Grigsby et al., 2021)
+  selection_hints:
+    good_for:
+    - few channels with strong cross-channel dynamics
+    avoid_when:
+    - many channels or long contexts (tokens = channels x length)
+    - inputs without x_mark / y_mark calendar features (this model requires them)
+
+tft:
+  summary: 'Temporal Fusion Transformer: variable selection, gating, an LSTM encoder-decoder and interpretable multi-head attention.'
+  paper: Temporal Fusion Transformers for Interpretable Multi-horizon Time Series Forecasting (Lim et al., International Journal of Forecasting 2021)
+  selection_hints:
+    good_for:
+    - interpretability of which inputs matter
+    avoid_when:
+    - inputs without x_mark / y_mark calendar features (this model requires them)
+
+timesfm:
+  summary: Pretrained decoder-only foundation model from Google Research (TimesFM 3.0, about 0.3B parameters by default); forecasts the channels of a window jointly, with attention across variates.
+  paper: 'A decoder-only foundation model for time-series forecasting (Das et al., ICML 2024); TimesFM 3.0 is Google Research''s 2026 release'
+  selection_hints:
+    good_for:
+    - zero-shot univariate or multivariate forecasting
+    - long contexts (up to 15 360 points)
+    avoid_when:
+    - 'commercial or production use: the TimesFM 3.0 weights are under the TimesFM Non-Commercial License v1.0 (set model_id to google/timesfm-2.5-200m-pytorch, Apache-2.0)'
+  requirements:
+    python_packages:
+    - timesfm3
+    install: pip install "timesfm[torch] @ git+https://github.com/google-research/timesfm"  (TimesFM 3.0 is not in the PyPI release)
+    weights:
+    - google/timesfm-3.0-pytorch
+    weights_license: TimesFM Non-Commercial License v1.0 (non-commercial, non-production use)
+    max_context_length: 15360
+
+timexer:
+  summary: 'Forecasts a target with exogenous variables: patch tokens for the target, one token per exogenous series.'
+  paper: 'TimeXer: Empowering Transformers for Time Series Forecasting with Exogenous Variables (Wang et al., NeurIPS 2024)'
+  selection_hints:
+    good_for:
+    - a target series with external drivers (exogenous covariates)
+    avoid_when:
+    - irregular sampling
+
+toto2:
+  summary: Pretrained foundation model from Datadog (4M-2.5B parameters); natively multivariate, attending over time and over variates.
+  paper: 'Toto 2.0 (Datadog), successor of Toto: Time Series Optimized Transformer for Observability (Cohen et al., 2024)'
+  selection_hints:
+    good_for:
+    - zero-shot multivariate forecasting
+    - observability and monitoring metrics
+    avoid_when:
+    - Python older than 3.12 (its package requires 3.12+)
+  requirements:
+    python_packages:
+    - toto2
+    install: pip install toto-models  (requires Python >= 3.12)
+    python_min: '3.12'
+    weights:
+    - Datadog/Toto-2.0-22m
+
+transformer:
+  summary: The original encoder-decoder transformer applied to forecasting; the reference point for the other models.
+  paper: Attention Is All You Need (Vaswani et al., NeurIPS 2017)
+  selection_hints:
+    good_for:
+    - a baseline to compare against
+    avoid_when:
+    - inputs without x_mark / y_mark calendar features (this model requires them)
+
+triformer:
+  summary: Triangular, patch-based attention with variable-specific parameters, linear in the sequence length.
+  paper: 'Triformer: Triangular, Variable-Specific Attentions for Long Sequence Multivariate Time Series Forecasting (Cirstea et al., IJCAI 2022)'
+  selection_hints:
+    good_for:
+    - long sequences with heterogeneous channels
+    avoid_when:
+    - irregular sampling
+

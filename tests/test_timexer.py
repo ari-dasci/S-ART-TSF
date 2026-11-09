@@ -10,13 +10,13 @@ import pytest
 import torch
 import torch.nn as nn
 
-from s_transformers_lib.models.timexer.config import TimeXerConfig
-from s_transformers_lib.models.timexer.model import TimeXer
-from s_transformers_lib.models.timexer.embed import (
+from art_tsf.models.timexer.config import TimeXerConfig
+from art_tsf.models.timexer.model import TimeXer
+from art_tsf.models.timexer.embed import (
     PositionalEmbedding, EnEmbedding, ExEmbedding, FlattenHead,
 )
-from s_transformers_lib.models.timexer.attention import FullAttention, AttentionLayer
-from s_transformers_lib.models.timexer.encoder import TimeXerEncoderLayer, TimeXerEncoder
+from art_tsf.models.timexer.attention import FullAttention, AttentionLayer
+from art_tsf.models.timexer.encoder import TimeXerEncoderLayer, TimeXerEncoder
 
 
 # =====================================================================

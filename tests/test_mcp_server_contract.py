@@ -34,8 +34,8 @@ if _mcp_major() < 2:
 from mcp import Client  # noqa: E402
 from mcp.client.stdio import StdioServerParameters  # noqa: E402
 
-from s_transformers_lib import check_availability, list_models  # noqa: E402
-from s_transformers_lib.agent import mcp_server, tools  # noqa: E402
+from art_tsf import check_availability, list_models  # noqa: E402
+from art_tsf.agent import mcp_server, tools  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -110,12 +110,12 @@ class TestSurface:
 
         async def check(client):
             static = {str(r.uri) for r in (await client.list_resources()).resources}
-            assert {"stlib://models", "stlib://capabilities"} <= static
+            assert {"art-tsf://models", "art-tsf://capabilities"} <= static
             templates = {t.uri_template for t in (await client.list_resource_templates()).resource_templates}
-            assert "stlib://models/{name}" in templates
-            card = json.loads((await client.read_resource("stlib://models/chronos_bolt")).contents[0].text)
+            assert "art-tsf://models/{name}" in templates
+            card = json.loads((await client.read_resource("art-tsf://models/chronos_bolt")).contents[0].text)
             assert card["name"] == "chronos_bolt"
-            caps = json.loads((await client.read_resource("stlib://capabilities")).contents[0].text)
+            caps = json.loads((await client.read_resource("art-tsf://capabilities")).contents[0].text)
             assert len(caps) == len(list_models())
             prompt = await client.get_prompt("forecast_csv_workflow", {"path": "sales.csv", "horizon": "14"})
             assert "backtest_forecast" in prompt.messages[0].content.text
@@ -219,7 +219,7 @@ def test_stdio_subprocess_lists_tools(data_dir):
     """The server starts as a subprocess (as Claude Code / the Agent SDK launch it) and lists its tools."""
     env = {**os.environ, tools.DATA_DIR_ENV: str(data_dir), "HF_HUB_OFFLINE": "1"}
     env.pop("HF_TOKEN", None)
-    params = StdioServerParameters(command=sys.executable, args=["-m", "s_transformers_lib.agent.mcp_server"], env=env)
+    params = StdioServerParameters(command=sys.executable, args=["-m", "art_tsf.agent.mcp_server"], env=env)
 
     async def check():
         async with Client(params, read_timeout_seconds=120) as client:

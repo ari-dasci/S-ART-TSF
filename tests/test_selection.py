@@ -1,8 +1,8 @@
-"""Tests for model selection (s_transformers_lib.selection) and name resolution."""
+"""Tests for model selection (art_tsf.selection) and name resolution."""
 
 import pytest
 
-from s_transformers_lib import (
+from art_tsf import (
     TaskDescriptor,
     capabilities,
     describe_model,
@@ -10,10 +10,10 @@ from s_transformers_lib import (
     recommend_models,
     resolve_model_name,
 )
-from s_transformers_lib.interfaces.capabilities import load_capabilities
-from s_transformers_lib.model_cards import benchmark_ranks, load_benchmark_evidence
-from s_transformers_lib import model_cards, selection
-from s_transformers_lib.selection import benchmark_scenario, infeasibility_reason
+from art_tsf.interfaces.capabilities import load_capabilities
+from art_tsf.model_cards import benchmark_ranks, load_benchmark_evidence
+from art_tsf import model_cards, selection
+from art_tsf.selection import benchmark_scenario, infeasibility_reason
 
 PRETRAINED = {"chronos2", "chronos_bolt", "lag_llama", "timesfm", "toto2"}
 

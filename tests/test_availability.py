@@ -1,4 +1,4 @@
-"""Tests for runtime availability checks (s_transformers_lib.availability).
+"""Tests for runtime availability checks (art_tsf.availability).
 
 A fake HuggingFace cache and monkeypatched package lookups make the results
 independent of what is installed or downloaded on the test machine.
@@ -6,8 +6,8 @@ independent of what is installed or downloaded on the test machine.
 
 import pytest
 
-from s_transformers_lib import check_availability
-from s_transformers_lib import availability as av
+from art_tsf import check_availability
+from art_tsf import availability as av
 
 
 @pytest.fixture
@@ -90,7 +90,7 @@ def test_empty_snapshot_is_not_cached(fake_cache):
 
 def test_known_issue_blocks_the_model(fake_cache, monkeypatch):
     """A documented known issue makes an otherwise runnable model not ready."""
-    from s_transformers_lib import model_cards
+    from art_tsf import model_cards
 
     docs = dict(model_cards.load_model_docs())
     docs["chronos_bolt"] = {**docs["chronos_bolt"], "known_issue": "broken for testing"}

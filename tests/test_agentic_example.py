@@ -8,7 +8,7 @@ Three layers, none of which spends money unless explicitly asked:
    server connects with exactly its tools, then the API rejects the key (cost 0).
    Needs ``claude-agent-sdk``.
 3. A live run with Claude (``live_llm``), only when ``ANTHROPIC_API_KEY`` is set
-   AND ``STLIB_RUN_LIVE=1``, so that having a key in the environment never
+   AND ``ART_TSF_RUN_LIVE=1``, so that having a key in the environment never
    triggers paid calls by accident.
 """
 
@@ -50,7 +50,7 @@ def _transcript(forecast=None, *, model="chronos_bolt", status="connected", cost
     if forecast is None:
         forecast = {c: HOLDOUT[c].tolist()[:horizon] for c in COLUMNS}
     dates = [pd.Timestamp(d).isoformat() for d in HOLDOUT["date"][:horizon]]
-    records = [{"type": "init", "mcp_servers": [{"name": "stlib", "status": status}], "tools": ra.TOOLS}]
+    records = [{"type": "init", "mcp_servers": [{"name": "art-tsf", "status": status}], "tools": ra.TOOLS}]
     calls = [("inspect_csv", {"path": "store_sales.csv"}, {"n_rows": 365})]
     if backtest:
         calls.append(("backtest_forecast", {"model": model}, {"errors": {"mean_relative_mae": 0.6}}))
@@ -58,7 +58,7 @@ def _transcript(forecast=None, *, model="chronos_bolt", status="connected", cost
     calls.append(("forecast_series", {"model": trained_id or model, "horizon": horizon},
                   {"model": model, "trained_model_id": trained_id, "forecast": forecast, "timestamps": dates}))
     for i, (name, args, result) in enumerate(calls):
-        tool = name if name.startswith("mcp__") or name in ("Bash",) else f"mcp__stlib__{name}"
+        tool = name if name.startswith("mcp__") or name in ("Bash",) else f"mcp__art-tsf__{name}"
         records.append({"type": "tool_use", "id": f"t{i}", "name": tool, "input": args})
         records.append({"type": "tool_result", "id": f"t{i}", "is_error": False, "text": json.dumps(result)})
     records.append({"type": "result", "subtype": "success", "is_error": False, "num_turns": 6, "total_cost_usd": cost})
@@ -109,7 +109,7 @@ class TestVerifier:
             ({"status": "failed"}, {"server_connected"}),
             ({"model": "patchtst"}, {"usable_model"}),
             ({"cost": 0.9}, {"within_budget"}),
-            ({"extra_calls": [("Bash", {"command": "ls"}, {})]}, {"only_stlib_tools"}),
+            ({"extra_calls": [("Bash", {"command": "ls"}, {})]}, {"only_art_tsf_tools"}),
         ],
     )
     def test_bad_runs_fail_with_the_right_check(self, kwargs, failed):
@@ -151,8 +151,8 @@ class TestInitCheck:
 
     def test_check_init(self):
         """Connected server with exactly its tools: no problems; anything else is reported."""
-        assert ra.check_init({"mcp_servers": [{"name": "stlib", "status": "connected"}], "tools": ra.TOOLS}) == []
-        problems = ra.check_init({"mcp_servers": [{"name": "stlib", "status": "failed"}], "tools": ["Bash"]})
+        assert ra.check_init({"mcp_servers": [{"name": "art-tsf", "status": "connected"}], "tools": ra.TOOLS}) == []
+        problems = ra.check_init({"mcp_servers": [{"name": "art-tsf", "status": "failed"}], "tools": ["Bash"]})
         assert len(problems) == 3
 
 
@@ -161,7 +161,7 @@ def _sdk_available() -> bool:
     return importlib.util.find_spec("claude_agent_sdk") is not None
 
 
-@pytest.mark.skipif(not _sdk_available(), reason="needs claude-agent-sdk (pip install 's-transformers-lib[agent-example]')")
+@pytest.mark.skipif(not _sdk_available(), reason="needs claude-agent-sdk (pip install 'art-tsf[agent-example]')")
 class TestAgentSession:
     """The real configuration and a zero-cost real session."""
 
@@ -170,9 +170,9 @@ class TestAgentSession:
         options = ra.build_options(tmp_path)
         assert options.tools == [] and options.setting_sources == [] and options.strict_mcp_config
         assert options.permission_mode == "dontAsk" and options.allowed_tools == ra.TOOLS
-        assert list(options.mcp_servers) == ["stlib"]
-        env = options.mcp_servers["stlib"]["env"]
-        assert env["STLIB_MCP_DATA_DIR"] == str(tmp_path)
+        assert list(options.mcp_servers) == ["art-tsf"]
+        env = options.mcp_servers["art-tsf"]["env"]
+        assert env["ART_TSF_MCP_DATA_DIR"] == str(tmp_path)
         assert env["ANTHROPIC_API_KEY"] == "" and env["HF_TOKEN"] == ""
         assert options.max_budget_usd == 0.5 and options.max_turns == 16
 
@@ -184,7 +184,7 @@ class TestAgentSession:
                                    max_budget_usd=0.01)
         records = asyncio.run(ra.run_agent("Say hi.", options, tmp_path / "transcript.jsonl"))
         init = next(r for r in records if r["type"] == "init")
-        assert {s["name"]: s["status"] for s in init["mcp_servers"]} == {"stlib": "connected"}
+        assert {s["name"]: s["status"] for s in init["mcp_servers"]} == {"art-tsf": "connected"}
         assert sorted(init["tools"]) == sorted(ra.TOOLS)
         result = next((r for r in records if r["type"] == "result"), {})
         assert not result.get("total_cost_usd")  # the invalid key is rejected before any paid call
@@ -193,8 +193,8 @@ class TestAgentSession:
 
 @pytest.mark.live_llm
 @pytest.mark.skipif(
-    not (os.environ.get("ANTHROPIC_API_KEY") and os.environ.get("STLIB_RUN_LIVE") == "1"),
-    reason="live run: set ANTHROPIC_API_KEY and STLIB_RUN_LIVE=1 (costs up to $0.50)",
+    not (os.environ.get("ANTHROPIC_API_KEY") and os.environ.get("ART_TSF_RUN_LIVE") == "1"),
+    reason="live run: set ANTHROPIC_API_KEY and ART_TSF_RUN_LIVE=1 (costs up to $0.50)",
 )
 def test_live_agent_forecasts_the_demo_data(tmp_path):
     """A real agent forecasts the demo CSV and the host verifies it against the holdout."""

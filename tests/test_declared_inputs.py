@@ -27,10 +27,10 @@ from typing import Any
 import pytest
 import torch
 
-from s_transformers_lib import ForecastInput, TrainingConfig, capabilities, create_model
-from s_transformers_lib.interfaces.base_model import BaseTransformerModel
-from s_transformers_lib.interfaces.capabilities import ModelCapabilities
-from s_transformers_lib.models.registry import get_config_class, list_models
+from art_tsf import ForecastInput, TrainingConfig, capabilities, create_model
+from art_tsf.interfaces.base_model import BaseTransformerModel
+from art_tsf.interfaces.capabilities import ModelCapabilities
+from art_tsf.models.registry import get_config_class, list_models
 from tests.test_predict_api import _small_config_kwargs
 
 # Batch size and the channel count used for the multivariate layout.
@@ -130,7 +130,7 @@ def test_model_runs_with_its_declared_inputs(name: str, n_channels: int) -> None
     """Train one epoch (trainable models) and forecast with the declared inputs."""
     caps = capabilities(name)
     if caps.is_pretrained_zeroshot:
-        from s_transformers_lib import check_availability  # noqa: PLC0415
+        from art_tsf import check_availability  # noqa: PLC0415
 
         blocking = [r for r in check_availability(name).reasons if not r.startswith("known issue")]
         if blocking:

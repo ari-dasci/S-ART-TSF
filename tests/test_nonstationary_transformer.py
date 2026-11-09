@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from s_transformers_lib.models.nonstationary_transformer import (
+from art_tsf.models.nonstationary_transformer import (
     NonstationaryTransformer,
     NonstationaryTransformerConfig,
     DSAttention,

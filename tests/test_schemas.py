@@ -1,4 +1,4 @@
-"""Tests for the JSON Schema generation (s_transformers_lib.schemas).
+"""Tests for the JSON Schema generation (art_tsf.schemas).
 
 Every registered model's config must produce a schema that is JSON
 serialisable, lists exactly the arguments its constructor accepts, and whose
@@ -13,15 +13,15 @@ import typing
 
 import pytest
 
-from s_transformers_lib import (
+from art_tsf import (
     forecast_input_schema,
     forecast_output_schema,
     list_models,
     model_config_schema,
     training_config_schema,
 )
-from s_transformers_lib.models import get_config_class
-from s_transformers_lib.schemas import config_class_schema, parse_docstring_args, type_schema
+from art_tsf.models import get_config_class
+from art_tsf.schemas import config_class_schema, parse_docstring_args, type_schema
 
 
 def _own_arguments(cls: type) -> set[str]:
@@ -173,7 +173,7 @@ class TestInterfaceSchemas:
 
     def test_forecast_input_schema(self):
         """x is required and a tensor descriptor; every field is present."""
-        from s_transformers_lib import ForecastInput
+        from art_tsf import ForecastInput
 
         schema = forecast_input_schema()
         assert schema["required"] == ["x"]
@@ -191,7 +191,7 @@ class TestInterfaceSchemas:
 
     def test_invalid_input_raises(self):
         """Non-dataclasses are rejected by dataclass_schema."""
-        from s_transformers_lib.schemas import dataclass_schema
+        from art_tsf.schemas import dataclass_schema
 
         with pytest.raises(TypeError):
             dataclass_schema(int)

@@ -1,4 +1,4 @@
-# Contributing to S-TransformerTS
+# Contributing to ART-TSF
 
 This repository welcomes model contributions focused on correctness, reproducibility, and maintainability.
 

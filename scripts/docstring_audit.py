@@ -18,7 +18,7 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / "s_transformers_lib"
+PACKAGE = ROOT / "art_tsf"
 
 
 def missing_docstrings(path: Path) -> list[tuple[int, str, str]]:

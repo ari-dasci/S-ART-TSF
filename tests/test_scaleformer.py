@@ -10,17 +10,17 @@ import pytest
 import torch
 import torch.nn as nn
 
-from s_transformers_lib.models.scaleformer.config import ScaleformerConfig
-from s_transformers_lib.models.scaleformer.model import Scaleformer, MovingAvgDownsample
-from s_transformers_lib.models.scaleformer.embed import (
+from art_tsf.models.scaleformer.config import ScaleformerConfig
+from art_tsf.models.scaleformer.model import Scaleformer, MovingAvgDownsample
+from art_tsf.models.scaleformer.embed import (
     TokenEmbedding,
     ScaleAwarePositionalEmbedding,
     ScaleAwareTemporalEmbedding,
     ScaleAwareDataEmbedding,
 )
-from s_transformers_lib.models.scaleformer.attention import MultiHeadAttention
-from s_transformers_lib.models.scaleformer.encoder import EncoderLayer, Encoder
-from s_transformers_lib.models.scaleformer.decoder import DecoderLayer, Decoder
+from art_tsf.models.scaleformer.attention import MultiHeadAttention
+from art_tsf.models.scaleformer.encoder import EncoderLayer, Encoder
+from art_tsf.models.scaleformer.decoder import DecoderLayer, Decoder
 
 
 # =====================================================================

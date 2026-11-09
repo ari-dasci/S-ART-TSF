@@ -17,8 +17,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from s_transformers_lib.agent import tools, training
-from s_transformers_lib.agent.tools import AgentToolError, looks_like_instruction, safe_label
+from art_tsf.agent import tools, training
+from art_tsf.agent.tools import AgentToolError, looks_like_instruction, safe_label
 
 WEIRD_NAMES = [
     "ventas_año (€)",
@@ -40,14 +40,14 @@ def data_dir(tmp_path, monkeypatch):
         frame[name] = np.tile(weekly, 18)[:120] * (i + 1)
     frame.to_csv(tmp_path / "weird.csv", index=False)
     monkeypatch.setenv(tools.DATA_DIR_ENV, str(tmp_path))
-    monkeypatch.setenv("STLIB_MCP_DEVICE", "cpu")
+    monkeypatch.setenv("ART_TSF_MCP_DEVICE", "cpu")
     return tmp_path
 
 
 @pytest.fixture
 def stub_inference(monkeypatch):
     """Pretend chronos_bolt is available and forecast by repeating the last week."""
-    from s_transformers_lib.availability import Availability
+    from art_tsf.availability import Availability
 
     def fake_availability(name, **kwargs):
         pretrained = name in {"chronos_bolt", "chronos2", "lag_llama", "timesfm", "toto2"}
@@ -142,7 +142,7 @@ def test_audit_log_records_every_call(data_dir, monkeypatch):
     pytest.importorskip("mcp.server.mcpserver")
     from mcp import Client
 
-    from s_transformers_lib.agent import mcp_server
+    from art_tsf.agent import mcp_server
 
     async def calls():
         async with Client(mcp_server.mcp) as client:
@@ -152,7 +152,7 @@ def test_audit_log_records_every_call(data_dir, monkeypatch):
                                                        "series": {"y": [1.0] * 20}})
 
     asyncio.run(calls())
-    records = [json.loads(line) for line in (data_dir / ".stlib_mcp" / "audit.jsonl").read_text().splitlines()]
+    records = [json.loads(line) for line in (data_dir / ".art_tsf_mcp" / "audit.jsonl").read_text().splitlines()]
     assert [r["outcome"] for r in records] == ["ok", "refused", "refused"]
     assert records[0]["response_bytes"] > 0 and records[1]["problem"].startswith("Cannot read")
     assert records[2]["arguments"]["series"] == {"y": "<20 values>"}

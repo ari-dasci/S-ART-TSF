@@ -3,10 +3,10 @@
 Each page is composed from three sources, every one authored in exactly one
 place (no duplicated prose):
 
-1. **Model card** — rendered from :func:`s_transformers_lib.describe_model`, the
+1. **Model card** — rendered from :func:`art_tsf.describe_model`, the
    *same* card the agentic layer serves over MCP. Capabilities come from each
    model's declared ``ModelCapabilities``; the prose comes from
-   ``s_transformers_lib/model_docs.yaml``; the measured ``runtime`` section
+   ``art_tsf/model_docs.yaml``; the measured ``runtime`` section
    comes from the benchmark evidence shipped with the library.
 2. **API reference** — a mkdocstrings ``:::`` directive for the model package.
 3. **Quickstart notebook** — copied into the docs tree and rendered by
@@ -14,7 +14,7 @@ place (no duplicated prose):
 
 Also writes ``models/SUMMARY.md`` for mkdocs-literate-nav, so a newly registered
 model appears in the navigation automatically, and ``benchmark/ranking.md``, the
-full benchmark ranking, from ``s_transformers_lib/runtime_evidence.json``.
+full benchmark ranking, from ``art_tsf/runtime_evidence.json``.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from pathlib import Path
 
 import mkdocs_gen_files
 
-from s_transformers_lib import describe_model, list_models, load_benchmark_evidence
+from art_tsf import describe_model, list_models, load_benchmark_evidence
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 EXAMPLES = REPO_ROOT / "examples"
@@ -128,7 +128,7 @@ def _ranking_page(evidence: dict) -> str:
     """Render the full benchmark ranking (both scenarios) as a Markdown page."""
     source = evidence.get("source", {})
     lines = ["# Benchmark ranking", "",
-             "Generated from `s_transformers_lib/runtime_evidence.json`, the file that "
+             "Generated from `art_tsf/runtime_evidence.json`, the file that "
              "`recommend_models` and the model cards read. " + source.get("protocol", ""), "",
              f"Report generated at {source.get('report_generated_at', 'n/a')}. {source.get('cost', '')}", ""]
     models = evidence.get("models", {})
@@ -174,7 +174,7 @@ for name in sorted(list_models()):
     with mkdocs_gen_files.open(page, "w") as fd:
         fd.write(card_md.rstrip() + "\n\n")
         fd.write("## API\n\n")
-        fd.write(f"::: s_transformers_lib.models.{name}\n\n")
+        fd.write(f"::: art_tsf.models.{name}\n\n")
         if notebook_rel is not None:
             fd.write("## Quickstart notebook\n\n")
             fd.write(f"[Open the {name} quickstart](notebooks/{notebook.name})\n")

@@ -15,9 +15,9 @@ import pandas as pd
 import pytest
 import torch
 
-from s_transformers_lib.agent import tools
-from s_transformers_lib.agent.tools import AgentToolError, compare_models, forecast_series
-from s_transformers_lib.interfaces.forecasting import ForecastOutput
+from art_tsf.agent import tools
+from art_tsf.agent.tools import AgentToolError, compare_models, forecast_series
+from art_tsf.interfaces.forecasting import ForecastOutput
 
 BOLT_LEVELS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 CHRONOS2_LEVELS = [0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.99]
@@ -43,7 +43,7 @@ def data_dir(tmp_path, monkeypatch):
     full.iloc[:170].to_csv(tmp_path / "part.csv", index=False)
     _frame(120, n_columns=8).to_csv(tmp_path / "wide.csv", index=False)
     monkeypatch.setenv(tools.DATA_DIR_ENV, str(tmp_path))
-    monkeypatch.setenv("STLIB_MCP_DEVICE", "cpu")
+    monkeypatch.setenv("ART_TSF_MCP_DEVICE", "cpu")
     return tmp_path
 
 
@@ -74,7 +74,7 @@ class _FakeModel:
 @pytest.fixture
 def fake_pretrained(monkeypatch):
     """chronos2 and chronos_bolt available here and answered by :class:`_FakeModel`."""
-    from s_transformers_lib.availability import Availability
+    from art_tsf.availability import Availability
 
     def fake_availability(name, **kwargs):
         pretrained = name in {"chronos_bolt", "chronos2", "lag_llama", "timesfm", "toto2"}

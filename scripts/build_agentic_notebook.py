@@ -23,7 +23,7 @@ NOTEBOOK = ROOT / "examples" / "agentic_quickstart.ipynb"
 CELLS: list[tuple[str, str]] = [
     ("md", """# Agentic quickstart: forecasting through tools an AI agent can call
 
-`s-transformers-lib` can be used by an AI agent instead of a person. This notebook walks
+`art-tsf` can be used by an AI agent instead of a person. This notebook walks
 through the three layers, from the bottom up:
 
 1. **The Python API the tools are built on**: discover models, check what can run here,
@@ -32,7 +32,7 @@ through the three layers, from the bottom up:
 2. **The MCP server**, seen through a real MCP client: exactly what an agent is offered.
 3. **A Claude agent** that uses the server on its own (needs an Anthropic API key).
 
-Requirements: `pip install "s-transformers-lib[agent-example]"`. Parts 1 and 2 run on CPU
+Requirements: `pip install "art-tsf[agent-example]"`. Parts 1 and 2 run on CPU
 and need no API key; they download Chronos-Bolt's weights (about 190 MB) once.
 The complete agent example, with verification and outputs, is in `examples/agentic/`."""),
     ("code", """import os
@@ -40,11 +40,11 @@ from pathlib import Path
 
 import pandas as pd
 
-import s_transformers_lib as st
-from s_transformers_lib.agent import tools
+import art_tsf as st
+from art_tsf.agent import tools
 
 DATA_DIR = Path("agentic/data").resolve()      # demo CSV: 365 days of sales of two stores
-print("s-transformers-lib", st.__version__, "-", len(st.list_models()), "models")"""),
+print("art-tsf", st.__version__, "-", len(st.list_models()), "models")"""),
     ("md", """## 1. The Python API
 
 ### Which models can forecast here, without training?
@@ -73,10 +73,10 @@ print("good for:", card.selection_hints["good_for"])
 print("requirements:", card.requirements)"""),
     ("md", """### The agent tools, called from Python
 
-The MCP server is a thin layer over `s_transformers_lib.agent.tools`. The tools only read
-CSV files under `STLIB_MCP_DATA_DIR` and never return the input values: an agent sees
+The MCP server is a thin layer over `art_tsf.agent.tools`. The tools only read
+CSV files under `ART_TSF_MCP_DATA_DIR` and never return the input values: an agent sees
 metadata, error measures and forecasts."""),
-    ("code", """os.environ["STLIB_MCP_DATA_DIR"] = str(DATA_DIR)
+    ("code", """os.environ["ART_TSF_MCP_DATA_DIR"] = str(DATA_DIR)
 info = tools.inspect_csv("store_sales.csv")
 {k: info[k] for k in ("n_rows", "numeric_columns", "timestamp_column", "start", "end", "frequency", "season_length")}"""),
     ("md", """### Measure before choosing
@@ -140,10 +140,10 @@ Here the file has not grown, so the tool asks first instead of training:"""),
     ("md", """## 2. The MCP server, as an agent sees it
 
 An MCP client connects to the server (here in-process; Claude Code and the Agent SDK
-launch `python -m s_transformers_lib.agent.mcp_server` as a subprocess) and lists the
+launch `python -m art_tsf.agent.mcp_server` as a subprocess) and lists the
 tools with their descriptions and JSON Schemas."""),
     ("code", """from mcp import Client
-from s_transformers_lib.agent.mcp_server import mcp as server
+from art_tsf.agent.mcp_server import mcp as server
 
 async with Client(server) as client:
     listed = (await client.list_tools()).tools
@@ -178,7 +178,7 @@ else:
 
 - `examples/agentic/README.md`: the full example (outputs, verification, security model,
   troubleshooting) and how to register the server in **Claude Code**
-  (`claude mcp add stlib -e STLIB_MCP_DATA_DIR="$PWD" -- python -m s_transformers_lib.agent.mcp_server`)
+  (`claude mcp add art-tsf -e ART_TSF_MCP_DATA_DIR="$PWD" -- python -m art_tsf.agent.mcp_server`)
   or **Claude Desktop**.
 - To train one of the 26 from-scratch models, use the Python API (`create_model(...).fit(...)`);
   see the model quickstart notebooks."""),

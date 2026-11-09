@@ -5,4 +5,4 @@ data/forecasts/
 # Models trained through train_model.
 data/trained_models/
 # Audit log the MCP server writes in its data directory.
-data/.stlib_mcp/
+data/.art_tsf_mcp/

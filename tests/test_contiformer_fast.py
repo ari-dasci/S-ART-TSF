@@ -4,11 +4,11 @@ import pytest
 import torch
 import torch.nn as nn
 
-from s_transformers_lib.models import create_model
-from s_transformers_lib.models.contiformer import ContiFormer, ODELinear
-from s_transformers_lib.models.contiformer.attention import SharedTrajectoryODELinear
-from s_transformers_lib.models.contiformer.model import _AttrDict
-from s_transformers_lib.models.contiformer_fast import (
+from art_tsf.models import create_model
+from art_tsf.models.contiformer import ContiFormer, ODELinear
+from art_tsf.models.contiformer.attention import SharedTrajectoryODELinear
+from art_tsf.models.contiformer.model import _AttrDict
+from art_tsf.models.contiformer_fast import (
     ContiFormerFast,
     ContiFormerFastConfig,
 )

@@ -9,7 +9,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from s_transformers_lib.models.contiformer import (
+from art_tsf.models.contiformer import (
     ContiFormer,
     ContiFormerConfig,
     ConcatLinear,
@@ -364,7 +364,7 @@ class TestEncoderLayer:
     @staticmethod
     def _make_args():
         """Create ODE args dict."""
-        from s_transformers_lib.models.contiformer.model import _AttrDict
+        from art_tsf.models.contiformer.model import _AttrDict
         return _AttrDict(
             actfn="softplus", layer_type="concat", zero_init=True,
             atol=1e-2, rtol=1e-2, method="euler",
@@ -406,7 +406,7 @@ class TestEncoder:
     @staticmethod
     def _make_args():
         """Create ODE args dict."""
-        from s_transformers_lib.models.contiformer.model import _AttrDict
+        from art_tsf.models.contiformer.model import _AttrDict
         return _AttrDict(
             actfn="softplus", layer_type="concat", zero_init=True,
             atol=1e-2, rtol=1e-2, method="euler",
@@ -499,7 +499,7 @@ class TestContiFormerInitialization:
 
     def test_missing_required_config_key(self):
         """Test that _validate_config raises ValueError for missing keys."""
-        from s_transformers_lib.interfaces.base_model import BaseTransformerModel
+        from art_tsf.interfaces.base_model import BaseTransformerModel
         with pytest.raises(ValueError, match="Missing required parameter"):
             BaseTransformerModel.__init__(
                 ContiFormer.__new__(ContiFormer),
@@ -821,8 +821,8 @@ class TestModelConsistency:
 
     def test_not_exposed_at_top_level(self):
         """The published ContiFormer is not exported; its name resolves to ContiFormer-fast."""
-        import s_transformers_lib.models as models
-        from s_transformers_lib.models.contiformer_fast import ContiFormerFast
+        import art_tsf.models as models
+        from art_tsf.models.contiformer_fast import ContiFormerFast
 
         assert not hasattr(models, "ContiFormer")
         assert models.get_model_class("contiformer") is ContiFormerFast

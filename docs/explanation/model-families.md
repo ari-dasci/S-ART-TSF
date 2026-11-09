@@ -38,5 +38,5 @@ environment (packages, Python version, downloaded weights).
 
 !!! info "Capabilities as data"
     Each model declares its family and input requirements as `ModelCapabilities` in its
-    `config.py`. Read them with `s_transformers_lib.capabilities(name)`, filter with
+    `config.py`. Read them with `art_tsf.capabilities(name)`, filter with
     `filter_models(...)`, or see them on each model's page.

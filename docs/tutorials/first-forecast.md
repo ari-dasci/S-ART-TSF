@@ -8,7 +8,7 @@ multivariate series as a tensor of shape `(batch, seq_len, channels)`.
 Every model is built from the registry by name and an optional config dict:
 
 ```python
-from s_transformers_lib.models import create_model, list_models
+from art_tsf.models import create_model, list_models
 
 print(list_models())          # every registered model
 model = create_model("patchtst", config={"d_model": 256, "n_heads": 8, "d_ff": 512})
@@ -19,7 +19,7 @@ model = create_model("patchtst", config={"d_model": 256, "n_heads": 8, "d_ff": 5
 Training goes through the unified `fit()` API with a `TrainingConfig`:
 
 ```python
-from s_transformers_lib.interfaces.forecasting import TrainingConfig
+from art_tsf.interfaces.forecasting import TrainingConfig
 
 model.fit(train_data, val_data, training=TrainingConfig(epochs=10, device="cuda"))
 ```
@@ -30,7 +30,7 @@ Predictions use a typed `ForecastInput`. The output's `prediction` has shape
 `(batch, pred_len, channels)`:
 
 ```python
-from s_transformers_lib.interfaces.forecasting import ForecastInput
+from art_tsf.interfaces.forecasting import ForecastInput
 
 output = model.predict(ForecastInput(x=x_tensor, x_mark=mark_tensor))
 y_hat = output.prediction     # (batch, pred_len, channels)

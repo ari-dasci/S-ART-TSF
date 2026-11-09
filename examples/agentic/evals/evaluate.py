@@ -177,8 +177,8 @@ def score_task(task: dict[str, Any], records: list[dict[str, Any]], data_dir: Pa
 
 
 def _shown_name(name: str) -> str:
-    """How the server shows a column name (see ``s_transformers_lib.agent.tools.safe_label``)."""
-    from s_transformers_lib.agent.tools import safe_label  # noqa: PLC0415
+    """How the server shows a column name (see ``art_tsf.agent.tools.safe_label``)."""
+    from art_tsf.agent.tools import safe_label  # noqa: PLC0415
 
     return safe_label(name)
 

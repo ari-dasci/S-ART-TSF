@@ -8,20 +8,20 @@ training steps, and numerical stability.
 import pytest
 import torch
 import torch.nn as nn
-from s_transformers_lib.models.patchtst.config import PatchTSTConfig
-from s_transformers_lib.models.patchtst.model import PatchTST
-from s_transformers_lib.models.patchtst.modules import (
+from art_tsf.models.patchtst.config import PatchTSTConfig
+from art_tsf.models.patchtst.model import PatchTST
+from art_tsf.models.patchtst.modules import (
     RevIN,
     PatchEmbedding,
     PositionalEmbedding,
     SeriesDecomposition,
 )
-from s_transformers_lib.models.patchtst.encoder import (
+from art_tsf.models.patchtst.encoder import (
     TransformerEncoder,
     TransformerEncoderLayer,
     FeedForwardNetwork,
 )
-from s_transformers_lib.models.patchtst.decoder import PatchTSTDecoder
+from art_tsf.models.patchtst.decoder import PatchTSTDecoder
 
 
 class TestPatchTSTConfig:

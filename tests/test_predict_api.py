@@ -9,9 +9,9 @@ import pytest
 import torch
 import torch.nn as nn
 
-from s_transformers_lib import ForecastInput, ForecastOutput, create_model
-from s_transformers_lib.interfaces.base_model import BaseTransformerModel
-from s_transformers_lib.models.registry import get_config_class, list_models
+from art_tsf import ForecastInput, ForecastOutput, create_model
+from art_tsf.interfaces.base_model import BaseTransformerModel
+from art_tsf.models.registry import get_config_class, list_models
 
 
 class _DummyQuantileModel(BaseTransformerModel):
@@ -165,7 +165,7 @@ def _build_predict_input(model_name: str, model: BaseTransformerModel) -> Foreca
 
 def _model_params() -> list:
     """All models; the pretrained ones carry the ``pretrained_weights`` marker."""
-    from s_transformers_lib import capabilities  # noqa: PLC0415
+    from art_tsf import capabilities  # noqa: PLC0415
 
     return [
         pytest.param(name, marks=pytest.mark.pretrained_weights)
@@ -176,7 +176,7 @@ def _model_params() -> list:
 
 @pytest.mark.parametrize("model_name", _model_params())
 def test_predict_all_canonical_models(model_name: str) -> None:
-    from s_transformers_lib import capabilities, check_availability  # noqa: PLC0415
+    from art_tsf import capabilities, check_availability  # noqa: PLC0415
 
     if capabilities(model_name).is_pretrained_zeroshot:
         # A pretrained wrapper can only run where its package, Python version

@@ -20,7 +20,7 @@ declared capabilities, then **measure** on your own data.
 The selection logic is available as functions that import no model:
 
 ```python
-import s_transformers_lib as st
+import art_tsf as st
 
 # Filter by declared capability
 st.filter_models(lambda c: c.supports_regular_mts and not c.requires_time_marks)
@@ -61,7 +61,7 @@ Each model's page under [Models](../models/) renders the same card.
 
 ## Measure on your data
 
-`s_transformers_lib.agent.tools.compare_models` ranks several models on your own CSV: pretrained
+`art_tsf.agent.tools.compare_models` ranks several models on your own CSV: pretrained
 models forecast the hidden end of the series, models trained with `train_model` report their
 error on the part they held out, and every model gets its error relative to a seasonal-naive
 baseline, as a percentage and its bias (`backtest_forecast` does the same for one pretrained

@@ -10,11 +10,11 @@ import pytest
 import torch
 import torch.nn as nn
 
-from s_transformers_lib.models.reformer.config import ReformerConfig
-from s_transformers_lib.models.reformer.model import Reformer
-from s_transformers_lib.models.reformer.attention import LSHAttention, FullAttention, _look_adjacent, _hash_vectors
-from s_transformers_lib.models.reformer.embed import DataEmbedding, PositionalEncoding
-from s_transformers_lib.models.reformer.encoder import (
+from art_tsf.models.reformer.config import ReformerConfig
+from art_tsf.models.reformer.model import Reformer
+from art_tsf.models.reformer.attention import LSHAttention, FullAttention, _look_adjacent, _hash_vectors
+from art_tsf.models.reformer.embed import DataEmbedding, PositionalEncoding
+from art_tsf.models.reformer.encoder import (
     ChunkedFeedForward,
     ReversibleBlock,
     StandardBlock,

@@ -4,13 +4,13 @@ import pytest
 import torch
 import torch.nn as nn
 
-from s_transformers_lib.models.triformer import Triformer, TriformerConfig
-from s_transformers_lib.models.triformer.attention import (
+from art_tsf.models.triformer import Triformer, TriformerConfig
+from art_tsf.models.triformer.attention import (
     CustomLinear,
     WeightGenerator,
     TemporalAttention,
 )
-from s_transformers_lib.models.triformer.encoder import TriformerLayer
+from art_tsf.models.triformer.encoder import TriformerLayer
 from tests.test_utils import ModelValidator
 
 

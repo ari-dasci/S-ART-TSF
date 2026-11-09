@@ -1,6 +1,8 @@
-# S-TransformerTS
+# ART-TSF
 
-A library of Transformer models for time series forecasting.
+**ART-TSF** (Agent-Ready Transformers for Time Series Forecasting) is a library of Transformer models
+for time series forecasting, usable directly from Python or by an AI agent through its MCP server.
+Documentation: <https://art-tsf.readthedocs.io>.
 
 ## Overview
 
@@ -34,7 +36,7 @@ A library of Transformer models for time series forecasting.
 | CATS | 20/20 | ✅ OK |
 | **Chronos-2** *(pretrained)* | 14/14 | ✅ OK |
 | **Chronos-Bolt** *(pretrained)* | 15/15 | ✅ OK |
-| ContiFormer-fast *(S-TransformerTS implementation of ContiFormer)* | 84/84 (65 on the ContiFormer base code) | ✅ OK |
+| ContiFormer-fast *(ART-TSF implementation of ContiFormer)* | 84/84 (65 on the ContiFormer base code) | ✅ OK |
 | Crossformer | 65/65 | ✅ OK |
 | DeformableTST | 24/24 | ✅ OK |
 | Earthformer | 100/100 | ✅ OK |
@@ -112,8 +114,8 @@ uv pip install --python .venv/bin/python "timesfm[torch] @ git+https://github.co
 `scripts/setup_env.sh` runs these steps. Then use Toto 2.0 like any other model:
 
 ```python
-from s_transformers_lib.models import create_model, get_config_class
-from s_transformers_lib.interfaces import ForecastInput
+from art_tsf.models import create_model, get_config_class
+from art_tsf.interfaces import ForecastInput
 import torch
 
 cfg = get_config_class("toto2")(seq_len=512, pred_len=96, enc_in=7, c_out=7, model_id="Datadog/Toto-2.0-4m")
@@ -125,8 +127,8 @@ print(out.prediction.shape)  # (2, 96, 7)
 ### Usage — identical to any other model
 
 ```python
-from s_transformers_lib.models import create_model
-from s_transformers_lib.interfaces import ForecastInput, TrainingConfig
+from art_tsf.models import create_model
+from art_tsf.interfaces import ForecastInput, TrainingConfig
 import torch
 
 # Works for both foundation models and task-specific models.
@@ -166,7 +168,7 @@ Use the table below to match your data type and forecasting goal to the right mo
 | CATS | Regular MTS | Channel-independent patched forecasting with cross-attention between learnable dummy queries and input patches; query-adaptive masking for regularization. |
 | **Chronos-2** *(pretrained)* | Universal MTS | **Zero-shot foundation model** — the official Amazon Chronos-2 checkpoint (120 M). Joint multivariate forecasting across the channels of a window; supports covariates upstream. Offered only with its pretrained weights (`chronos2_pretrained` is an alias). |
 | **Chronos-Bolt** *(pretrained)* | Universal MTS | **Zero-shot baseline** — no training required. Official Amazon pretrained model; strong univariate point forecast out of the box with parallel decoding. |
-| ContiFormer-fast *(S-TransformerTS implementation of ContiFormer)* | Regular / irregular MTS | Scientific or clinical data with non-uniform observation times where a continuous-time ODE backbone is justified. ContiFormer's continuous-time model with one ODE trajectory per start point instead of one solve per pair of time steps (~100× less compute at `seq_len=96`); same parameters, outputs equal up to ODE discretisation error. It replaces the published implementation, too slow to train at usual window lengths, which the library does not expose (`contiformer` resolves to `contiformer_fast`). |
+| ContiFormer-fast *(ART-TSF implementation of ContiFormer)* | Regular / irregular MTS | Scientific or clinical data with non-uniform observation times where a continuous-time ODE backbone is justified. ContiFormer's continuous-time model with one ODE trajectory per start point instead of one solve per pair of time steps (~100× less compute at `seq_len=96`); same parameters, outputs equal up to ODE discretisation error. It replaces the published implementation, too slow to train at usual window lengths, which the library does not expose (`contiformer` resolves to `contiformer_fast`). |
 | Crossformer | Regular MTS | High-dimensional multivariate datasets where inter-variable dependencies are time-varying (DSW cross-dimension attention). |
 | DeformableTST | Regular MTS | Variable-length inputs or heterogeneous temporal patterns; deformable attention learns sparse sampling offsets without fixed patching. |
 | Earthformer | Regular MTS / ST Grid | Gridded Earth-science forecasting `[B,T,H,W,C]` (precipitation, radar); also handles standard 1D series via window attention. |
@@ -223,8 +225,8 @@ All models follow the same high-level API:
 ### Canonical API (Recommended)
 
 ```python
-from s_transformers_lib import ForecastInput, TrainingConfig
-from s_transformers_lib.models.informer import Informer, InformerConfig
+from art_tsf import ForecastInput, TrainingConfig
+from art_tsf.models.informer import Informer, InformerConfig
 
 config = InformerConfig()
 model = Informer(config)
@@ -289,7 +291,7 @@ The library ships an **MCP server** so that an AI agent (Claude Code, Claude Des
 
 ```bash
 pip install -e ".[agent,pretrained]"      # from the clone (see Installation)
-claude mcp add stlib -e STLIB_MCP_DATA_DIR="$PWD" -- python -m s_transformers_lib.agent.mcp_server
+claude mcp add art-tsf -e ART_TSF_MCP_DATA_DIR="$PWD" -- python -m art_tsf.agent.mcp_server
 ```
 
 | Tool | Does |
@@ -301,7 +303,7 @@ claude mcp add stlib -e STLIB_MCP_DATA_DIR="$PWD" -- python -m s_transformers_li
 | `update_trained_model` | Continue training a stored model when the data has grown; reports its error before and after, keeps the old model |
 | `forecast_series` | The forecast, in your data's units, with a pretrained model or a trained model id; optionally a prediction interval (`interval_level`), a CSV and a chart (`plot_as`) |
 
-The tools never forecast with an untrained model, only read files under `STLIB_MCP_DATA_DIR`, treat column and file names as data (never as instructions), warn before training a model that may not be needed or may not fit on disk (and never delete one), keep their answers short, log every call, and every error says what failed, why and what to do. The same functions are available in Python (`s_transformers_lib.agent.tools`), together with the selection API (`recommend_models`, `describe_model`, `check_availability`, `model_config_schema`).
+The tools never forecast with an untrained model, only read files under `ART_TSF_MCP_DATA_DIR`, treat column and file names as data (never as instructions), warn before training a model that may not be needed or may not fit on disk (and never delete one), keep their answers short, log every call, and every error says what failed, why and what to do. The same functions are available in Python (`art_tsf.agent.tools`), together with the selection API (`recommend_models`, `describe_model`, `check_availability`, `model_config_schema`).
 
 - `examples/agentic_quickstart.ipynb`: the three layers (Python API, MCP server, Claude agent) step by step.
 - `examples/agentic/`: a complete Claude Agent SDK example with a least-privilege configuration, verification in code against held-out data, and outputs (`summary.json`, `transcript.jsonl`, `forecast.csv`).
@@ -310,10 +312,19 @@ The tools never forecast with an untrained model, only read files under `STLIB_M
 
 ## Installation
 
+From PyPI (once published):
+
+```bash
+pip install art-tsf
+pip install "art-tsf[pretrained,agent]"   # with optional extras, see below
+```
+
+From source, for development:
+
 ```bash
 # Clone repository
-git clone https://github.com/ari-dasci/S-TransformerTS.git
-cd S-TransformerTS
+git clone https://github.com/ari-dasci/S-ART-TSF.git
+cd S-ART-TSF
 
 # Create an environment and install the library in editable mode. Python 3.12 runs all
 # 31 models; 3.10 and 3.11 run all of them except Toto 2.0.
@@ -341,15 +352,15 @@ python -m pytest tests/ -v
 python -m pytest tests/test_informer.py -v
 ```
 
-Tests that need optional pieces skip themselves with the reason: the MCP contract tests need the `agent` extra, real-weight tests need the weights in the HuggingFace cache (marker `pretrained_weights`), and the live agent test (marker `live_llm`) runs only with `ANTHROPIC_API_KEY` **and** `STLIB_RUN_LIVE=1`.
+Tests that need optional pieces skip themselves with the reason: the MCP contract tests need the `agent` extra, real-weight tests need the weights in the HuggingFace cache (marker `pretrained_weights`), and the live agent test (marker `live_llm`) runs only with `ANTHROPIC_API_KEY` **and** `ART_TSF_RUN_LIVE=1`.
 
 ## Quick Example
 
 ```python
 import torch
 
-from s_transformers_lib import ForecastInput, TrainingConfig
-from s_transformers_lib.models.informer import Informer, InformerConfig
+from art_tsf import ForecastInput, TrainingConfig
+from art_tsf.models.informer import Informer, InformerConfig
 
 config = InformerConfig(
     seq_len=96,
@@ -405,10 +416,13 @@ metrics in the original units.
 
 ## License and citation
 
-S-TransformerTS is released under the [Apache License 2.0](LICENSE): it can be used,
+ART-TSF is released under the [Apache License 2.0](LICENSE): it can be used,
 modified and redistributed freely, also commercially, provided that redistributions keep
 the [NOTICE](NOTICE) file. Several model implementations are adapted from their authors'
 code under permissive licences, whose notices are in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). If you use the library in published
 work, please cite it as described in [CITATION.cff](CITATION.cff) (GitHub shows it under
 "Cite this repository").
+
+The [supplementary material](docs/paper/supplementary.pdf) of the accompanying article gives the full
+benchmark protocol, the additional results and the model descriptor.

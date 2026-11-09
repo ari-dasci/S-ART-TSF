@@ -1,6 +1,6 @@
 ## Model-Specific Notes and Peculiarities
 
-High-level best-case scenarios are summarized in [README.md](https://github.com/ari-dasci/S-TransformerTS/blob/main/README.md) under Quick Model Selection. This document focuses on technical notes, papers, and reference repositories.
+High-level best-case scenarios are summarized in [README.md](https://github.com/ari-dasci/S-ART-TSF/blob/main/README.md) under Quick Model Selection. This document focuses on technical notes, papers, and reference repositories.
 Recurring terminology and abbreviations are defined in [glossary.md](glossary.md).
 
 ### AirFormer
@@ -53,7 +53,7 @@ Recurring terminology and abbreviations are defined in [glossary.md](glossary.md
 - **Pretrained foundation model, zero-shot.** The library wraps the official `Chronos2Pipeline` (`chronos-forecasting>=2.0`) with the official weights `amazon/chronos-2` (120 M parameters); it is not a re-implementation and `fit()` is a no-op. There is no from-scratch variant.
 - By default the channels of each window are forecast **jointly** (`multivariate=True`), so group attention shares information across them; `multivariate=False` forecasts every channel independently.
 - The point forecast is the median (0.5 quantile). Checkpoint limits (from its `config.json`): context up to 8192 steps, 1024 steps predicted natively.
-- Install: `pip install "s-transformers-lib[pretrained]"`. Weights (about 0.5 GB) download on the first `predict()`.
+- Install: `pip install "art-tsf[pretrained]"`. Weights (about 0.5 GB) download on the first `predict()`.
 
 ### Chronos-Bolt
 - [Paper](https://arxiv.org/abs/2403.07815) — *Chronos: Learning the Language of Time Series* (Abdul Fatir Ansari et al., TMLR 2024). Chronos-Bolt is Amazon's faster follow-up of Chronos and the predecessor of Chronos-2; it has no separate paper.
@@ -154,7 +154,7 @@ Recurring terminology and abbreviations are defined in [glossary.md](glossary.md
 - Calendar features: pass `x_mark` / `y_mark` built with `lag_llama_time_features(dates)`; without them they are zeros (the model never saw that in training) and a warning is issued.
 - Quantiles: `return_quantiles=True` gives the Student-t quantiles of each step (greedy) or the quantiles of the sample paths.
 - Before October 2026 the wrapper used the wrong number of heads, lags shifted by one step, no calendar features, a different scaler and the wrong output head, and its forecasts were far off; results produced with it should be discarded.
-- Install: `pip install "s-transformers-lib[pretrained]"` (needs `safetensors` and `huggingface_hub`).
+- Install: `pip install "art-tsf[pretrained]"` (needs `safetensors` and `huggingface_hub`).
 
 ### MultiPatchFormer
 - [Paper](https://www.nature.com/articles/s41598-024-82417-4) — *A multiscale model for multivariate time series forecasting* (Vahid Naghashi et al., 2025).
