@@ -10,9 +10,9 @@ import pytest
 import torch
 import torch.nn as nn
 
-from s_transformers_lib.models.spacetimeformer.config import SpacetimeformerConfig
-from s_transformers_lib.models.spacetimeformer.model import Spacetimeformer
-from s_transformers_lib.models.spacetimeformer.embed import (
+from art_tsf.models.spacetimeformer.config import SpacetimeformerConfig
+from art_tsf.models.spacetimeformer.model import Spacetimeformer
+from art_tsf.models.spacetimeformer.embed import (
     Time2Vec,
     ConvBlock,
     Normalization,
@@ -20,7 +20,7 @@ from s_transformers_lib.models.spacetimeformer.embed import (
     flatten_spatiotemporal,
     fold_for_pred,
 )
-from s_transformers_lib.models.spacetimeformer.attention import (
+from art_tsf.models.spacetimeformer.attention import (
     FullAttention,
     AttentionLayer,
     localize,
@@ -30,8 +30,8 @@ from s_transformers_lib.models.spacetimeformer.attention import (
     make_self_mask_from_seq,
     make_cross_mask_from_seq,
 )
-from s_transformers_lib.models.spacetimeformer.encoder import EncoderLayer, Encoder
-from s_transformers_lib.models.spacetimeformer.decoder import DecoderLayer, Decoder
+from art_tsf.models.spacetimeformer.encoder import EncoderLayer, Encoder
+from art_tsf.models.spacetimeformer.decoder import DecoderLayer, Decoder
 
 
 # =====================================================================

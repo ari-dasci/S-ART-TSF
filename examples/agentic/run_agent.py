@@ -1,9 +1,9 @@
-"""Ask a Claude agent to forecast a CSV through s-transformers-lib's MCP server, then verify it.
+"""Ask a Claude agent to forecast a CSV through the MCP server of ART-TSF, then verify it.
 
 The script is the *host* of an agentic pipeline:
 
 1. It starts Claude (through the Claude Agent SDK) with exactly one MCP server,
-   ``stlib`` (``python -m s_transformers_lib.agent.mcp_server``), and no other
+   ``art-tsf`` (``python -m art_tsf.agent.mcp_server``), and no other
    tool: no shell, no file access, no web.
 2. It gives Claude a task ("forecast the next 14 days of store_sales.csv") and
    the instructions in ``system_prompt.md``. Claude decides which tools to call;
@@ -18,11 +18,11 @@ exactly the expected tools; if not, it stops.
 
 Usage::
 
-    export ANTHROPIC_API_KEY=...            # or: --api-key-file ~/.config/stlib/anthropic_key
+    export ANTHROPIC_API_KEY=...            # or: --api-key-file ~/.config/art-tsf/anthropic_key
     python examples/agentic/run_agent.py    # demo data, verified against a holdout
     python examples/agentic/run_agent.py --csv my_data.csv --horizon 30 --columns sales
 
-Requires ``pip install "s-transformers-lib[agent-example]"`` (MCP server,
+Requires ``pip install "art-tsf[agent-example]"`` (MCP server,
 pretrained models and the Claude Agent SDK, which bundles the Claude Code CLI).
 """
 
@@ -44,10 +44,10 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from s_transformers_lib.agent.tools import TOOL_NAMES
+from art_tsf.agent.tools import TOOL_NAMES
 
 HERE = Path(__file__).resolve().parent
-SERVER_NAME = "stlib"
+SERVER_NAME = "art-tsf"
 #: The server's tools, as Claude Code names them (mcp__<server>__<tool>).
 TOOLS = [f"mcp__{SERVER_NAME}__{name}" for name in TOOL_NAMES]
 DEFAULT_MODEL = "claude-sonnet-5-5"
@@ -76,7 +76,7 @@ def server_env(data_dir: Path, offline: bool) -> dict[str, str]:
         Variables merged over the inherited environment.
     """
     env = {
-        "STLIB_MCP_DATA_DIR": str(data_dir),
+        "ART_TSF_MCP_DATA_DIR": str(data_dir),
         "ANTHROPIC_API_KEY": "",  # the server never talks to the API
         "HF_TOKEN": "",           # the pretrained weights used here are public
     }
@@ -121,7 +121,7 @@ def build_options(
             SERVER_NAME: {
                 "type": "stdio",
                 "command": sys.executable,
-                "args": ["-m", "s_transformers_lib.agent.mcp_server"],
+                "args": ["-m", "art_tsf.agent.mcp_server"],
                 "env": server_env(data_dir, offline),
             }
         },
@@ -373,7 +373,7 @@ def verify_run(
     Returns:
         A :class:`Verification`.
     """
-    from s_transformers_lib import capabilities  # noqa: PLC0415
+    from art_tsf import capabilities  # noqa: PLC0415
 
     checks: list[Check] = []
     init = next((r for r in records if r["type"] == "init"), {})
@@ -382,7 +382,7 @@ def verify_run(
 
     calls = extract_tool_calls(records)
     foreign = sorted({c.name for c in calls if c.name not in TOOLS})
-    checks.append(Check("only_stlib_tools", not foreign, f"foreign tools: {foreign}" if foreign else f"{len(calls)} calls"))
+    checks.append(Check("only_art_tsf_tools", not foreign, f"foreign tools: {foreign}" if foreign else f"{len(calls)} calls"))
 
     result = next((r for r in reversed(records) if r["type"] == "result"), {})
     finished = result.get("subtype") == "success" and not result.get("is_error")
@@ -457,7 +457,7 @@ def _versions() -> dict[str, str]:
     from importlib.metadata import PackageNotFoundError, version  # noqa: PLC0415
 
     out = {"python": sys.version.split()[0]}
-    for package in ("s-transformers-lib", "claude-agent-sdk", "mcp", "chronos-forecasting", "torch"):
+    for package in ("art-tsf", "claude-agent-sdk", "mcp", "chronos-forecasting", "torch"):
         try:
             out[package] = version(package)
         except PackageNotFoundError:

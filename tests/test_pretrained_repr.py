@@ -7,8 +7,8 @@ weights: the checkpoint size is simulated.
 
 import pytest
 
-from s_transformers_lib import capabilities, list_models
-from s_transformers_lib.models import create_model
+from art_tsf import capabilities, list_models
+from art_tsf.models import create_model
 
 PRETRAINED = [m for m in list_models() if capabilities(m).is_pretrained_zeroshot]
 

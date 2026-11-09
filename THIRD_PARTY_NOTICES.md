@@ -1,11 +1,11 @@
 # Third-party notices
 
-Several model implementations in `s_transformers_lib/models/` are adapted from the
+Several model implementations in `art_tsf/models/` are adapted from the
 reference code released by their authors or from the Time-Series-Library collection.
 Those works are distributed under permissive licences that require their copyright
 notices and licence terms to accompany any copy, which this file provides.
 
-S-TransformerTS itself is licensed under the Apache License 2.0 (`LICENSE`); the
+ART-TSF itself is licensed under the Apache License 2.0 (`LICENSE`); the
 pretrained weights of Chronos-2, Chronos-Bolt, Lag-Llama, TimesFM and Toto 2.0 are
 downloaded from their authors' repositories at run time under their own licences and are
 not redistributed with the library. Those licences are Apache-2.0, except the default
@@ -16,7 +16,7 @@ Non-Commercial License v1.0**: non-commercial, non-production use only. TimesFM 
 
 ## Origins by model
 
-| Model (`s_transformers_lib/models/...`) | Adapted from | Licence |
+| Model (`art_tsf/models/...`) | Adapted from | Licence |
 |---|---|---|
 | `autoformer`, `informer`, `nonstationary_transformer`, `transformer`, `timexer`, `multipatchformer` | [thuml/Time-Series-Library](https://github.com/thuml/Time-Series-Library) | MIT |
 | `autoformer` | [thuml/Autoformer](https://github.com/thuml/Autoformer) | MIT |

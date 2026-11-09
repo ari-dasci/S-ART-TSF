@@ -1,6 +1,6 @@
 [project]
-name = "s-transformers-lib"
-version = "0.1.0"
+name = "art-tsf"
+version = "1.0.0"
 description = "Unified sklearn-style API for 31 transformer models for time-series forecasting (26 trained from scratch, 5 pretrained foundation models), with an MCP server for AI agents."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -24,8 +24,13 @@ dependencies = [
     "scipy>=1.10",   # ETSformer (scipy.fftpack.next_fast_len)
 ]
 
+[project.urls]
+Homepage = "https://github.com/ari-dasci/S-ART-TSF"
+Documentation = "https://art-tsf.readthedocs.io"
+Repository = "https://github.com/ari-dasci/S-ART-TSF"
+
 [project.optional-dependencies]
-# MCP server for AI agents (s-transformers-mcp). Capabilities, schemas, model
+# MCP server for AI agents (art-tsf-mcp). Capabilities, schemas, model
 # cards and selection live in the dependency-light core; only the server needs
 # this. mcp 2.x renamed FastMCP to MCPServer: the server targets 2.x.
 # matplotlib draws the forecast charts (forecast_series(plot_as=...)).
@@ -49,7 +54,7 @@ pretrained = [
 # Everything the agentic example (examples/agentic/) needs: the MCP server, the
 # pretrained models and the Claude Agent SDK (which bundles the Claude Code CLI).
 agent-example = [
-    "s-transformers-lib[agent,pretrained]",
+    "art-tsf[agent,pretrained]",
     "claude-agent-sdk>=0.2.166,<0.3",
 ]
 
@@ -69,14 +74,14 @@ docs = [
 ]
 
 [project.scripts]
-s-transformers-mcp = "s_transformers_lib.agent.mcp_server:main"
+art-tsf-mcp = "art_tsf.agent.mcp_server:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["s_transformers_lib"]
+packages = ["art_tsf"]
 
 # ---------------------------------------------------------------------------
 # UV
@@ -91,6 +96,6 @@ extra-index-url = ["https://download.pytorch.org/whl/cu124"]
 testpaths = ["tests"]
 pythonpath = ["."]
 markers = [
-    "live_llm: calls a real LLM through the Claude Agent SDK (costs money; also needs ANTHROPIC_API_KEY and STLIB_RUN_LIVE=1)",
+    "live_llm: calls a real LLM through the Claude Agent SDK (costs money; also needs ANTHROPIC_API_KEY and ART_TSF_RUN_LIVE=1)",
     "pretrained_weights: loads real pretrained weights from the HuggingFace cache",
 ]

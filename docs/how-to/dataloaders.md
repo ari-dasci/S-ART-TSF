@@ -4,7 +4,7 @@ Use `create_dataloaders` to turn a raw array into train / val / test loaders wit
 temporal split.
 
 ```python
-from s_transformers_lib.data.datasets import create_dataloaders
+from art_tsf.data.datasets import create_dataloaders
 
 train, val, test = create_dataloaders(
     data,                 # (total_len, n_features)

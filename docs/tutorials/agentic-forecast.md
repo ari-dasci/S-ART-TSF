@@ -11,11 +11,11 @@ are the notebook `examples/agentic_quickstart.ipynb` and the example `examples/a
 ## 1. Install
 
 ```bash
-pip install "s-transformers-lib[agent-example] @ git+https://github.com/ari-dasci/S-TransformerTS.git"
+pip install "art-tsf[agent-example] @ git+https://github.com/ari-dasci/S-ART-TSF.git"
 ```
 
 (From a clone: `pip install -e ".[agent-example]"`; once the package is on PyPI,
-`pip install "s-transformers-lib[agent-example]"`.)
+`pip install "art-tsf[agent-example]"`.)
 
 | Extra | Installs | Needed for |
 |---|---|---|
@@ -25,14 +25,14 @@ pip install "s-transformers-lib[agent-example] @ git+https://github.com/ari-dasc
 
 ## 2. The tools, as Python functions
 
-The server is a thin layer over `s_transformers_lib.agent.tools`, so you can try every tool
-without an agent. They read CSV files only from one folder, `STLIB_MCP_DATA_DIR`:
+The server is a thin layer over `art_tsf.agent.tools`, so you can try every tool
+without an agent. They read CSV files only from one folder, `ART_TSF_MCP_DATA_DIR`:
 
 ```python
 import os
-from s_transformers_lib.agent import tools
+from art_tsf.agent import tools
 
-os.environ["STLIB_MCP_DATA_DIR"] = "examples/agentic/data"
+os.environ["ART_TSF_MCP_DATA_DIR"] = "examples/agentic/data"
 
 tools.inspect_csv("store_sales.csv")
 # {'n_rows': 365, 'numeric_columns': ['store_a', 'store_b'], 'timestamp_column': 'date',
@@ -69,8 +69,8 @@ library (both under `forecasts/`).
 ## 3. The MCP server
 
 ```bash
-STLIB_MCP_DATA_DIR=/path/to/csv/folder s-transformers-mcp
-# or: python -m s_transformers_lib.agent.mcp_server
+ART_TSF_MCP_DATA_DIR=/path/to/csv/folder art-tsf-mcp
+# or: python -m art_tsf.agent.mcp_server
 ```
 
 | Tool | Does | Read-only |
@@ -88,21 +88,21 @@ STLIB_MCP_DATA_DIR=/path/to/csv/folder s-transformers-mcp
 | `list_trained_models` | trained models stored on the server, their size and the free disk | yes |
 | `forecast_series` | the forecast with a pretrained name or a trained id, optionally with a prediction interval, saved to `forecasts/` and drawn as a chart; a summary plus a saved CSV when it has more than 500 values | no |
 
-It also offers three resources (`stlib://models`, `stlib://models/{name}`, `stlib://capabilities`)
+It also offers three resources (`art-tsf://models`, `art-tsf://models/{name}`, `art-tsf://capabilities`)
 and one prompt, `forecast_csv_workflow`.
 
 Columns can be named or given by position (`"#3"`), which helps with long or unusual names. Every
-call is appended to `.stlib_mcp/audit.jsonl` in the data directory (`STLIB_MCP_AUDIT_LOG` sets
+call is appended to `.art_tsf_mcp/audit.jsonl` in the data directory (`ART_TSF_MCP_AUDIT_LOG` sets
 another file or `off`).
 
 ### Use it from Claude Code
 
 ```bash
 cd /path/to/csv/folder
-claude mcp add stlib -e STLIB_MCP_DATA_DIR="$PWD" -- python -m s_transformers_lib.agent.mcp_server
+claude mcp add art-tsf -e ART_TSF_MCP_DATA_DIR="$PWD" -- python -m art_tsf.agent.mcp_server
 ```
 
-Then ask: *"Forecast the next 30 days of sales.csv with the stlib tools and save the result."*
+Then ask: *"Forecast the next 30 days of sales.csv with the art-tsf tools and save the result."*
 
 ### Use it from Claude Desktop
 
@@ -111,10 +111,10 @@ Add to `claude_desktop_config.json` (absolute paths):
 ```json
 {
   "mcpServers": {
-    "stlib": {
+    "art-tsf": {
       "command": "/path/to/python",
-      "args": ["-m", "s_transformers_lib.agent.mcp_server"],
-      "env": {"STLIB_MCP_DATA_DIR": "/path/to/csv/folder"}
+      "args": ["-m", "art_tsf.agent.mcp_server"],
+      "env": {"ART_TSF_MCP_DATA_DIR": "/path/to/csv/folder"}
     }
   }
 }
@@ -132,15 +132,15 @@ import sys
 options = ClaudeAgentOptions(
     model="claude-sonnet-5-5",
     system_prompt=open("examples/agentic/system_prompt.md").read(),
-    mcp_servers={"stlib": {
+    mcp_servers={"art-tsf": {
         "type": "stdio",
         "command": sys.executable,
-        "args": ["-m", "s_transformers_lib.agent.mcp_server"],
-        "env": {"STLIB_MCP_DATA_DIR": "/path/to/data", "ANTHROPIC_API_KEY": "", "HF_TOKEN": ""},
+        "args": ["-m", "art_tsf.agent.mcp_server"],
+        "env": {"ART_TSF_MCP_DATA_DIR": "/path/to/data", "ANTHROPIC_API_KEY": "", "HF_TOKEN": ""},
     }},
     strict_mcp_config=True,          # only this server
     tools=[],                        # no built-in tools: no shell, files or web
-    allowed_tools=[f"mcp__stlib__{t}" for t in (
+    allowed_tools=[f"mcp__art-tsf__{t}" for t in (
         "list_models", "describe_model", "recommend_models",
         "inspect_csv", "compare_models", "forecast_series")],
     permission_mode="dontAsk",       # anything else is denied

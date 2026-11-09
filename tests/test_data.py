@@ -9,7 +9,7 @@ from typing import Dict
 # =========================================================================== #
 #                                METRICS                                       #
 # =========================================================================== #
-from s_transformers_lib.data.metrics import mse, mae, rmse, mape, smape, mase, compute_all_metrics
+from art_tsf.data.metrics import mse, mae, rmse, mape, smape, mase, compute_all_metrics
 
 
 class TestMSE:
@@ -99,7 +99,7 @@ class TestComputeAllMetrics:
 # =========================================================================== #
 #                                SCALERS                                       #
 # =========================================================================== #
-from s_transformers_lib.data.scalers import StandardScaler, MinMaxScaler, RobustScaler
+from art_tsf.data.scalers import StandardScaler, MinMaxScaler, RobustScaler
 
 
 class TestStandardScaler:
@@ -211,7 +211,7 @@ class TestRobustScaler:
 # =========================================================================== #
 #                                 REVIN                                        #
 # =========================================================================== #
-from s_transformers_lib.data.revin import RevIN
+from art_tsf.data.revin import RevIN
 
 
 class TestRevIN:
@@ -269,7 +269,7 @@ class TestRevIN:
 # =========================================================================== #
 #                            TIME FEATURES                                     #
 # =========================================================================== #
-from s_transformers_lib.data.time_features import (
+from art_tsf.data.time_features import (
     FREQ_MAP, extract_time_features, cyclical_encode, Time2Vec,
 )
 
@@ -363,7 +363,7 @@ class TestTime2Vec:
 # =========================================================================== #
 #                               MASKING                                        #
 # =========================================================================== #
-from s_transformers_lib.data.masking import (
+from art_tsf.data.masking import (
     create_padding_mask, create_nan_mask, combine_masks, to_attention_mask,
 )
 
@@ -436,7 +436,7 @@ class TestToAttentionMask:
 # =========================================================================== #
 #                              IMPUTATION                                      #
 # =========================================================================== #
-from s_transformers_lib.data.imputation import zero_fill, mean_fill, forward_fill, linear_interpolate
+from art_tsf.data.imputation import zero_fill, mean_fill, forward_fill, linear_interpolate
 
 
 class TestZeroFill:
@@ -506,7 +506,7 @@ class TestLinearInterpolate:
 # =========================================================================== #
 #                              DATASETS                                        #
 # =========================================================================== #
-from s_transformers_lib.data.datasets import TimeSeriesDataset, create_dataloaders
+from art_tsf.data.datasets import TimeSeriesDataset, create_dataloaders
 
 
 class TestTimeSeriesDataset:
@@ -619,29 +619,29 @@ class TestPackageImports:
     """Verify that all public symbols are accessible from ``src.data``."""
 
     def test_metrics(self):
-        from s_transformers_lib.data import mse, mae, rmse, mape, smape, mase, compute_all_metrics
+        from art_tsf.data import mse, mae, rmse, mape, smape, mase, compute_all_metrics
         assert callable(mse)
 
     def test_scalers(self):
-        from s_transformers_lib.data import StandardScaler, MinMaxScaler, RobustScaler
+        from art_tsf.data import StandardScaler, MinMaxScaler, RobustScaler
         assert StandardScaler is not None
 
     def test_revin(self):
-        from s_transformers_lib.data import RevIN
+        from art_tsf.data import RevIN
         assert RevIN is not None
 
     def test_time_features(self):
-        from s_transformers_lib.data import FREQ_MAP, extract_time_features, cyclical_encode, Time2Vec
+        from art_tsf.data import FREQ_MAP, extract_time_features, cyclical_encode, Time2Vec
         assert isinstance(FREQ_MAP, dict)
 
     def test_masking(self):
-        from s_transformers_lib.data import create_padding_mask, create_nan_mask, combine_masks, to_attention_mask
+        from art_tsf.data import create_padding_mask, create_nan_mask, combine_masks, to_attention_mask
         assert callable(create_padding_mask)
 
     def test_imputation(self):
-        from s_transformers_lib.data import zero_fill, mean_fill, forward_fill, linear_interpolate
+        from art_tsf.data import zero_fill, mean_fill, forward_fill, linear_interpolate
         assert callable(zero_fill)
 
     def test_datasets(self):
-        from s_transformers_lib.data import TimeSeriesDataset, create_dataloaders
+        from art_tsf.data import TimeSeriesDataset, create_dataloaders
         assert callable(create_dataloaders)

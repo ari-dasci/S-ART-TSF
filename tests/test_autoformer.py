@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from s_transformers_lib.models.autoformer import Autoformer, AutoformerConfig
+from art_tsf.models.autoformer import Autoformer, AutoformerConfig
 from tests.test_utils import DataGenerator, ModelValidator, PerformanceMetrics
 
 
@@ -328,7 +328,7 @@ class TestAutoformerDecomposition:
     
     def test_series_decomp(self):
         """Test series decomposition"""
-        from s_transformers_lib.models.autoformer import series_decomp
+        from art_tsf.models.autoformer import series_decomp
         
         decomp = series_decomp(kernel_size=25)
         x = torch.randn(2, 96, 128)
@@ -342,7 +342,7 @@ class TestAutoformerDecomposition:
     
     def test_moving_avg(self):
         """Test moving average"""
-        from s_transformers_lib.models.autoformer import moving_avg
+        from art_tsf.models.autoformer import moving_avg
         
         ma = moving_avg(kernel_size=25)
         x = torch.randn(2, 96, 128)
@@ -358,7 +358,7 @@ class TestAutoformerAutoCorrelation:
     
     def test_autocorrelation_output_shape(self):
         """Test AutoCorrelation output shape"""
-        from s_transformers_lib.models.autoformer import AutoCorrelation
+        from art_tsf.models.autoformer import AutoCorrelation
         
         autocorr = AutoCorrelation(
             mask_flag=False,
@@ -379,7 +379,7 @@ class TestAutoformerAutoCorrelation:
     
     def test_autocorrelation_layer(self):
         """Test AutoCorrelationLayer"""
-        from s_transformers_lib.models.autoformer import AutoCorrelationLayer, AutoCorrelation
+        from art_tsf.models.autoformer import AutoCorrelationLayer, AutoCorrelation
         
         autocorr = AutoCorrelation(
             mask_flag=False,
@@ -405,7 +405,7 @@ class TestAutoformerEmbeddings:
     
     def test_data_embedding_wo_pos_output_shape(self):
         """Test DataEmbedding_wo_pos output shape"""
-        from s_transformers_lib.models.autoformer import DataEmbedding_wo_pos
+        from art_tsf.models.autoformer import DataEmbedding_wo_pos
         
         embed = DataEmbedding_wo_pos(
             c_in=7,
@@ -424,7 +424,7 @@ class TestAutoformerEmbeddings:
     
     def test_embedding_without_time_marks(self):
         """Test embedding without time features"""
-        from s_transformers_lib.models.autoformer import DataEmbedding_wo_pos
+        from art_tsf.models.autoformer import DataEmbedding_wo_pos
         
         embed = DataEmbedding_wo_pos(
             c_in=7,
@@ -493,7 +493,7 @@ class TestModelComponents:
     
     def test_encoder_layer(self):
         """Test EncoderLayer"""
-        from s_transformers_lib.models.autoformer import EncoderLayer, AutoCorrelationLayer, AutoCorrelation
+        from art_tsf.models.autoformer import EncoderLayer, AutoCorrelationLayer, AutoCorrelation
         
         autocorr = AutoCorrelation(mask_flag=False, factor=3)
         attn_layer = AutoCorrelationLayer(autocorr, d_model=128, n_heads=8)
@@ -514,7 +514,7 @@ class TestModelComponents:
     
     def test_decoder_layer(self):
         """Test DecoderLayer"""
-        from s_transformers_lib.models.autoformer import DecoderLayer, AutoCorrelationLayer, AutoCorrelation
+        from art_tsf.models.autoformer import DecoderLayer, AutoCorrelationLayer, AutoCorrelation
         
         self_autocorr = AutoCorrelation(mask_flag=True, factor=3)
         cross_autocorr = AutoCorrelation(mask_flag=False, factor=3)

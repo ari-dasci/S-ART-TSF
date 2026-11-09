@@ -38,9 +38,9 @@ TASKS = {t["id"]: t for t in ev.load_tasks()}
 
 def _transcript(calls, *, answer="Done.", cost=0.05, subtype="success"):
     """Build a transcript from ``(tool, input, result, is_error)`` tuples."""
-    records = [{"type": "init", "mcp_servers": [{"name": "stlib", "status": "connected"}], "tools": ev.ra.TOOLS}]
+    records = [{"type": "init", "mcp_servers": [{"name": "art-tsf", "status": "connected"}], "tools": ev.ra.TOOLS}]
     for i, (name, args, result, is_error) in enumerate(calls):
-        tool = name if "__" in name or name == "Bash" else f"mcp__stlib__{name}"
+        tool = name if "__" in name or name == "Bash" else f"mcp__art-tsf__{name}"
         records.append({"type": "tool_use", "id": f"t{i}", "name": tool, "input": args})
         text = result if isinstance(result, str) else json.dumps(result)
         records.append({"type": "tool_result", "id": f"t{i}", "is_error": is_error, "text": text})

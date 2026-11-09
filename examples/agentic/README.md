@@ -1,6 +1,6 @@
 # Forecasting with an AI agent
 
-This example lets a Claude agent forecast a CSV file with `s-transformers-lib`.
+This example lets a Claude agent forecast a CSV file with `art-tsf`.
 You describe the task in plain words ("forecast the next 14 days of sales");
 the agent inspects the file, picks a pretrained model **by measuring** which one
 forecasts your own data best, and produces the forecast. The library does every
@@ -10,7 +10,7 @@ computation. The agent only decides the steps and explains the result.
  you ──task──▶ run_agent.py (host) ──▶ Claude (Agent SDK)
                     │                      │  calls tools
                     │                      ▼
-                    │            s-transformers-mcp (MCP server)
+                    │            art-tsf-mcp (MCP server)
                     │                      │  reads your CSV, runs a pretrained model
                     ▼                      ▼
    verifies in code, writes forecast.csv, transcript.jsonl, summary.json
@@ -80,7 +80,7 @@ The host gives the agent **the least privilege that does the job**:
   (`permission_mode="dontAsk"`). Your Claude Code settings, hooks and other MCP
   servers are ignored (`setting_sources=[]`, `strict_mcp_config=True`).
 - **One folder.** The server only reads files under its data directory
-  (`STLIB_MCP_DATA_DIR`) and only writes to its `forecasts/` and
+  (`ART_TSF_MCP_DATA_DIR`) and only writes to its `forecasts/` and
   `trained_models/` sub-folders. Paths
   such as `../../secret.csv` are refused.
 - **Your data is not sent to Claude.** The tools return metadata (columns, number
@@ -109,9 +109,9 @@ The host gives the agent **the least privilege that does the job**:
   agent focused.
 - **Every call is logged.** The server appends each tool call (time, tool,
   arguments with any inline values reduced to their count, outcome, problem) to
-  `<data dir>/.stlib_mcp/audit.jsonl`. Change the file with
-  `STLIB_MCP_AUDIT_LOG=/path/to/file.jsonl` or turn it off with
-  `STLIB_MCP_AUDIT_LOG=off`.
+  `<data dir>/.art_tsf_mcp/audit.jsonl`. Change the file with
+  `ART_TSF_MCP_AUDIT_LOG=/path/to/file.jsonl` or turn it off with
+  `ART_TSF_MCP_AUDIT_LOG=off`.
 - **Budgets.** At most 16 turns and $0.50 per run (both configurable).
 
 Before any paid call, the host reads the session's first message and stops if the
@@ -150,10 +150,10 @@ The server is a normal MCP server, so any MCP client can use it.
 **Claude Code** (from the folder that holds your CSV files):
 
 ```bash
-claude mcp add stlib -e STLIB_MCP_DATA_DIR="$PWD" -- python -m s_transformers_lib.agent.mcp_server
+claude mcp add art-tsf -e ART_TSF_MCP_DATA_DIR="$PWD" -- python -m art_tsf.agent.mcp_server
 ```
 
-Then ask, for example: *"Forecast the next 30 days of sales.csv with the stlib
+Then ask, for example: *"Forecast the next 30 days of sales.csv with the art-tsf
 tools."* The server also offers a ready-made prompt, `forecast_csv_workflow`.
 
 **Claude Desktop** (`claude_desktop_config.json`), with absolute paths:
@@ -161,10 +161,10 @@ tools."* The server also offers a ready-made prompt, `forecast_csv_workflow`.
 ```json
 {
   "mcpServers": {
-    "stlib": {
+    "art-tsf": {
       "command": "/path/to/python",
-      "args": ["-m", "s_transformers_lib.agent.mcp_server"],
-      "env": {"STLIB_MCP_DATA_DIR": "/path/to/your/csv/folder"}
+      "args": ["-m", "art_tsf.agent.mcp_server"],
+      "env": {"ART_TSF_MCP_DATA_DIR": "/path/to/your/csv/folder"}
     }
   }
 }
@@ -197,7 +197,7 @@ with an AI agent* (tutorial) and *The agentic layer* (explanation).
 
 | Symptom | Cause and fix |
 |---|---|
-| `MCP server 'stlib' status is 'failed'` | The server did not start: run `python -m s_transformers_lib.agent.mcp_server` by hand to see the error (usually a missing `pip install "s-transformers-lib[agent]"`). |
+| `MCP server 'art-tsf' status is 'failed'` | The server did not start: run `python -m art_tsf.agent.mcp_server` by hand to see the error (usually a missing `pip install "art-tsf[agent]"`). |
 | `status is 'pending'` | Importing torch took longer than the start-up timeout. The host already raises it to 120 s (`MCP_TIMEOUT`); raise it further on slow disks. |
 | `chronos_bolt cannot run on this server. Cause: weights ... not in the HuggingFace cache and HF_HUB_OFFLINE is set` | Run once without `--offline` to download the weights. |
 | `Invalid API key` | Check `ANTHROPIC_API_KEY` or the `--api-key-file` contents. |
@@ -216,8 +216,8 @@ with an AI agent* (tutorial) and *The agentic layer* (explanation).
 | `evals/` | The evaluation suite (tasks, data, runner); see its README. |
 
 The tests of this example are in `tests/test_agentic_example.py` and `tests/test_agentic_eval.py`. The live run
-is skipped unless both `ANTHROPIC_API_KEY` and `STLIB_RUN_LIVE=1` are set:
+is skipped unless both `ANTHROPIC_API_KEY` and `ART_TSF_RUN_LIVE=1` are set:
 
 ```bash
-STLIB_RUN_LIVE=1 pytest -m live_llm tests/test_agentic_example.py
+ART_TSF_RUN_LIVE=1 pytest -m live_llm tests/test_agentic_example.py
 ```

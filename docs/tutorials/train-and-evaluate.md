@@ -9,7 +9,7 @@ all with library utilities.
 train / val / test loaders:
 
 ```python
-from s_transformers_lib.data.datasets import create_dataloaders
+from art_tsf.data.datasets import create_dataloaders
 
 train_loader, val_loader, test_loader = create_dataloaders(
     data,                 # (total_len, n_features)
@@ -24,8 +24,8 @@ train_loader, val_loader, test_loader = create_dataloaders(
 ## 2. Train
 
 ```python
-from s_transformers_lib.models import create_model
-from s_transformers_lib.interfaces.forecasting import TrainingConfig
+from art_tsf.models import create_model
+from art_tsf.interfaces.forecasting import TrainingConfig
 
 model = create_model("itransformer")
 model.fit(train_loader, val_loader, training=TrainingConfig(epochs=20, device="cuda"))
@@ -37,7 +37,7 @@ Use the built-in metrics (all in original scale — inverse-transform before com
 scaled the inputs):
 
 ```python
-from s_transformers_lib.data.metrics import compute_all_metrics
+from art_tsf.data.metrics import compute_all_metrics
 
 # preds, targets: (n, pred_len, channels)
 metrics = compute_all_metrics(preds, targets)   # mse, mae, rmse, mape, smape

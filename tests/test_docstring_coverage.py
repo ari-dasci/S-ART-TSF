@@ -16,7 +16,7 @@ import ast
 import re
 from pathlib import Path
 
-PACKAGE = Path(__file__).resolve().parents[1] / "s_transformers_lib"
+PACKAGE = Path(__file__).resolve().parents[1] / "art_tsf"
 FILES = sorted(PACKAGE.rglob("*.py"))
 NUMPY_SECTION = re.compile(r"^\s*(Parameters|Returns|Raises|Attributes|Examples|Yields|Notes)\s*\n\s*-{3,}", re.M)
 

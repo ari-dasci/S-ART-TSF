@@ -4,15 +4,15 @@ import pytest
 import torch
 import torch.nn as nn
 
-from s_transformers_lib.models.pathformer import Pathformer, PathformerConfig
-from s_transformers_lib.models.pathformer.embed import RevIN, positional_encoding
-from s_transformers_lib.models.pathformer.attention import (
+from art_tsf.models.pathformer import Pathformer, PathformerConfig
+from art_tsf.models.pathformer.embed import RevIN, positional_encoding
+from art_tsf.models.pathformer.attention import (
     WeightGenerator,
     CustomLinear,
     IntraPatchAttention,
     InterPatchAttention,
 )
-from s_transformers_lib.models.pathformer.encoder import (
+from art_tsf.models.pathformer.encoder import (
     MovingAvg,
     SeriesDecompMulti,
     FourierLayer,

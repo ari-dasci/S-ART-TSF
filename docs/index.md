@@ -1,14 +1,14 @@
-# S-TransformerTS
+# ART-TSF
 
-A unified toolkit of **state-of-the-art transformer models for time-series forecasting**, exposed
+**ART-TSF** (Agent-Ready Transformers for Time Series Forecasting) is a unified toolkit of **state-of-the-art transformer models for time-series forecasting**, exposed
 through a single, consistent API.
 
 Every model, 31 in all, from classic encoder-decoder transformers to continuous-time ODE attention
 and pretrained foundation models, is created, trained, and queried the same way:
 
 ```python
-from s_transformers_lib.models import create_model
-from s_transformers_lib.interfaces.forecasting import ForecastInput, TrainingConfig
+from art_tsf.models import create_model
+from art_tsf.interfaces.forecasting import ForecastInput, TrainingConfig
 
 model = create_model("patchtst", config={"d_model": 256, "n_heads": 8, "d_ff": 512})
 model.fit(train_data, val_data, training=TrainingConfig(epochs=10, device="cuda"))
@@ -39,20 +39,20 @@ output.prediction  # (batch, pred_len, channels)
 ## Install
 
 ```bash
-pip install "s-transformers-lib @ git+https://github.com/ari-dasci/S-TransformerTS.git"
+pip install "art-tsf @ git+https://github.com/ari-dasci/S-ART-TSF.git"
 # with extras, e.g.:
-pip install "s-transformers-lib[pretrained,agent] @ git+https://github.com/ari-dasci/S-TransformerTS.git"
+pip install "art-tsf[pretrained,agent] @ git+https://github.com/ari-dasci/S-ART-TSF.git"
 ```
 
-The package is not on PyPI yet; once it is, `pip install s-transformers-lib` (and
-`pip install "s-transformers-lib[<extras>]"`) will do the same.
+The package is not on PyPI yet; once it is, `pip install art-tsf` (and
+`pip install "art-tsf[<extras>]"`) will do the same.
 
 Optional extras:
 
 | Extra | For |
 |---|---|
 | `pretrained` | the pretrained foundation models (`chronos2`, `chronos_bolt`, `lag_llama`) |
-| `agent` | the MCP server for AI agents (`s-transformers-mcp`) |
+| `agent` | the MCP server for AI agents (`art-tsf-mcp`) |
 | `agent-example` | the agentic example: `agent` + `pretrained` + the Claude Agent SDK |
 | `docs` | building this site |
 | `test` | running the test suite |

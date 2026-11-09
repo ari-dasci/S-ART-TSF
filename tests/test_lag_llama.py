@@ -16,9 +16,9 @@ import pandas as pd
 import pytest
 import torch
 
-from s_transformers_lib.interfaces.forecasting import ForecastInput
-from s_transformers_lib.models import create_model, get_config_class, list_models
-from s_transformers_lib.models.lag_llama import (
+from art_tsf.interfaces.forecasting import ForecastInput
+from art_tsf.models import create_model, get_config_class, list_models
+from art_tsf.models.lag_llama import (
     LagLlama,
     LagLlamaConfig,
     LagLlamaPretrained,

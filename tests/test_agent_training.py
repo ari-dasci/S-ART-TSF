@@ -1,4 +1,4 @@
-"""Tests for training through the agent tools (s_transformers_lib.agent.training).
+"""Tests for training through the agent tools (art_tsf.agent.training).
 
 Real models are trained on a tiny CSV on the CPU: the round trip (train, wait,
 forecast with the trained id), the refusals, cancellation, and a smoke test that
@@ -13,11 +13,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from s_transformers_lib import capabilities
-from s_transformers_lib.agent import tools
-from s_transformers_lib.agent import training as training_module
-from s_transformers_lib.agent.tools import AgentToolError
-from s_transformers_lib.agent.training import training_support
+from art_tsf import capabilities
+from art_tsf.agent import tools
+from art_tsf.agent import training as training_module
+from art_tsf.agent.tools import AgentToolError
+from art_tsf.agent.training import training_support
 
 
 @pytest.fixture
@@ -33,7 +33,7 @@ def data_dir(tmp_path, monkeypatch):
     })
     frame.to_csv(tmp_path / "sales.csv", index=False)
     monkeypatch.setenv(tools.DATA_DIR_ENV, str(tmp_path))
-    monkeypatch.setenv("STLIB_MCP_DEVICE", "cpu")
+    monkeypatch.setenv("ART_TSF_MCP_DEVICE", "cpu")
     return tmp_path
 
 

@@ -16,9 +16,9 @@ from pathlib import Path
 
 import mkdocs_gen_files
 
-# The importable package is `s_transformers_lib` and its directory sits at the
+# The importable package is `art_tsf` and its directory sits at the
 # repository root (no src-layout wrapper).
-ROOT_PACKAGE = "s_transformers_lib"
+ROOT_PACKAGE = "art_tsf"
 
 nav = mkdocs_gen_files.Nav()
 repo_root = Path(__file__).resolve().parent.parent

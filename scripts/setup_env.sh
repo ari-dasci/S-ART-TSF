@@ -32,7 +32,7 @@ command -v uv >/dev/null 2>&1 || {
 echo "[1/3] Creating Python 3.12 environment at ${VENV_DIR} ..."
 uv venv "${VENV_DIR}" --python 3.12
 
-echo "[2/3] Installing s-transformers-lib[${EXTRAS}] (editable; toto-models comes with 'pretrained') ..."
+echo "[2/3] Installing art-tsf[${EXTRAS}] (editable; toto-models comes with 'pretrained') ..."
 uv pip install --python "${VENV_DIR}/bin/python" -e ".[${EXTRAS}]"
 
 echo "[3/3] Installing TimesFM 3.0 from GitHub (not in the PyPI release of timesfm) ..."

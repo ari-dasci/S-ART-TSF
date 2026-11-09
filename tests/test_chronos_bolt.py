@@ -11,9 +11,9 @@ import numpy as np
 import pytest
 import torch
 
-from s_transformers_lib import capabilities
-from s_transformers_lib.models import create_model, get_config_class, list_models
-from s_transformers_lib.models.chronos_bolt import ChronoBoltConfig, ChronoBoltPretrained
+from art_tsf import capabilities
+from art_tsf.models import create_model, get_config_class, list_models
+from art_tsf.models.chronos_bolt import ChronoBoltConfig, ChronoBoltPretrained
 
 
 class TestChronosBoltConfig:

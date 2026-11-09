@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from s_transformers_lib import list_models
-from s_transformers_lib.agent.tools import TOOL_NAMES
-from s_transformers_lib.model_cards import load_model_docs
+from art_tsf import list_models
+from art_tsf.agent.tools import TOOL_NAMES
+from art_tsf.model_cards import load_model_docs
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC_FILES = [ROOT / "README.md", ROOT / "AGENTS.md", *sorted((ROOT / "docs").rglob("*.md"))]
@@ -29,7 +29,7 @@ def _notebook_code(path: Path) -> str:
 
 @pytest.mark.parametrize("path", DOC_FILES + NOTEBOOKS, ids=lambda p: str(p.relative_to(ROOT)))
 def test_no_imports_of_the_removed_src_package(path):
-    """The package is s_transformers_lib; ``src`` no longer exists."""
+    """The package is art_tsf; ``src`` no longer exists."""
     text = _notebook_code(path) if path.suffix == ".ipynb" else path.read_text(encoding="utf-8")
     assert not re.search(r"^\s*(from src[. ]|import src\b)", text, flags=re.M)
 
@@ -44,7 +44,7 @@ def test_every_model_has_a_complete_card():
 
 def test_pretrained_models_document_their_requirements():
     """Every pretrained wrapper lists its packages and weights (read by check_availability)."""
-    from s_transformers_lib import capabilities
+    from art_tsf import capabilities
 
     docs = load_model_docs()
     for name in list_models():

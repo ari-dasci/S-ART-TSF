@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from s_transformers_lib.models.earthformer import (
+from art_tsf.models.earthformer import (
     Earthformer,
     EarthformerConfig,
     # 3D modules
@@ -945,7 +945,7 @@ class TestModelValidator:
         ModelValidator.validate_gradients(model)
 
     def test_validate_config_missing_key(self):
-        from s_transformers_lib.interfaces.base_model import BaseTransformerModel
+        from art_tsf.interfaces.base_model import BaseTransformerModel
         with pytest.raises(ValueError, match="Missing required parameter"):
             BaseTransformerModel.__init__(
                 Earthformer.__new__(Earthformer),

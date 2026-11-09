@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from s_transformers_lib.models.basisformer import (
+from art_tsf.models.basisformer import (
     BasisFormer,
     BasisFormerConfig,
     ChannelCrossAttention,

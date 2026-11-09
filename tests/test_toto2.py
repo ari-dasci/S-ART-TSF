@@ -14,8 +14,8 @@ import numpy as np
 import pytest
 import torch
 
-from s_transformers_lib.models import create_model, get_config_class, list_models
-from s_transformers_lib.models.toto2 import Toto2, Toto2Config
+from art_tsf.models import create_model, get_config_class, list_models
+from art_tsf.models.toto2 import Toto2, Toto2Config
 
 
 class TestToto2Config:
@@ -39,7 +39,7 @@ class TestToto2Config:
 
 class TestToto2Capabilities:
     def test_declares_zeroshot_capabilities(self):
-        from s_transformers_lib.models.toto2.config import CAPABILITIES
+        from art_tsf.models.toto2.config import CAPABILITIES
 
         assert CAPABILITIES.family == "pretrained_zeroshot"
         assert CAPABILITIES.is_pretrained_zeroshot is True

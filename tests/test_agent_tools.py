@@ -1,4 +1,4 @@
-"""Tests for the agent tools (s_transformers_lib.agent.tools), without MCP or an LLM.
+"""Tests for the agent tools (art_tsf.agent.tools), without MCP or an LLM.
 
 The pretrained inference is replaced by a deterministic stub (seasonal
 persistence), so the tests check the tools' own logic: data loading, the
@@ -12,9 +12,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from s_transformers_lib.agent import tools
-from s_transformers_lib.agent.tools import AgentToolError
-from s_transformers_lib.availability import Availability
+from art_tsf.agent import tools
+from art_tsf.agent.tools import AgentToolError
+from art_tsf.availability import Availability
 
 
 @pytest.fixture
@@ -49,7 +49,7 @@ def stub_inference(monkeypatch):
         week = history[-7:]
         return np.vstack([week] * (horizon // 7 + 1))[:horizon], "cpu"
 
-    import s_transformers_lib.availability as availability_module
+    import art_tsf.availability as availability_module
 
     monkeypatch.setattr(tools, "check_availability", fake_availability)
     monkeypatch.setattr(availability_module, "check_availability", fake_availability)  # used by selection

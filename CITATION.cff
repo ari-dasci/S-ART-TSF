@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-message: "If you use S-TransformerTS, please cite it as below."
-title: "S-TransformerTS: a unified, agent-ready PyTorch library of transformer architectures for time series forecasting"
+message: "If you use ART-TSF, please cite it as below."
+title: "ART-TSF: a unified, agent-ready PyTorch library of transformer architectures for time series forecasting"
 type: software
 authors:
   - family-names: "Alonso-Ramos"
@@ -13,12 +13,15 @@ authors:
   - family-names: "Herrera-Poyatos"
     given-names: "Andrés"
     affiliation: "Department of Algebra, University of Granada"
+  - family-names: "Valle-Alonso"
+    given-names: "José Javier"
+    affiliation: "Repsol Technology Lab"
   - family-names: "Herrera"
     given-names: "Francisco"
     affiliation: "University of Granada and DaSCI"
-repository-code: "https://github.com/ari-dasci/S-TransformerTS"
+repository-code: "https://github.com/ari-dasci/S-ART-TSF"
 license: Apache-2.0
-version: "0.1.0"
+version: "1.0.0"
 keywords:
   - time series forecasting
   - transformers

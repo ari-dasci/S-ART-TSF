@@ -10,8 +10,8 @@ import numpy as np
 import pytest
 import torch
 
-from s_transformers_lib.models import create_model, get_config_class, list_models
-from s_transformers_lib.models.chronos2 import (
+from art_tsf.models import create_model, get_config_class, list_models
+from art_tsf.models.chronos2 import (
     Chronos2,
     Chronos2Config,
 )
@@ -63,7 +63,7 @@ class TestChronos2Registration:
 
     def test_declares_zeroshot_capabilities(self):
         """Declared as a zero-shot pretrained model."""
-        from s_transformers_lib.models.chronos2.config import CAPABILITIES
+        from art_tsf.models.chronos2.config import CAPABILITIES
         assert CAPABILITIES.is_pretrained_zeroshot is True
         assert CAPABILITIES.family == "pretrained_zeroshot"
 

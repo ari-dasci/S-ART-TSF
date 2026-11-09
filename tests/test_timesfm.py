@@ -15,9 +15,9 @@ import numpy as np
 import pytest
 import torch
 
-from s_transformers_lib import ForecastInput
-from s_transformers_lib.models import create_model, get_config_class, list_models
-from s_transformers_lib.models.timesfm import (
+from art_tsf import ForecastInput
+from art_tsf.models import create_model, get_config_class, list_models
+from art_tsf.models.timesfm import (
     TIMESFM3_MODEL_ID,
     TIMESFM25_MODEL_ID,
     TimesFM,
@@ -73,7 +73,7 @@ class TestTimesFMRegistration:
 
     def test_declares_zeroshot_capabilities(self):
         """Declared as a zero-shot pretrained model."""
-        from s_transformers_lib.models.timesfm.config import CAPABILITIES
+        from art_tsf.models.timesfm.config import CAPABILITIES
         assert CAPABILITIES.is_pretrained_zeroshot is True
         assert CAPABILITIES.family == "pretrained_zeroshot"
 

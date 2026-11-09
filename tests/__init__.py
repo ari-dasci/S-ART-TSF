@@ -1,1 +1,1 @@
-"""Test suite for S-TransformerTS"""
+"""Test suite for ART-TSF"""

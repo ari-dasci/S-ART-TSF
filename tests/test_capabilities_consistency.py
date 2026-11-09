@@ -9,14 +9,14 @@ from __future__ import annotations
 import dataclasses
 import importlib
 
-from s_transformers_lib.interfaces.capabilities import ModelCapabilities, load_capabilities
-from s_transformers_lib.models import list_models
+from art_tsf.interfaces.capabilities import ModelCapabilities, load_capabilities
+from art_tsf.models import list_models
 
 
 def test_cache_matches_declarations():
     cached = load_capabilities()  # loaded from the YAML cache (no torch import)
     for name in list_models():
-        mod = importlib.import_module(f"s_transformers_lib.models.{name}.config")
+        mod = importlib.import_module(f"art_tsf.models.{name}.config")
         declared = getattr(mod, "CAPABILITIES", None)
         assert isinstance(declared, ModelCapabilities), f"{name} lacks CAPABILITIES"
         assert name in cached, f"{name} missing from capabilities.yaml cache"
