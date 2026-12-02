@@ -26,7 +26,7 @@ is hidden behind the same `ForecastInput` / `ForecastOutput` containers.
 
 - **Source:** <https://github.com/ari-dasci/S-ART-TSF>
 - **Documentation:** <https://art-tsf.readthedocs.io>
-- **PyPI (once published):** `pip install art-tsf` — <https://pypi.org/project/art-tsf/>
+- **PyPI:** `pip install art-tsf` — <https://pypi.org/project/art-tsf/>
 - **License:** Apache-2.0 (see `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md`)
 
 ---

@@ -11,11 +11,10 @@ are the notebook `examples/agentic_quickstart.ipynb` and the example `examples/a
 ## 1. Install
 
 ```bash
-pip install "art-tsf[agent-example] @ git+https://github.com/ari-dasci/S-ART-TSF.git"
+pip install "art-tsf[agent-example]"
 ```
 
-(From a clone: `pip install -e ".[agent-example]"`; once the package is on PyPI,
-`pip install "art-tsf[agent-example]"`.)
+(From a clone: `pip install -e ".[agent-example]"`.)
 
 | Extra | Installs | Needed for |
 |---|---|---|

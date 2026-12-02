@@ -16,9 +16,9 @@ Documentation: <https://art-tsf.readthedocs.io>.
 - [Foundation Models (Zero-Shot, Pretrained)](#foundation-models-zero-shot-pretrained)
 - [Quick Model Selection (Best-Case Scenarios)](#quick-model-selection-best-case-scenarios)
 - [Input/Output Format by Model](#inputoutput-format-by-model)
-- [Terminology Glossary](docs/glossary.md)
+- [Terminology Glossary](https://github.com/ari-dasci/S-ART-TSF/blob/main/docs/glossary.md)
 - [Model-Specific Notes and Peculiarities](#model-specific-notes-and-peculiarities)
-- [Extended Model Notes Document](docs/model_notes.md)
+- [Extended Model Notes Document](https://github.com/ari-dasci/S-ART-TSF/blob/main/docs/model_notes.md)
 - [Using the Library with an AI Agent](#using-the-library-with-an-ai-agent)
 - [Installation](#installation)
 - [Tests](#tests)
@@ -67,7 +67,7 @@ Documentation: <https://art-tsf.readthedocs.io>.
 
 > The pretrained wrappers' unit tests use stub pipelines (no download); real-weight inference is tested when the weights are cached. `fit()` is a no-op for them.
 
-Testing and contribution standards are documented in [CONTRIBUTING.md](CONTRIBUTING.md).
+Testing and contribution standards are documented in [CONTRIBUTING.md](https://github.com/ari-dasci/S-ART-TSF/blob/main/CONTRIBUTING.md).
 
 ## Foundation Models (Zero-Shot, Pretrained)
 
@@ -93,7 +93,7 @@ TimesFM 2.5 alone only needs `pip install "timesfm[torch]"`. Before using TimesF
 
 ### One environment for every model
 
-All 31 models run in a single Python 3.12 environment. Toto 2.0 (`toto2`) is the reason for the version: its upstream package (`toto-2`, distributed as `toto-models` on PyPI) **requires Python ≥3.12**, and the `pretrained` extra installs it only there. On Python 3.10 or 3.11 the library and the other 31 models work as usual, and calling `toto2` raises a clear `ImportError` that names the package and the Python requirement.
+All 31 models run in a single Python 3.12 environment. Toto 2.0 (`toto2`) is the reason for the version: its upstream package (`toto-2`, distributed as `toto-models` on PyPI) **requires Python ≥3.12**, and the `pretrained` extra installs it only there. On Python 3.10 or 3.11 the library and the other 30 models work as usual, and calling `toto2` raises a clear `ImportError` that names the package and the Python requirement.
 
 Also note: `pip install toto-ts` is **Toto 1.0** — not this model. Toto 2.0 is `pip install toto-models` (an umbrella package that pulls in `toto-2`, whose importable module is `toto2`).
 
@@ -283,7 +283,7 @@ pred = out.prediction
 
 ## Model-Specific Notes and Peculiarities
 
-Extended model notes are available in [docs/model_notes.md](docs/model_notes.md).
+Extended model notes are available in [docs/model_notes.md](https://github.com/ari-dasci/S-ART-TSF/blob/main/docs/model_notes.md).
 
 ## Using the Library with an AI Agent
 
@@ -312,7 +312,7 @@ The tools never forecast with an untrained model, only read files under `ART_TSF
 
 ## Installation
 
-From PyPI (once published):
+From PyPI:
 
 ```bash
 pip install art-tsf
@@ -401,7 +401,7 @@ See the `examples/` folder for a quickstart notebook of every model (`quickstart
 The library is evaluated on public datasets, none of which is redistributed with it; each must be
 obtained from its source, under that source's terms. The full description (sources, sizes, periods,
 splits, horizons and the evaluation protocol) is in
-[docs/benchmark/datasets.md](docs/benchmark/datasets.md).
+[docs/benchmark/datasets.md](https://github.com/ari-dasci/S-ART-TSF/blob/main/docs/benchmark/datasets.md).
 
 | Benchmark | Datasets | Source |
 |---|---|---|
@@ -416,13 +416,13 @@ metrics in the original units.
 
 ## License and citation
 
-ART-TSF is released under the [Apache License 2.0](LICENSE): it can be used,
+ART-TSF is released under the [Apache License 2.0](https://github.com/ari-dasci/S-ART-TSF/blob/main/LICENSE): it can be used,
 modified and redistributed freely, also commercially, provided that redistributions keep
-the [NOTICE](NOTICE) file. Several model implementations are adapted from their authors'
+the [NOTICE](https://github.com/ari-dasci/S-ART-TSF/blob/main/NOTICE) file. Several model implementations are adapted from their authors'
 code under permissive licences, whose notices are in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). If you use the library in published
-work, please cite it as described in [CITATION.cff](CITATION.cff) (GitHub shows it under
+[THIRD_PARTY_NOTICES.md](https://github.com/ari-dasci/S-ART-TSF/blob/main/THIRD_PARTY_NOTICES.md). If you use the library in published
+work, please cite it as described in [CITATION.cff](https://github.com/ari-dasci/S-ART-TSF/blob/main/CITATION.cff) (GitHub shows it under
 "Cite this repository").
 
-The [supplementary material](docs/paper/supplementary.pdf) of the accompanying article gives the full
+The [supplementary material](https://github.com/ari-dasci/S-ART-TSF/blob/main/docs/paper/supplementary.pdf) of the accompanying article gives the full
 benchmark protocol, the additional results and the model descriptor.
