@@ -42,7 +42,8 @@ classifiers = [
 
 dependencies = [
     # Deep learning
-    "torch>=2.5",
+    # 2.6: torch.load(weights_only=True) is safe (CVE-2025-32434) and the default.
+    "torch>=2.6",
     # Architecture building blocks
     "einops>=0.7",
     "reformer-pytorch>=1.4",
@@ -75,12 +76,12 @@ agent = ["mcp>=2.3,<3", "matplotlib>=3.7"]
 # chronos_bolt, lag_llama, toto2). toto-models (Toto 2.0) needs Python >= 3.12, so
 # it is only installed there: on Python 3.12 one environment serves all 31 models.
 # TimesFM 3.0 is not on PyPI and is installed from GitHub (see the README).
-# transformers is held below 5: 5.x fails to import its model classes with
-# torch 2.6 on machines without a visible GPU ("Cannot access accelerator
-# device"), while 4.57 works (verified on the project's cluster).
+# transformers >= 5.10 fixes the advisories reported against 4.x (remote code
+# execution through from_pretrained and Trainer, path traversal in
+# save_pretrained); chronos-forecasting is the only package here that uses it.
 pretrained = [
     "chronos-forecasting>=2.0",
-    "transformers>=4.41,<5",
+    "transformers>=5.10,<6",
     "huggingface_hub>=0.23",
     "safetensors>=0.4",
     "toto-models>=1.0; python_version >= '3.12'",
@@ -133,17 +134,17 @@ exclude = [
 # ---------------------------------------------------------------------------
 # UV
 # ---------------------------------------------------------------------------
-# Only torch comes from the PyTorch index (CUDA 12.4 wheels, Linux and Windows);
+# Only torch comes from the PyTorch index (CUDA 12.6 wheels, Linux and Windows);
 # the index is explicit so it can never shadow PyPI packages with old copies
 # (it did with `packaging`, which broke `uv build`). Plain pip ignores this.
 [[tool.uv.index]]
-name = "pytorch-cu124"
-url = "https://download.pytorch.org/whl/cu124"
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
 explicit = true
 
 [tool.uv.sources]
 torch = [
-    { index = "pytorch-cu124", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+    { index = "pytorch-cu126", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
 ]
 
 # ---------------------------------------------------------------------------

@@ -19,7 +19,7 @@ pip install "art-tsf[agent-example]"
 | Extra | Installs | Needed for |
 |---|---|---|
 | `agent` | `mcp` (2.3 or newer) | the MCP server |
-| `pretrained` | `chronos-forecasting`, `transformers<5`, `huggingface_hub`, `safetensors` | the pretrained models the server runs |
+| `pretrained` | `chronos-forecasting`, `transformers>=5.10`, `huggingface_hub`, `safetensors` | the pretrained models the server runs |
 | `agent-example` | both of the above + `claude-agent-sdk` (which bundles the Claude Code CLI) | the example agent |
 
 ## 2. The tools, as Python functions

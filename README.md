@@ -104,7 +104,7 @@ The recipe below (verified with the full test suite, Toto 2.0 and TimesFM 3.0 in
 uv venv .venv --python 3.12
 
 # 2. The library with its pretrained runtime (toto-models included on 3.12), the MCP server and the tests.
-#    pyproject.toml points uv at the CUDA 12.4 build of torch.
+#    pyproject.toml points uv at the CUDA 12.6 build of torch.
 uv pip install --python .venv/bin/python -e ".[pretrained,agent,test]"
 
 # 3. TimesFM 3.0, from GitHub (see TimesFM installation above).
@@ -336,7 +336,7 @@ Optional extras, combinable as `pip install -e ".[pretrained,agent]"`:
 
 | Extra | Adds |
 |---|---|
-| `pretrained` | runtime of the pretrained models (`chronos-forecasting`, `transformers<5`, `huggingface_hub`, `safetensors`, and `toto-models` on Python 3.12) |
+| `pretrained` | runtime of the pretrained models (`chronos-forecasting`, `transformers>=5.10`, `huggingface_hub`, `safetensors`, and `toto-models` on Python 3.12) |
 | `agent` | the MCP server (`mcp>=2.3`) |
 | `agent-example` | `agent` + `pretrained` + `claude-agent-sdk`, for `examples/agentic/` |
 | `docs` | the documentation site (MkDocs) |
