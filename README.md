@@ -83,7 +83,7 @@ Five official pretrained foundation models are included as baselines. They follo
 
 ### TimesFM installation
 
-TimesFM 3.0 is part of Google's `timesfm` package on GitHub but not of its PyPI release, so it is installed from the repository (in the library's own environment; Python 3.10+):
+TimesFM 3.0 is part of Google's `timesfm` package on GitHub but not of its PyPI release, so it is installed from the repository (in the library's own environment; Python 3.11+):
 
 ```bash
 pip install "timesfm[torch] @ git+https://github.com/google-research/timesfm"
@@ -93,7 +93,7 @@ TimesFM 2.5 alone only needs `pip install "timesfm[torch]"`. Before using TimesF
 
 ### One environment for every model
 
-All 31 models run in a single Python 3.12 environment. Toto 2.0 (`toto2`) is the reason for the version: its upstream package (`toto-2`, distributed as `toto-models` on PyPI) **requires Python ≥3.12**, and the `pretrained` extra installs it only there. On Python 3.10 or 3.11 the library and the other 30 models work as usual, and calling `toto2` raises a clear `ImportError` that names the package and the Python requirement.
+All 31 models run in a single Python 3.12 environment. Toto 2.0 (`toto2`) is the reason for the version: its upstream package (`toto-2`, distributed as `toto-models` on PyPI) **requires Python ≥3.12**, and the `pretrained` extra installs it only there. On Python 3.11 the library and the other 30 models work as usual, and calling `toto2` raises a clear `ImportError` that names the package and the Python requirement.
 
 Also note: `pip install toto-ts` is **Toto 1.0** — not this model. Toto 2.0 is `pip install toto-models` (an umbrella package that pulls in `toto-2`, whose importable module is `toto2`).
 
@@ -327,7 +327,7 @@ git clone https://github.com/ari-dasci/S-ART-TSF.git
 cd S-ART-TSF
 
 # Create an environment and install the library in editable mode. Python 3.12 runs all
-# 31 models; 3.10 and 3.11 run all of them except Toto 2.0.
+# 31 models; 3.11 runs all of them except Toto 2.0.
 python3.12 -m venv .venv && source .venv/bin/activate      # or: uv venv --python 3.12 && source .venv/bin/activate
 pip install -e .
 ```
