@@ -24,7 +24,7 @@ Environment:
 
 * ``ART_TSF_MCP_DATA_DIR``: the only directory the server reads CSV files from
   (default: the working directory); forecasts are saved under its ``forecasts/``.
-* ``ART_TSF_MCP_DEVICE``: force ``cpu`` / ``cuda`` (default: CUDA when available).
+* ``ART_TSF_MCP_DEVICE``: force ``cpu`` / ``cuda`` (default: CUDA when it can run, else CPU).
 * ``HF_HUB_OFFLINE=1``: never download weights (use the local cache only).
 * ``ART_TSF_MCP_AUDIT_LOG``: where to append one JSON line per tool call (tool,
   arguments with inline data reduced to sizes, outcome, duration, response size);
