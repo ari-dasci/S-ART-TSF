@@ -27,7 +27,7 @@ authors:
     affiliation: "Department of Algebra, University of Granada"
 repository-code: "https://github.com/ari-dasci/S-ART-TSF"
 license: Apache-2.0
-version: "1.0.0"
+version: "1.0.1"
 keywords:
   - time series forecasting
   - transformers

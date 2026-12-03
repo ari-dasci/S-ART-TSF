@@ -319,6 +319,17 @@ pip install art-tsf
 pip install "art-tsf[pretrained,agent]"   # with optional extras, see below
 ```
 
+**GPU drivers.** The `torch` that pip installs from PyPI is built for the newest CUDA line and
+needs a recent NVIDIA driver (CUDA 13 wheels need driver 580 or newer). With an older driver
+`torch.cuda.is_available()` is `False` and everything runs on the CPU. Check the driver with
+`nvidia-smi`; if it is older, install `torch` from the PyTorch index for your CUDA version first,
+then the library, for example with driver 535 (CUDA 12.x):
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cu126
+pip install "art-tsf[pretrained,agent]"
+```
+
 From source, for development:
 
 ```bash

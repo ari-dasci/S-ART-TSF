@@ -1,6 +1,6 @@
 """ART-TSF: Agent-Ready Transformers for Time Series Forecasting."""
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 __maintainer__ = "ART-TSF contributors"
 
 from .interfaces import (

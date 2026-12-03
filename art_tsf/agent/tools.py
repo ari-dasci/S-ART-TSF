@@ -27,6 +27,7 @@ Design rules, kept on purpose:
 from __future__ import annotations
 
 import itertools
+import logging
 import math
 import os
 import re
@@ -493,17 +494,35 @@ def _load_series(
 _MODEL_CACHE: "OrderedDict[tuple[str, int, int, int], Any]" = OrderedDict()
 _MODEL_CACHE_SIZE = 4
 # Agents may call tools in parallel; loading and running models is serialised.
+logger = logging.getLogger("art_tsf.agent")
 _INFERENCE_LOCK = threading.Lock()
 
 
 def _device() -> str:
-    """Device for inference: ``ART_TSF_MCP_DEVICE`` if set, else CUDA when available, else CPU."""
+    """Device for inference: ``ART_TSF_MCP_DEVICE`` if set, else CUDA when usable, else CPU."""
     forced = os.environ.get("ART_TSF_MCP_DEVICE")
     if forced:
         return forced
+    return "cuda" if _cuda_usable() else "cpu"
+
+
+def _cuda_usable() -> bool:
+    """Whether CUDA can actually run here, not only whether a GPU is visible.
+
+    ``torch.cuda.is_available()`` can be True while CUDA cannot start (a driver older
+    than the one the installed torch was built for, seen through NVML), so a tiny
+    allocation decides.
+    """
     import torch  # noqa: PLC0415
 
-    return "cuda" if torch.cuda.is_available() else "cpu"
+    if not torch.cuda.is_available():
+        return False
+    try:
+        torch.zeros(1, device="cuda")
+    except RuntimeError as exc:
+        logger.warning("A GPU is visible but CUDA cannot run (%s); using the CPU.", str(exc).splitlines()[0])
+        return False
+    return True
 
 
 def _require_pretrained(model: str) -> str:

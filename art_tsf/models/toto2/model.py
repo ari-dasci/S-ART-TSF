@@ -27,6 +27,7 @@ Toto 2.0 specifics (verified against DataDog/toto @ toto2):
 from __future__ import annotations
 
 import dataclasses
+import os
 from typing import Any, Dict
 
 import numpy as np
@@ -38,6 +39,17 @@ from .config import Toto2Config
 # Quantile levels emitted by Toto 2.0's forecast head, in order.
 _QUANTILE_LEVELS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
 _MEDIAN_INDEX = _QUANTILE_LEVELS.index(0.5)  # 4
+
+# Set by Lightning on import; see Toto2._ensure_model.
+_NVML_CHECK_VAR = "PYTORCH_NVML_BASED_CUDA_CHECK"
+
+
+def _restore_env(name: str, value: str | None) -> None:
+    """Put environment variable ``name`` back to ``value`` (``None``: unset)."""
+    if value is None:
+        os.environ.pop(name, None)
+    else:
+        os.environ[name] = value
 
 
 class Toto2(PretrainedZeroShotModel):
@@ -73,6 +85,13 @@ class Toto2(PretrainedZeroShotModel):
         """Lazily download + load the pretrained Toto 2.0 weights onto ``device``."""
         if self._toto is not None:
             return
+        # toto2 imports Lightning (through gluonts.torch), which sets
+        # PYTORCH_NVML_BASED_CUDA_CHECK=1 for the whole process. torch then answers
+        # torch.cuda.is_available() from NVML alone: True on a GPU whose driver is too old
+        # for the installed torch, and every later optimizer.step(), even on the CPU,
+        # fails trying to start CUDA. The library does not use Lightning, so the variable
+        # is put back as it was.
+        nvml_check = os.environ.get(_NVML_CHECK_VAR)
         try:
             from toto2 import Toto2Model  # noqa: PLC0415
         except ImportError as exc:  # pragma: no cover - optional dependency
@@ -91,6 +110,8 @@ class Toto2(PretrainedZeroShotModel):
                 "'toto2'): pip install toto-models  (NOT 'toto-ts', which is "
                 "Toto 1.0)." + py_hint
             ) from exc
+        finally:
+            _restore_env(_NVML_CHECK_VAR, nvml_check)
 
         model = Toto2Model.from_pretrained(self._model_id)
         self._toto = model.to(device).eval()
