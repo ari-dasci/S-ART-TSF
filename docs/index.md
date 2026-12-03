@@ -39,13 +39,13 @@ output.prediction  # (batch, pred_len, channels)
 ## Install
 
 ```bash
-pip install "art-tsf @ git+https://github.com/ari-dasci/S-ART-TSF.git"
+pip install art-tsf
 # with extras, e.g.:
-pip install "art-tsf[pretrained,agent] @ git+https://github.com/ari-dasci/S-ART-TSF.git"
+pip install "art-tsf[pretrained,agent]"
 ```
 
-The package is not on PyPI yet; once it is, `pip install art-tsf` (and
-`pip install "art-tsf[<extras>]"`) will do the same.
+The development version installs from GitHub:
+`pip install "art-tsf @ git+https://github.com/ari-dasci/S-ART-TSF.git"`.
 
 Optional extras:
 

@@ -16,9 +16,9 @@ Documentation: <https://art-tsf.readthedocs.io>.
 - [Foundation Models (Zero-Shot, Pretrained)](#foundation-models-zero-shot-pretrained)
 - [Quick Model Selection (Best-Case Scenarios)](#quick-model-selection-best-case-scenarios)
 - [Input/Output Format by Model](#inputoutput-format-by-model)
-- [Terminology Glossary](docs/glossary.md)
+- [Terminology Glossary](https://github.com/ari-dasci/S-ART-TSF/blob/main/docs/glossary.md)
 - [Model-Specific Notes and Peculiarities](#model-specific-notes-and-peculiarities)
-- [Extended Model Notes Document](docs/model_notes.md)
+- [Extended Model Notes Document](https://github.com/ari-dasci/S-ART-TSF/blob/main/docs/model_notes.md)
 - [Using the Library with an AI Agent](#using-the-library-with-an-ai-agent)
 - [Installation](#installation)
 - [Tests](#tests)
@@ -67,7 +67,7 @@ Documentation: <https://art-tsf.readthedocs.io>.
 
 > The pretrained wrappers' unit tests use stub pipelines (no download); real-weight inference is tested when the weights are cached. `fit()` is a no-op for them.
 
-Testing and contribution standards are documented in [CONTRIBUTING.md](CONTRIBUTING.md).
+Testing and contribution standards are documented in [CONTRIBUTING.md](https://github.com/ari-dasci/S-ART-TSF/blob/main/CONTRIBUTING.md).
 
 ## Foundation Models (Zero-Shot, Pretrained)
 
@@ -83,7 +83,7 @@ Five official pretrained foundation models are included as baselines. They follo
 
 ### TimesFM installation
 
-TimesFM 3.0 is part of Google's `timesfm` package on GitHub but not of its PyPI release, so it is installed from the repository (in the library's own environment; Python 3.10+):
+TimesFM 3.0 is part of Google's `timesfm` package on GitHub but not of its PyPI release, so it is installed from the repository (in the library's own environment; Python 3.11+):
 
 ```bash
 pip install "timesfm[torch] @ git+https://github.com/google-research/timesfm"
@@ -93,7 +93,7 @@ TimesFM 2.5 alone only needs `pip install "timesfm[torch]"`. Before using TimesF
 
 ### One environment for every model
 
-All 31 models run in a single Python 3.12 environment. Toto 2.0 (`toto2`) is the reason for the version: its upstream package (`toto-2`, distributed as `toto-models` on PyPI) **requires Python ≥3.12**, and the `pretrained` extra installs it only there. On Python 3.10 or 3.11 the library and the other 31 models work as usual, and calling `toto2` raises a clear `ImportError` that names the package and the Python requirement.
+All 31 models run in a single Python 3.12 environment. Toto 2.0 (`toto2`) is the reason for the version: its upstream package (`toto-2`, distributed as `toto-models` on PyPI) **requires Python ≥3.12**, and the `pretrained` extra installs it only there. On Python 3.11 the library and the other 30 models work as usual, and calling `toto2` raises a clear `ImportError` that names the package and the Python requirement.
 
 Also note: `pip install toto-ts` is **Toto 1.0** — not this model. Toto 2.0 is `pip install toto-models` (an umbrella package that pulls in `toto-2`, whose importable module is `toto2`).
 
@@ -104,7 +104,7 @@ The recipe below (verified with the full test suite, Toto 2.0 and TimesFM 3.0 in
 uv venv .venv --python 3.12
 
 # 2. The library with its pretrained runtime (toto-models included on 3.12), the MCP server and the tests.
-#    pyproject.toml points uv at the CUDA 12.4 build of torch.
+#    pyproject.toml points uv at the CUDA 12.6 build of torch.
 uv pip install --python .venv/bin/python -e ".[pretrained,agent,test]"
 
 # 3. TimesFM 3.0, from GitHub (see TimesFM installation above).
@@ -283,7 +283,7 @@ pred = out.prediction
 
 ## Model-Specific Notes and Peculiarities
 
-Extended model notes are available in [docs/model_notes.md](docs/model_notes.md).
+Extended model notes are available in [docs/model_notes.md](https://github.com/ari-dasci/S-ART-TSF/blob/main/docs/model_notes.md).
 
 ## Using the Library with an AI Agent
 
@@ -312,7 +312,7 @@ The tools never forecast with an untrained model, only read files under `ART_TSF
 
 ## Installation
 
-From PyPI (once published):
+From PyPI:
 
 ```bash
 pip install art-tsf
@@ -327,7 +327,7 @@ git clone https://github.com/ari-dasci/S-ART-TSF.git
 cd S-ART-TSF
 
 # Create an environment and install the library in editable mode. Python 3.12 runs all
-# 31 models; 3.10 and 3.11 run all of them except Toto 2.0.
+# 31 models; 3.11 runs all of them except Toto 2.0.
 python3.12 -m venv .venv && source .venv/bin/activate      # or: uv venv --python 3.12 && source .venv/bin/activate
 pip install -e .
 ```
@@ -336,7 +336,7 @@ Optional extras, combinable as `pip install -e ".[pretrained,agent]"`:
 
 | Extra | Adds |
 |---|---|
-| `pretrained` | runtime of the pretrained models (`chronos-forecasting`, `transformers<5`, `huggingface_hub`, `safetensors`, and `toto-models` on Python 3.12) |
+| `pretrained` | runtime of the pretrained models (`chronos-forecasting`, `transformers>=5.10`, `huggingface_hub`, `safetensors`, and `toto-models` on Python 3.12) |
 | `agent` | the MCP server (`mcp>=2.3`) |
 | `agent-example` | `agent` + `pretrained` + `claude-agent-sdk`, for `examples/agentic/` |
 | `docs` | the documentation site (MkDocs) |
@@ -401,7 +401,7 @@ See the `examples/` folder for a quickstart notebook of every model (`quickstart
 The library is evaluated on public datasets, none of which is redistributed with it; each must be
 obtained from its source, under that source's terms. The full description (sources, sizes, periods,
 splits, horizons and the evaluation protocol) is in
-[docs/benchmark/datasets.md](docs/benchmark/datasets.md).
+[docs/benchmark/datasets.md](https://github.com/ari-dasci/S-ART-TSF/blob/main/docs/benchmark/datasets.md).
 
 | Benchmark | Datasets | Source |
 |---|---|---|
@@ -416,13 +416,13 @@ metrics in the original units.
 
 ## License and citation
 
-ART-TSF is released under the [Apache License 2.0](LICENSE): it can be used,
+ART-TSF is released under the [Apache License 2.0](https://github.com/ari-dasci/S-ART-TSF/blob/main/LICENSE): it can be used,
 modified and redistributed freely, also commercially, provided that redistributions keep
-the [NOTICE](NOTICE) file. Several model implementations are adapted from their authors'
+the [NOTICE](https://github.com/ari-dasci/S-ART-TSF/blob/main/NOTICE) file. Several model implementations are adapted from their authors'
 code under permissive licences, whose notices are in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). If you use the library in published
-work, please cite it as described in [CITATION.cff](CITATION.cff) (GitHub shows it under
+[THIRD_PARTY_NOTICES.md](https://github.com/ari-dasci/S-ART-TSF/blob/main/THIRD_PARTY_NOTICES.md). If you use the library in published
+work, please cite it as described in [CITATION.cff](https://github.com/ari-dasci/S-ART-TSF/blob/main/CITATION.cff) (GitHub shows it under
 "Cite this repository").
 
-The [supplementary material](docs/paper/supplementary.pdf) of the accompanying article gives the full
+The [supplementary material](https://github.com/ari-dasci/S-ART-TSF/blob/main/docs/paper/supplementary.pdf) of the accompanying article gives the full
 benchmark protocol, the additional results and the model descriptor.

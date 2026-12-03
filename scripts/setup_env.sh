@@ -11,7 +11,7 @@
 #   bash scripts/setup_env.sh [venv_dir] [extras]
 #
 # Defaults: venv_dir=.venv, extras=pretrained,agent,test. pyproject.toml points
-# uv at the CUDA 12.4 build of torch.
+# uv at the CUDA 12.6 build of torch.
 #
 # See README.md "One environment for every model", including why
 # `pip install toto-ts` is the WRONG package (that is Toto 1.0).

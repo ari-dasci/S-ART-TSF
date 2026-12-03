@@ -18,7 +18,7 @@ computation. The agent only decides the steps and explains the result.
 
 ## What you need
 
-- Python 3.10 or newer.
+- Python 3.11 or newer.
 - An Anthropic API key (`ANTHROPIC_API_KEY`). The run is capped at $0.50.
 - Internet access the first time, to download the model weights (Chronos-Bolt
   small is about 190 MB).

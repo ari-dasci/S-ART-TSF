@@ -11,16 +11,15 @@ are the notebook `examples/agentic_quickstart.ipynb` and the example `examples/a
 ## 1. Install
 
 ```bash
-pip install "art-tsf[agent-example] @ git+https://github.com/ari-dasci/S-ART-TSF.git"
+pip install "art-tsf[agent-example]"
 ```
 
-(From a clone: `pip install -e ".[agent-example]"`; once the package is on PyPI,
-`pip install "art-tsf[agent-example]"`.)
+(From a clone: `pip install -e ".[agent-example]"`.)
 
 | Extra | Installs | Needed for |
 |---|---|---|
 | `agent` | `mcp` (2.3 or newer) | the MCP server |
-| `pretrained` | `chronos-forecasting`, `transformers<5`, `huggingface_hub`, `safetensors` | the pretrained models the server runs |
+| `pretrained` | `chronos-forecasting`, `transformers>=5.10`, `huggingface_hub`, `safetensors` | the pretrained models the server runs |
 | `agent-example` | both of the above + `claude-agent-sdk` (which bundles the Claude Code CLI) | the example agent |
 
 ## 2. The tools, as Python functions

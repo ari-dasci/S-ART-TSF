@@ -3,6 +3,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator, Mapping
 import inspect
+import pickle
 from typing import Any, Dict, List, Tuple
 import torch
 import torch.nn as nn
@@ -613,11 +614,25 @@ class BaseTransformerModel(nn.Module, ABC):
 
     def load_pretrained(self, model_path: str, device: str = "cpu") -> None:
         """
-        Load model weights and configuration.
-        
+        Load model weights saved with :meth:`save_pretrained`.
+
+        The file is read with ``torch.load(weights_only=True)``: besides tensors and
+        plain containers, only this model's config class may be unpickled, so a
+        tampered file cannot run code when it is loaded.
+
         Args:
             model_path: Path to the saved model
             device: Device to load the model on
         """
-        checkpoint = torch.load(model_path, map_location=device, weights_only=False)
+        config_classes = [cls for cls in type(self.config).__mro__ if cls is not object]
+        try:
+            with torch.serialization.safe_globals(config_classes):
+                checkpoint = torch.load(model_path, map_location=device, weights_only=True)
+        except pickle.UnpicklingError as exc:
+            raise pickle.UnpicklingError(
+                f"{model_path} holds objects other than tensors and a "
+                f"{type(self.config).__name__}: it was not saved by save_pretrained() of "
+                f"this model, or it was modified. It was not loaded, because unpickling "
+                f"arbitrary objects can run code. Original error: {exc}"
+            ) from exc
         self.load_state_dict(checkpoint['model_state_dict'])

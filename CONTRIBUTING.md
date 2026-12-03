@@ -45,3 +45,32 @@ Every model contribution must satisfy the following minimum baseline.
 ## Enforcement
 
 The test suite includes an automated check in `tests/test_minimum_testing_standard.py` that validates baseline coverage patterns for every registered model.
+
+## Releasing to PyPI
+
+The version lives in three places that must agree (`tests/test_packaging.py` checks it):
+`version` in `pyproject.toml`, `__version__` in `art_tsf/__init__.py` and `version` in
+`CITATION.cff`.
+
+1. Bump the three versions, merge to `main` with the test suite green.
+2. Build from a clean checkout of `main` and check the distributions:
+
+   ```bash
+   rm -rf dist && uv build
+   uvx twine check --strict dist/*
+   ```
+
+3. Optionally rehearse on TestPyPI, then install it in a fresh environment
+   (`pip install -i https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ art-tsf`):
+
+   ```bash
+   uv publish --publish-url https://test.pypi.org/legacy/ --token <TestPyPI token>
+   ```
+
+4. Upload to PyPI (a released version can never be replaced, only yanked):
+
+   ```bash
+   uv publish --token <PyPI token>
+   ```
+
+5. Tag the release and push the tag: `git tag -a v<version> -m "ART-TSF <version>" && git push origin v<version>`.

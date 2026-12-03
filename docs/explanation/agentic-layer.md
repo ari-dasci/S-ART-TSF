@@ -192,6 +192,5 @@ an error message or the system prompt.
 ## Versions
 
 The server targets `mcp` 2.x (`MCPServer`; version 1's `FastMCP` no longer exists) and is tested
-with `mcp` 2.3.0 and `claude-agent-sdk` 0.2.166. `transformers` is held below 5 in the
-`pretrained` extra: with torch 2.6 on a machine without a visible GPU, transformers 5 fails to
-import the classes Chronos needs.
+with `mcp` 2.3.0 and `claude-agent-sdk` 0.2.166. The `pretrained` extra requires
+`transformers>=5.10`, the first release without the security advisories reported against 4.x.
