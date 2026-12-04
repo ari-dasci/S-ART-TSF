@@ -1,5 +1,12 @@
 # ART-TSF
 
+[![PyPI](https://img.shields.io/pypi/v/art-tsf)](https://pypi.org/project/art-tsf/)
+[![Python](https://img.shields.io/pypi/pyversions/art-tsf)](https://pypi.org/project/art-tsf/)
+[![License](https://img.shields.io/pypi/l/art-tsf)](https://github.com/ari-dasci/S-ART-TSF/blob/main/LICENSE)
+[![Documentation](https://img.shields.io/readthedocs/art-tsf)](https://art-tsf.readthedocs.io)
+[![GitHub release](https://img.shields.io/github/v/release/ari-dasci/S-ART-TSF)](https://github.com/ari-dasci/S-ART-TSF/releases)
+[![Downloads](https://img.shields.io/pypi/dm/art-tsf)](https://pypi.org/project/art-tsf/)
+
 **ART-TSF** (Agent-Ready Transformers for Time Series Forecasting) is a library of Transformer models
 for time series forecasting, usable directly from Python or by an AI agent through its MCP server.
 Documentation: <https://art-tsf.readthedocs.io>.
